@@ -1,4 +1,4 @@
-import { createDrizzleClient, type DrizzleClient, sql } from "@repo/db"
+import { createDrizzleClient, sql } from "@repo/db"
 import { createRedisClient } from "@repo/redis"
 
 const db = createDrizzleClient()
@@ -22,15 +22,17 @@ const fetchTableNames = async (): Promise<string[]> => {
   return cachedTableNames
 }
 
+class NotTestDatabaseError extends Error {}
+
 /**
  * DB_NAME は test/vitest.setup.ts でテスト用に置き換えているが、接続先は DATABASE_URL の DB 名の部分を
  * 正規表現で書き換えて決まる（buildConnectionString）ため、TRUNCATE の前に実際の接続先で確かめる
  */
-const assertConnectedToTestDatabase = async (client: DrizzleClient): Promise<void> => {
-  const result = await client.execute<{ name: string }>(sql`SELECT current_database() AS name`)
+const assertConnectedToTestDatabase = async (): Promise<void> => {
+  const result = await db.execute<{ name: string }>(sql`SELECT current_database() AS name`)
   const name = result.rows[0]?.name
   if (!name?.endsWith("_test")) {
-    throw new Error(`Refusing to truncate tables: connected database "${name}" is not a test database (name must end with "_test")`)
+    throw new NotTestDatabaseError(`Refusing to truncate tables: connected database "${name}" is not a test database (name must end with "_test")`)
   }
 }
 
@@ -41,7 +43,7 @@ let isTestDatabaseVerified = false
 
 export const cleanupTestData = async (): Promise<void> => {
   if (!isTestDatabaseVerified) {
-    await assertConnectedToTestDatabase(db)
+    await assertConnectedToTestDatabase()
     isTestDatabaseVerified = true
   }
   const names = await fetchTableNames()
@@ -65,4 +67,4 @@ export const disconnectTestRedis = async (): Promise<void> => {
   await redis.quit()
 }
 
-export const forTesting = { assertConnectedToTestDatabase }
+export const forTesting = { NotTestDatabaseError }
