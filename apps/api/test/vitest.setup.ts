@@ -19,5 +19,10 @@ process.env.JWT_ADMIN_REFRESH_SECRET =
 process.env.JWT_ACCESS_EXPIRATION = process.env.JWT_ACCESS_EXPIRATION || "15m"
 process.env.JWT_REFRESH_EXPIRATION = process.env.JWT_REFRESH_EXPIRATION || "7d"
 
-process.env.DB_NAME = process.env.DB_NAME || "project-template_test"
+/**
+ * .env.local の DB_NAME は開発用の project-template_dev なので、未設定のときだけ補う形だと、`pnpm test` を通さずに
+ * .env.local を読ませて vitest を流したときに、cleanupTestData の TRUNCATE が開発用の DB を空にしてしまう
+ */
+process.env.DB_NAME = "project-template_test"
+
 process.env.REDIS_URL = process.env.REDIS_URL || "redis://localhost:6380/1"
