@@ -1,10 +1,10 @@
-/**
- * vitest.setup.ts は env を書き換えるだけなので、読み直しても DB・Redis には繋がない
- */
 const runVitestSetupWith = async (env: { DB_NAME?: string, REDIS_URL?: string }): Promise<void> => {
   vi.stubEnv("DB_NAME", env.DB_NAME)
   vi.stubEnv("REDIS_URL", env.REDIS_URL)
   vi.resetModules()
+  /**
+   * vitest.setup.ts は env を書き換えるだけなので、読み直しても DB・Redis には繋がない
+   */
   await import("./vitest.setup.js")
 }
 
