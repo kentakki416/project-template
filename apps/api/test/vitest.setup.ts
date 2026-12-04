@@ -25,4 +25,10 @@ process.env.JWT_REFRESH_EXPIRATION = process.env.JWT_REFRESH_EXPIRATION || "7d"
  */
 process.env.DB_NAME = "project-template_test"
 
-process.env.REDIS_URL = process.env.REDIS_URL || "redis://localhost:6380/1"
+/**
+ * `pnpm test` は dotenvx で .env.local の REDIS_URL（DB の番号なし＝開発用の DB 0）を入れるので、未設定のときだけ補う形だと、
+ * テストのたびに cleanupTestRedis の FLUSHDB が開発用の Redis（refresh token など）を空にしてしまう
+ */
+const testRedisUrl = new URL(process.env.REDIS_URL || "redis://localhost:6380")
+testRedisUrl.pathname = "/1"
+process.env.REDIS_URL = testRedisUrl.toString()

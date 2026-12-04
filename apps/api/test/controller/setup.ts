@@ -53,7 +53,8 @@ export const cleanupTestData = async (): Promise<void> => {
 }
 
 /**
- * FLUSHDB は接続中の DB 番号だけを消すので、開発用のデータには影響しない
+ * FLUSHDB は接続中の DB 番号だけを消す。test/vitest.setup.ts が REDIS_URL を設定されていても DB 1 に置き換えるので、
+ * 開発用の DB 0 には影響しない
  */
 export const cleanupTestRedis = async (): Promise<void> => {
   await redis.flushdb()
