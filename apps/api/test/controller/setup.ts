@@ -22,7 +22,30 @@ const fetchTableNames = async (): Promise<string[]> => {
   return cachedTableNames
 }
 
+class NotTestDatabaseError extends Error {}
+
+/**
+ * DB_NAME は test/vitest.setup.ts でテスト用に置き換えているが、接続先は DATABASE_URL の DB 名の部分を
+ * 正規表現で書き換えて決まる（buildConnectionString）ため、TRUNCATE の前に実際の接続先で確かめる
+ */
+const assertConnectedToTestDatabase = async (): Promise<void> => {
+  const result = await db.execute<{ name: string }>(sql`SELECT current_database() AS name`)
+  const name = result.rows[0]?.name
+  if (!name?.endsWith("_test")) {
+    throw new NotTestDatabaseError(`Refusing to truncate tables: connected database "${name}" is not a test database (name must end with "_test")`)
+  }
+}
+
+/**
+ * 接続先はテストファイルごとに一度だけ確かめる
+ */
+let isTestDatabaseVerified = false
+
 export const cleanupTestData = async (): Promise<void> => {
+  if (!isTestDatabaseVerified) {
+    await assertConnectedToTestDatabase()
+    isTestDatabaseVerified = true
+  }
   const names = await fetchTableNames()
   if (names.length === 0) return
   const tables = names.map((name) => `"${name}"`).join(", ")
@@ -30,7 +53,8 @@ export const cleanupTestData = async (): Promise<void> => {
 }
 
 /**
- * FLUSHDB は接続中の DB 番号だけを消すので、開発用のデータには影響しない
+ * FLUSHDB は接続中の DB 番号だけを消す。test/vitest.setup.ts が REDIS_URL を設定されていても DB 1 に置き換えるので、
+ * 開発用の DB 0 には影響しない
  */
 export const cleanupTestRedis = async (): Promise<void> => {
   await redis.flushdb()
@@ -43,3 +67,5 @@ export const disconnectTestDb = async (): Promise<void> => {
 export const disconnectTestRedis = async (): Promise<void> => {
   await redis.quit()
 }
+
+export const forTesting = { NotTestDatabaseError }
