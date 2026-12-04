@@ -31,4 +31,11 @@ process.env.DB_NAME = "project-template_test"
  */
 const testRedisUrl = new URL(process.env.REDIS_URL || "redis://localhost:6380")
 testRedisUrl.pathname = "/1"
+/**
+ * スキームの無い値（localhost:6380 など）は、new URL が localhost: をスキームとして読んで pathname の代入を無視し、
+ * ioredis はその値を DB 0 として繋ぐ。値の形によらず開発用の DB 0 を FLUSHDB しないよう、置き換わったかを確かめる
+ */
+if (!["redis:", "rediss:"].includes(testRedisUrl.protocol) || testRedisUrl.pathname !== "/1") {
+  throw new Error("REDIS_URL must start with redis:// or rediss:// so that tests can switch to DB 1")
+}
 process.env.REDIS_URL = testRedisUrl.toString()

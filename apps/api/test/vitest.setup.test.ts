@@ -23,12 +23,23 @@ describe("vitest.setup", () => {
       expect(process.env.REDIS_URL).toBe("redis://localhost:6380/1")
     })
 
+    it("REDIS_URL が rediss:// のとき、スキームを残して DB 1 に置き換える", async () => {
+      await runVitestSetupWith({ REDIS_URL: "rediss://localhost:6380/0" })
+      expect(process.env.REDIS_URL).toBe("rediss://localhost:6380/1")
+    })
+
     it.each([
       { DB_NAME: "project-template_dev" },
       { DB_NAME: undefined },
     ])("DB_NAME が $DB_NAME のとき、project-template_test に置き換える", async ({ DB_NAME }) => {
       await runVitestSetupWith({ DB_NAME })
       expect(process.env.DB_NAME).toBe("project-template_test")
+    })
+  })
+
+  describe("異常系", () => {
+    it("REDIS_URL にスキームが無いとき、DB 1 に置き換えられないので throw する", async () => {
+      await expect(runVitestSetupWith({ REDIS_URL: "localhost:6380" })).rejects.toThrow()
     })
   })
 })
