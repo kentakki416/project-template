@@ -41,5 +41,18 @@ describe("vitest.setup", () => {
     it("REDIS_URL にスキームが無いとき、DB 1 に置き換えられないので throw する", async () => {
       await expect(runVitestSetupWith({ REDIS_URL: "localhost:6380" })).rejects.toThrow()
     })
+
+    it.each([
+      { REDIS_URL: "127.0.0.1:6380", secret: "127.0.0.1:6380" },
+      { REDIS_URL: "redis://:pa#ss@localhost:6380/0", secret: "pa#ss" },
+    ])("REDIS_URL が URL として読めない $REDIS_URL のとき、値を含めずに throw する", async ({ REDIS_URL, secret }) => {
+      const thrown = await runVitestSetupWith({ REDIS_URL }).then(() => undefined, (error: unknown) => error)
+      expect(thrown).toBeInstanceOf(Error)
+      /**
+       * vitest はエラーの message と独自のプロパティ（new URL の TypeError なら input）をログに出すので、そのどれにも値が無いことを見る
+       */
+      const printed = Object.getOwnPropertyNames(thrown).map((key) => String(Reflect.get(thrown as object, key)))
+      expect(printed.join("\n")).not.toContain(secret)
+    })
   })
 })
