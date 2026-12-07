@@ -6,7 +6,7 @@ import { apiClient } from "@/libs/api-client"
 
 export const userApi = {
   getMe: async (): Promise<GetUserResponse> => {
-    const raw = await apiClient.get<unknown>("/api/user")
+    const raw = await apiClient.get("/api/user")
     return getUserResponseSchema.parse(raw)
   },
 }

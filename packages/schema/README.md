@@ -56,16 +56,17 @@ async execute(req: Request, res: Response) {
 }
 ```
 
-### web での利用
+### web・admin での利用
 
-基本は **型として** import する（ローカル独自定義は禁止）。API レスポンスを runtime 検証したい Route Handler でのみ `.parse()` を使う。
+API のレスポンスは `.parse()` してから使う（ローカル独自定義は禁止）。`apiClient` は戻り値を検証せずに `unknown` で返すので、`features/*.api.ts` で parse する。
 
 ```typescript
-/** 型として利用（Server Component / features） */
-import type { GetUserResponse } from "@repo/api-schema"
-const user = await apiClient.get<GetUserResponse>("/api/user")
+/** features/*.api.ts: apiClient の戻り値を parse する */
+import { GetUserResponse, getUserResponseSchema } from "@repo/api-schema"
+const raw = await apiClient.get("/api/user")
+const user: GetUserResponse = getUserResponseSchema.parse(raw)
 
-/** Route Handler で API レスポンスを runtime 検証 */
+/** apiClient を通さずに api を呼ぶ Route Handler（OAuth の callback など）も parse する */
 import { authGoogleResponseSchema } from "@repo/api-schema"
 const json = authGoogleResponseSchema.parse(await apiRes.json())
 ```
@@ -78,10 +79,10 @@ Zod 検証の失敗は **API と web で扱いが異なる**。
 | --- | --- | --- |
 | **API: リクエスト** | `parseRequest`（`safeParse`）で body / params / query | `RequestSchemaMismatchError` を throw → グローバル例外ハンドラが **400**（`logger.warn`） |
 | **API: レスポンス** | `parseResponse`（`safeParse`）で返却前の値 | `ResponseSchemaMismatchError` を throw → **500**（サーバ起因の契約違反、`logger.error`） |
-| **web** | Route Handler で API レスポンスを `.parse()` | `ZodError` を throw → Next.js のエラー境界で処理（型用途では runtime 検証しない） |
+| **web・admin** | `features/*.api.ts`・Route Handler で API レスポンスを `.parse()` | `ZodError` を throw → 呼び出し側の catch か、Next.js のエラー境界で処理 |
 
 - **API は Controller で try/catch しない。** Zod 失敗は専用エラーにラップして throw し、`unhandledExceptionHandler` が 400 / 500 に一元的に振り分ける（詳細は [`apps/api/CLAUDE.md`](../../apps/api/CLAUDE.md)）。
-- web は `@repo/api-schema` の **型を信頼して使う**のが基本で、runtime 検証は「契約をその場で固めたい Route Handler」に限定する。
+- web・admin は API のレスポンスを必ず parse し、契約と違う値を画面や中継に流さない。
 
 ## 開発ルール
 

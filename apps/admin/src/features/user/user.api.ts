@@ -17,12 +17,12 @@ export const userApi = {
    * ユーザーが無ければ api が 404 を返し、apiClient が ApiClientError を投げる
    */
   getDetail: async (id: number): Promise<GetAdminUserResponse> => {
-    const raw = await apiClient.get<unknown>(`/api/admin/users/${id}`)
+    const raw = await apiClient.get(`/api/admin/users/${id}`)
     return getAdminUserResponseSchema.parse(raw)
   },
 
   getList: async (query: GetAdminUserListQueryString): Promise<GetAdminUserListResponse> => {
-    const raw = await apiClient.get<unknown>(`/api/admin/users?${buildAdminUserListSearchParams(query)}`)
+    const raw = await apiClient.get(`/api/admin/users?${buildAdminUserListSearchParams(query)}`)
     return getAdminUserListResponseSchema.parse(raw)
   },
 }
