@@ -1,6 +1,4 @@
 /**
- * proxy からも import するので、next/headers を import しない
- *
  * web（app_*）と同じホストで動くと、ポートが違っても cookie を共有するため名前を分ける
  */
 export const ACCESS_TOKEN_COOKIE = "admin_access_token"
