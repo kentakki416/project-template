@@ -60,7 +60,7 @@ const requestApi = async (path: string, init: RequestInit): Promise<Response> =>
  * 「ブラウザから Express を直接叩かない」原則の実体。cookies() に依存するため
  * Server Component / Server Action / Route Handler からのみ使う。
  *
- * 戻り値はランタイム検証をしないので、検証が必要なら呼び出し側で zod を使う。
+ * 戻り値はランタイム検証をしないので、`@repo/api-schema` のスキーマで parse する。
  */
 export const apiClient = {
   delete: async <T = unknown>(path: string): Promise<T> => {

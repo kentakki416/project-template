@@ -6,7 +6,7 @@ import { clearAccessTokenCookie, clearAuthCookies } from "@/libs/auth"
  * cookie を消してサインイン画面に送る。api-client が api に 401 を返されたときの行き先。
  *
  * Server Component の中では cookie を消せないので Route Handler にしている。
- * refresh token の無効化（api の logout）はしない。cookie を消せば、この端末からは使われない
+ * refresh token の無効化（api の logout）はしない。cookie を消せばこの端末からは使われず、cross-site のときは下の分岐で残して更新に使う
  */
 export const GET = async (req: NextRequest) => {
   /**
