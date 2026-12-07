@@ -1,6 +1,8 @@
 import { createDrizzleClient, sql } from "@repo/db"
 import { createRedisClient } from "@repo/redis"
 
+import { isTestDatabaseName } from "../test-connection"
+
 const db = createDrizzleClient()
 const redis = createRedisClient()
 
@@ -31,8 +33,10 @@ class NotTestDatabaseError extends Error {}
 const assertConnectedToTestDatabase = async (): Promise<void> => {
   const result = await db.execute<{ name: string }>(sql`SELECT current_database() AS name`)
   const name = result.rows[0]?.name
-  if (!name?.endsWith("_test")) {
-    throw new NotTestDatabaseError(`Refusing to truncate tables: connected database "${name}" is not a test database (name must end with "_test")`)
+  if (!name || !isTestDatabaseName(name)) {
+    throw new NotTestDatabaseError(
+      `Refusing to truncate tables: connected database "${name}" is not a test database (name must end with "_test" and not contain "_dev")`,
+    )
   }
 }
 
@@ -53,7 +57,7 @@ export const cleanupTestData = async (): Promise<void> => {
 }
 
 /**
- * FLUSHDB は接続中の DB 番号だけを消す。test/vitest.setup.ts が REDIS_URL を設定されていても DB 1 に置き換えるので、
+ * FLUSHDB は接続中の DB 番号だけを消す。test/vitest.setup.ts が REDIS_URL を設定されていてもテスト用の番号（既定 1）に置き換えるので、
  * 開発用の DB 0 には影響しない
  */
 export const cleanupTestRedis = async (): Promise<void> => {
