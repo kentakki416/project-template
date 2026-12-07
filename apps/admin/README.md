@@ -115,7 +115,10 @@ src/
     demo/                     # デモだけが使う部品・CSS・サイドバーの項目
   features/                   # ロジックのみ（レンダリングなし）
     {feature}/
+      {feature}.actions.ts    #   Server Action（複数ページで完全に同一のものだけ）
+      {feature}.api.ts        #   API通信（Server Component側でのfetch）
       {feature}.context.tsx   #   状態管理（React Context）
+      {feature}.entity.ts     #   型・エンティティ
   hooks/                      # 共有カスタムフック
   icons/                      # SVGアイコン（@svgr/webpack）
   libs/                       # ユーティリティ（APIクライアント等）
