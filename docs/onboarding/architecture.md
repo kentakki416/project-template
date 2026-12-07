@@ -124,8 +124,10 @@ src/
     layout/               # レイアウト系（Header, Sidebar 等）
     features/{name}/      # 機能固有の UI コンポーネント
   features/{name}/        # ロジックのみ（レンダリングなし）
+    {name}.actions.ts     # 複数ページで完全に同一の Server Action（web / admin のみ）
     {name}.api.ts         # API 通信
     {name}.entity.ts      # 型・エンティティ
+    {name}.hooks.ts       # SWR/TanStack を包む client-fetch フック
     {name}.store.ts       # 状態管理（zustand）
   hooks/                  # 共有カスタムフック
   constants/              # 定数

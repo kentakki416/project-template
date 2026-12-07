@@ -77,15 +77,18 @@ describe("POST /api/auth/logout", () => {
     expect(await refreshTokenRepository.findUserId(otherJti)).toBe(2)
   })
 
-  it("Access Token が無い場合、401 を返す", async () => {
-    const { token: refreshToken } = generateRefreshToken(1)
+  it("Access Token が無くても、Refresh Token の jti を Redis から削除して 200 を返す", async () => {
+    const userId = 1
+    const { jti, token: refreshToken } = generateRefreshToken(userId)
+    await refreshTokenRepository.save(jti, userId, REFRESH_TTL_SECONDS)
 
     const res = await request(app)
       .post("/api/auth/logout")
       .send({ refresh_token: refreshToken })
 
-    expect(res.status).toBe(401)
-    expect(res.body).toEqual({ error: expect.any(String), status_code: 401 })
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ message: "OK" })
+    expect(await refreshTokenRepository.findUserId(jti)).toBeNull()
   })
 
   it("refresh_token が無い場合、400 を返す", async () => {

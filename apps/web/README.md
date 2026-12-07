@@ -39,13 +39,15 @@ src/
       {feature}/              #   例: auth/LoginForm.tsx
   features/                   # ロジックのみ（レンダリングなし）
     {feature}/
+      {feature}.actions.ts    #   Server Action（複数ページで完全に同一のものだけ）
       {feature}.api.ts        #   API通信（Server Component側でのfetch）
       {feature}.entity.ts     #   型・エンティティ
+      {feature}.hooks.ts      #   SWR/TanStack を包む client-fetch フック
       {feature}.store.ts      #   状態管理（zustand）
   hooks/                      # カスタムフック（基本はここ。UI挙動系が中心）
   libs/                       # ユーティリティ（APIクライアント等）
   constants/                  # 定数
-  middleware.ts               # ミドルウェア（認証チェック等）
+  proxy.ts                    # 認証ガードと access token の更新
 ```
 
 ### 依存の方向

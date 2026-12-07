@@ -4,6 +4,10 @@ const DEV_ONLY_PUBLIC_PATHS = process.env.NODE_ENV !== "production"
 
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/auth/google",
+  /**
+   * 含める理由は ADMIN_PUBLIC_PATHS の "/auth/logout" と同じ
+   */
+  "/api/auth/logout",
   "/api/auth/refresh",
   "/api/health",
   "/api/memo",
@@ -17,11 +21,13 @@ const ADMIN_DEV_ONLY_PUBLIC_PATHS = process.env.NODE_ENV !== "production"
   : []
 
 /**
- * ADMIN_PATH_PREFIX からの相対パス。
- * logout は refresh token で本人を確かめるので、access token が切れていても呼べるように含める
+ * ADMIN_PATH_PREFIX からの相対パス
  */
 export const ADMIN_PUBLIC_PATHS: readonly string[] = [
   "/auth/google",
+  /**
+   * logout は refresh token で本人を確かめるので、access token が切れていても呼べるように含める
+   */
   "/auth/logout",
   "/auth/refresh",
   ...ADMIN_DEV_ONLY_PUBLIC_PATHS,

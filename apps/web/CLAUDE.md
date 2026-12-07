@@ -50,7 +50,7 @@ pnpm start        # 本番サーバー起動
 UI コード（`page.tsx` / Client Component / Server Action / 認証フロー等）を**実装・修正したら必ず Playwright MCP で実画面の動作確認**を行う。`pnpm build` の通過は型・ルート登録のチェックでしかなく、レンダリング不具合・hydration error・コンソールエラー・認証フローの動作は検出できない。
 
 最低限の確認:
-- `mcp__playwright__browser_navigate` で目的の URL のまま着地している（middleware による `/sign-in` リダイレクトに気付かず OK 判定しない）
+- `mcp__playwright__browser_navigate` で目的の URL のまま着地している（proxy による `/sign-in` リダイレクトに気付かず OK 判定しない）
 - `mcp__playwright__browser_console_messages` の `level: "error"` が 0 件
 - `mcp__playwright__browser_snapshot` で意図した要素（見出し / フォーム項目 / アクションボタン）が表示される
 

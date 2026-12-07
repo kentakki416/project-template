@@ -4,14 +4,14 @@ import type { GetUserResponse } from "@repo/api-schema"
 
 import { RefreshButton } from "@/components/features/user/refresh-button"
 import { UserBotAnimation } from "@/components/features/user/user-bot-animation"
-import { getUser } from "@/features/user/get-user"
+import { userApi } from "@/features/user/user.api"
 
 export default async function Home() {
   let user: GetUserResponse | null = null
   let hasError = false
 
   try {
-    user = await getUser()
+    user = await userApi.getMe()
   } catch (error) {
     unstable_rethrow(error)
     hasError = true
