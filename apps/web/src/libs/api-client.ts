@@ -1,3 +1,5 @@
+import "server-only"
+
 import { redirect } from "next/navigation"
 
 import { env } from "@/env"
@@ -39,8 +41,7 @@ const buildHeaders = async (extra?: HeadersInit): Promise<HeadersInit> => {
  * それ以外の失敗は ApiClientError を投げる。
  *
  * redirect は例外（NEXT_REDIRECT）で実現しているので、呼び出し側の try/catch が握りつぶすと遷移しない。
- * 認証必須の API の呼び出しを try/catch で囲むときは、catch の先頭で unstable_rethrow する
- * （ログアウトは、遷移せずに握りつぶしてよい）。
+ * 認証必須の API の呼び出しを try/catch で囲むときは、catch の先頭で unstable_rethrow する。
  */
 const requestApi = async (path: string, init: RequestInit): Promise<Response> => {
   const headers = await buildHeaders(init.headers)

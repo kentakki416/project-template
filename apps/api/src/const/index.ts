@@ -2,8 +2,12 @@ const DEV_ONLY_PUBLIC_PATHS = process.env.NODE_ENV !== "production"
   ? ["/api/auth/dev-login"]
   : []
 
+/**
+ * logout を含める理由は ADMIN_PUBLIC_PATHS と同じ
+ */
 export const PUBLIC_PATHS: readonly string[] = [
   "/api/auth/google",
+  "/api/auth/logout",
   "/api/auth/refresh",
   "/api/health",
   "/api/memo",
