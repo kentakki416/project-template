@@ -37,7 +37,7 @@ const buildHeaders = async (extra?: HeadersInit): Promise<HeadersInit> => {
  *
  * 401（proxy で更新した後でも弾かれた = 鍵の作り直しや admin の削除などで access token が無効）は、
  * cookie を消す Route Handler に redirect する。cookie を消さずにサインイン画面へ送ると、
- * サインイン画面が「有効な access の cookie がある」と見て元の画面に戻し、往復が止まらなくなる。
+ * サインイン画面が「有効な access の cookie がある」と見てトップに戻し、往復が止まらなくなる。
  * それ以外の失敗は ApiClientError を投げる。
  *
  * redirect は例外（NEXT_REDIRECT）で実現しているので、呼び出し側の try/catch が握りつぶすと遷移しない。
