@@ -73,6 +73,11 @@ export const clearAuthCookies = async () => {
   store.delete(REFRESH_TOKEN_COOKIE)
 }
 
+export const clearAccessTokenCookie = async () => {
+  const store = await cookies()
+  store.delete(ACCESS_TOKEN_COOKIE)
+}
+
 export const getAccessToken = async (): Promise<string | null> => {
   const store = await cookies()
   return store.get(ACCESS_TOKEN_COOKIE)?.value ?? null
