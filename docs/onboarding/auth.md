@@ -175,6 +175,7 @@ GitHub / Apple / X 等を追加する場合、`apps/api/src/client/*-oauth.ts` �
 - `apps/web/src/proxy.ts` — 認証ガードと access token の更新
 - `apps/web/src/libs/api-client.ts` — api の呼び出し（401 なら `/api/auth/signout` へ）
 - `apps/web/src/app/api/auth/signout/route.ts` — cookie を消して `/sign-in` へ
+- `apps/web/src/features/auth/auth.actions.ts` — `logoutAction`
 
 **admin (Next.js)**
 - `apps/admin/src/app/(auth)/signin/page.tsx` / `actions.ts` — サインイン画面と `startGoogleOAuth`
