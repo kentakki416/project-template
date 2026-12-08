@@ -9,7 +9,7 @@ API のリクエスト・レスポンススキーマを Zod で定義する共�
 - [使い方](#使い方)
   - [スキーマの定義](#スキーマの定義)
   - [API (controller) での利用](#api-controller-での利用)
-  - [web での利用](#web-での利用)
+  - [web と admin での利用](#web-と-admin-での利用)
 - [Zod エラーのハンドリング](#zod-エラーのハンドリング)
 - [開発ルール](#開発ルール)
   - [命名規則](#命名規則)
@@ -56,17 +56,24 @@ async execute(req: Request, res: Response) {
 }
 ```
 
-### web・admin での利用
+### web と admin での利用
 
 API のレスポンスは `.parse()` してから使う（ローカル独自定義は禁止）。`apiClient` は戻り値を検証せずに `unknown` で返すので、`features/*.api.ts` で parse する。
 
+admin は `/api/admin/` の下を呼び、`admin/` のスキーマで parse する（web の `/api/user` は admin の token を受け付けない）。
+
 ```typescript
-/** features/*.api.ts: apiClient の戻り値を parse する */
+/** web の features/*.api.ts: apiClient の戻り値を parse する */
 import { GetUserResponse, getUserResponseSchema } from "@repo/api-schema"
 const raw = await apiClient.get("/api/user")
 const user: GetUserResponse = getUserResponseSchema.parse(raw)
 
-/** apiClient を通さずに api を呼ぶ Route Handler（OAuth の callback など）も parse する */
+/** admin の features/*.api.ts */
+import { GetAdminMeResponse, getAdminMeResponseSchema } from "@repo/api-schema"
+const raw = await apiClient.get("/api/admin/me")
+const admin: GetAdminMeResponse = getAdminMeResponseSchema.parse(raw)
+
+/** apiClient を通さずに api を呼ぶ Route Handler（OAuth の callback など）も parse する。admin は adminAuthGoogleResponseSchema */
 import { authGoogleResponseSchema } from "@repo/api-schema"
 const json = authGoogleResponseSchema.parse(await apiRes.json())
 ```
@@ -79,10 +86,10 @@ Zod 検証の失敗は **API と web で扱いが異なる**。
 | --- | --- | --- |
 | **API: リクエスト** | `parseRequest`（`safeParse`）で body / params / query | `RequestSchemaMismatchError` を throw → グローバル例外ハンドラが **400**（`logger.warn`） |
 | **API: レスポンス** | `parseResponse`（`safeParse`）で返却前の値 | `ResponseSchemaMismatchError` を throw → **500**（サーバ起因の契約違反、`logger.error`） |
-| **web・admin** | `features/*.api.ts`・Route Handler で API レスポンスを `.parse()` | `ZodError` を throw → 呼び出し側の catch か、Next.js のエラー境界で処理 |
+| **web と admin** | `features/*.api.ts`・Route Handler で API レスポンスを `.parse()` | `ZodError` を throw → 呼び出し側の catch か、Next.js のエラー境界で処理 |
 
 - **API は Controller で try/catch しない。** Zod 失敗は専用エラーにラップして throw し、`unhandledExceptionHandler` が 400 / 500 に一元的に振り分ける（詳細は [`apps/api/CLAUDE.md`](../../apps/api/CLAUDE.md)）。
-- web・admin は API のレスポンスを必ず parse し、契約と違う値を画面や中継に流さない。
+- web と admin は API のレスポンスを必ず parse し、契約と違う値を画面や中継に流さない。
 
 ## 開発ルール
 
