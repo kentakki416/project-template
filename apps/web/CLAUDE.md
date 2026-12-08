@@ -14,6 +14,7 @@ pnpm start        # 本番サーバー起動
 
 - App Router 構成: `src/app/` 配下
 - 型・スキーマは `@repo/api-schema` から import（**ローカル独自定義は禁止**：API 側の変更に追従できず型不整合バグが発生するため）
+- API のレスポンスは `features/*.api.ts` で `@repo/api-schema` のスキーマで parse する（`apiClient` は戻り値を検証せずに `unknown` で返す）
 
 ## API 通信ルール
 

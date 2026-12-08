@@ -37,7 +37,7 @@ const buildHeaders = async (extra?: HeadersInit): Promise<HeadersInit> => {
  *
  * 401（proxy で更新した後でも弾かれた = 鍵の作り直しや admin の削除などで access token が無効）は、
  * cookie を消す Route Handler に redirect する。cookie を消さずにサインイン画面へ送ると、
- * サインイン画面が「有効な access の cookie がある」と見て元の画面に戻し、往復が止まらなくなる。
+ * サインイン画面が「有効な access の cookie がある」と見てトップに戻し、往復が止まらなくなる。
  * それ以外の失敗は ApiClientError を投げる。
  *
  * redirect は例外（NEXT_REDIRECT）で実現しているので、呼び出し側の try/catch が握りつぶすと遷移しない。
@@ -58,23 +58,23 @@ const requestApi = async (path: string, init: RequestInit): Promise<Response> =>
 
 /**
  * cookies() に依存するため Server Component / Server Action / Route Handler からのみ使う。
- * 戻り値はランタイム検証をしないので、`@repo/api-schema` のスキーマで parse する
+ * 戻り値は検証せずに unknown で返すので、`@repo/api-schema` のスキーマで parse して使う
  */
 export const apiClient = {
-  delete: async <T = unknown>(path: string): Promise<T> => {
+  delete: async (path: string): Promise<unknown> => {
     const res = await requestApi(path, { method: "DELETE" })
-    return res.json() as Promise<T>
+    return res.json()
   },
-  get: async <T>(path: string): Promise<T> => {
+  get: async (path: string): Promise<unknown> => {
     const res = await requestApi(path, { method: "GET" })
-    return res.json() as Promise<T>
+    return res.json()
   },
-  post: async <T>(path: string, body: unknown): Promise<T> => {
+  post: async (path: string, body: unknown): Promise<unknown> => {
     const res = await requestApi(path, { body: JSON.stringify(body), method: "POST" })
-    return res.json() as Promise<T>
+    return res.json()
   },
-  put: async <T>(path: string, body: unknown): Promise<T> => {
+  put: async (path: string, body: unknown): Promise<unknown> => {
     const res = await requestApi(path, { body: JSON.stringify(body), method: "PUT" })
-    return res.json() as Promise<T>
+    return res.json()
   },
 }

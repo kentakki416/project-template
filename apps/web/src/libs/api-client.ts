@@ -60,23 +60,23 @@ const requestApi = async (path: string, init: RequestInit): Promise<Response> =>
  * 「ブラウザから Express を直接叩かない」原則の実体。cookies() に依存するため
  * Server Component / Server Action / Route Handler からのみ使う。
  *
- * 戻り値はランタイム検証をしないので、検証が必要なら呼び出し側で zod を使う。
+ * 戻り値は検証せずに unknown で返すので、`@repo/api-schema` のスキーマで parse して使う。
  */
 export const apiClient = {
-  delete: async <T = unknown>(path: string): Promise<T> => {
+  delete: async (path: string): Promise<unknown> => {
     const res = await requestApi(path, { method: "DELETE" })
-    return res.json() as Promise<T>
+    return res.json()
   },
-  get: async <T>(path: string): Promise<T> => {
+  get: async (path: string): Promise<unknown> => {
     const res = await requestApi(path, { method: "GET" })
-    return res.json() as Promise<T>
+    return res.json()
   },
-  post: async <T>(path: string, body: unknown): Promise<T> => {
+  post: async (path: string, body: unknown): Promise<unknown> => {
     const res = await requestApi(path, { body: JSON.stringify(body), method: "POST" })
-    return res.json() as Promise<T>
+    return res.json()
   },
-  put: async <T>(path: string, body: unknown): Promise<T> => {
+  put: async (path: string, body: unknown): Promise<unknown> => {
     const res = await requestApi(path, { body: JSON.stringify(body), method: "PUT" })
-    return res.json() as Promise<T>
+    return res.json()
   },
 }

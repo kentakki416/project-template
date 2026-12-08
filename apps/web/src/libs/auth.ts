@@ -59,7 +59,8 @@ export const isAccessTokenExpiringSoon = (token: string): boolean => {
 }
 
 /**
- * Server Action / Route Handler から呼ぶ。Server Component の中では cookie を書けない
+ * cookie を書き換える関数（set・clear で始まるもの）は Server Action / Route Handler から呼ぶ。
+ * Server Component の中では cookie を書けない
  */
 export const setAuthCookies = async (accessToken: string, refreshToken: string) => {
   const store = await cookies()
@@ -71,6 +72,11 @@ export const clearAuthCookies = async () => {
   const store = await cookies()
   store.delete(ACCESS_TOKEN_COOKIE)
   store.delete(REFRESH_TOKEN_COOKIE)
+}
+
+export const clearAccessTokenCookie = async () => {
+  const store = await cookies()
+  store.delete(ACCESS_TOKEN_COOKIE)
 }
 
 export const getAccessToken = async (): Promise<string | null> => {

@@ -1,10 +1,12 @@
 import "server-only"
 
-import type { GetUserResponse } from "@repo/api-schema"
+import { GetUserResponse, getUserResponseSchema } from "@repo/api-schema"
 
 import { apiClient } from "@/libs/api-client"
 
 export const userApi = {
-  getMe: async (): Promise<GetUserResponse> =>
-    apiClient.get<GetUserResponse>("/api/user"),
+  getMe: async (): Promise<GetUserResponse> => {
+    const raw = await apiClient.get("/api/user")
+    return getUserResponseSchema.parse(raw)
+  },
 }
