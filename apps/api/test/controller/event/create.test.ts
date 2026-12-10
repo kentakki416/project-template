@@ -39,7 +39,7 @@ describe("POST /api/events", () => {
       const res = await request(app)
         .post("/api/events")
         .set("Authorization", `Bearer ${token}`)
-        .send({ events: [buildEvent(), buildEvent({ name: "memo_created" })] })
+        .send({ events: [buildEvent(), buildEvent({ properties: { memo_id: 2 } })] })
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ accepted: 2 })
@@ -111,6 +111,18 @@ describe("POST /api/events", () => {
         .post("/api/events")
         .set("Authorization", `Bearer ${token}`)
         .send({ events: [buildEvent({ name: "unknown_event" })] })
+
+      expect(res.status).toBe(400)
+      expect(eventTracker.inputs).toHaveLength(0)
+    })
+
+    it.each(["memo_created", "memo_deleted", "memo_updated"])("server が記録するイベント名（%s）の場合 400 を返す", async (name) => {
+      const { token } = await createTestUser()
+
+      const res = await request(app)
+        .post("/api/events")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ events: [buildEvent({ name })] })
 
       expect(res.status).toBe(400)
       expect(eventTracker.inputs).toHaveLength(0)

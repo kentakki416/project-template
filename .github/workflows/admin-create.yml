@@ -6,7 +6,7 @@ name: Admin Create
 # 最後に deploy した migration イメージで、packages/db の admin:create を流す
 # (.github/actions/run-deployed-migration の command で起動コマンドを差し替える)。
 #
-# 手順は docs/onboarding/deploy-prd.md の「admin を登録する」。
+# 手順は docs/deploy/prd.md の「admin を登録する」。
 # =============================================================================
 
 on:

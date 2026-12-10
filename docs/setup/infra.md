@@ -164,7 +164,7 @@ export FRONTEND_URL=https://my-app.com
 ./scripts/deploy/seed-secrets.sh prd
 ```
 
-- [ ] admin の JWT の鍵（`JWT_ADMIN_ACCESS_SECRET` / `JWT_ADMIN_REFRESH_SECRET`）は、新しい環境なら Terraform が初回 apply で入れる。鍵を足す前に作った環境では、このスクリプトが生成して足す。そのときは ① このスクリプト → ② Terraform apply → ③ deploy の順に行う（理由は [`docs/onboarding/deploy-prd.md`](../onboarding/deploy-prd.md) の「Phase 7」）
+- [ ] admin の JWT の鍵（`JWT_ADMIN_ACCESS_SECRET` / `JWT_ADMIN_REFRESH_SECRET`）は、新しい環境なら Terraform が初回 apply で入れる。鍵を足す前に作った環境では、このスクリプトが生成して足す。そのときは ① このスクリプト → ② Terraform apply → ③ deploy の順に行う（理由は [`docs/deploy/prd.md`](../deploy/prd.md) の「Phase 7」）
 
 ### 10. deploy workflow で ECR にイメージを push
 
