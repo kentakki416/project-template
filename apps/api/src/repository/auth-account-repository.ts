@@ -1,6 +1,8 @@
-import { AuthAccount, AuthAccountWithUser, AuthProvider } from "@repo/domain"
+import { AuthAccount, AuthProvider, User } from "@repo/domain"
 
 import type { TransactionContext } from "./transaction"
+
+export type AuthAccountWithUser = AuthAccount & { user: User }
 
 export type CreateAuthAccountInput = Pick<AuthAccount, "provider" | "providerAccountId" | "userId">
 
