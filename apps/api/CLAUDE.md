@@ -18,8 +18,6 @@ pnpm test:coverage # カバレッジ計測（coverage/ に出力）
 
 `Router → Controller → Service → Repository → (Drizzle / Redis)`
 
-**新機能は必ず既存実装を読んでパターンを合わせる**: `src/routes/memo-router.ts` / `src/controller/memo/` / `src/service/memo-service.ts` / `src/repository/drizzle/memo-repository.ts`。
-
 | レイヤー | 場所 | 守ること |
 | --- | --- | --- |
 | Router | `src/routes/` | controllers は optional なオブジェクトで受け、存在する場合のみルート登録 |
@@ -77,7 +75,7 @@ try/catch を許容するのは次の 2 つだけ。
 - **認証**: admin は `admins` テーブル（`users` とは別）。トークンは admin 専用の鍵（`JWT_ADMIN_ACCESS_SECRET` / `JWT_ADMIN_REFRESH_SECRET`）で署名し、payload は `{ adminId }`。refresh の jti は Redis の `admin_refresh_token:{jti}`。JWT の鍵 4 つが 1 つでも同じ値なら `src/env.ts` が起動を止める
 - **`adminAuthMiddleware` は全体ではなく `/api/admin` の mount の中に置く**（`mountAdminApi`（`src/routes/admin-router.ts`）で mount する。テストの `createAdminTestApp` も同じ関数を使う）。Express 5 の mount は大文字小文字を区別しないので、全体に適用して文字列で比べると `/API/Admin/...` が判定をすり抜ける。一般ユーザーの `authMiddleware` は `/api/admin` を見ない
 - admin の認証をしないパスは `ADMIN_PUBLIC_PATHS`（mount からの相対で、完全一致で比べる。google / refresh / logout と、production 以外の dev-login）
-- **admin の登録**: `pnpm --filter @repo/db admin:create --email <email>`。dev / min / prd は GitHub Actions の「Admin Create」（`docs/onboarding/deploy-prd.md`）。ローカルは seed で `admin@dev.local` が入り、`POST /api/admin/auth/dev-login` でログインできる（dev-login は `@dev.local` の admin しか受け付けない）
+- **admin の登録**: `pnpm --filter @repo/db admin:create --email <email>`。dev / min / prd は GitHub Actions の「Admin Create」（`docs/deploy/prd.md`）。ローカルは seed で `admin@dev.local` が入り、`POST /api/admin/auth/dev-login` でログインできる（dev-login は `@dev.local` の admin しか受け付けない）
 
 ## 環境変数
 
@@ -90,7 +88,7 @@ npx dotenvx set KEY "value" -f apps/api/.env.local
 
 ## 新エンドポイント追加の手順
 
-1. `@repo/api-schema` にスキーマを定義（命名規則は `packages/schema/CLAUDE.md`）
+1. `@repo/api-schema` にスキーマを定義（命名規則は `domain/api-schema/CLAUDE.md`）
 2. Domain 型 → Repository → Service → Controller → Router の順に実装
 3. `src/index.ts` の DI 組み立てに追加
 4. Service のユニットテストと Controller のインテグレーションテストを書く

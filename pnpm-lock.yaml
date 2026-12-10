@@ -43,7 +43,7 @@ importers:
         version: 1.1.2
       '@repo/api-schema':
         specifier: workspace:^
-        version: link:../../packages/schema
+        version: link:../../domain/api-schema
       apexcharts:
         specifier: ^4.7.0
         version: 4.7.0
@@ -125,13 +125,13 @@ importers:
     dependencies:
       '@repo/api-schema':
         specifier: workspace:^
-        version: link:../../packages/schema
+        version: link:../../domain/api-schema
       '@repo/db':
         specifier: workspace:^
         version: link:../../packages/db
       '@repo/domain':
         specifier: workspace:^
-        version: link:../../packages/domain
+        version: link:../../domain/core
       '@repo/errors':
         specifier: workspace:^
         version: link:../../packages/errors
@@ -307,7 +307,7 @@ importers:
         version: 7.6.3(@react-navigation/native@7.1.20(react-native@0.81.5(@babel/core@7.29.0)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-safe-area-context@5.6.2(react-native@0.81.5(@babel/core@7.29.0)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native-screens@4.16.0(react-native@0.81.5(@babel/core@7.29.0)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0))(react-native@0.81.5(@babel/core@7.29.0)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       '@repo/api-schema':
         specifier: workspace:^
-        version: link:../../packages/schema
+        version: link:../../domain/api-schema
       axios:
         specifier: ^1.14.0
         version: 1.14.0
@@ -431,7 +431,7 @@ importers:
         version: 0.19.0(react@19.2.0)
       '@repo/api-schema':
         specifier: workspace:^
-        version: link:../../packages/schema
+        version: link:../../domain/api-schema
       next:
         specifier: 16.2.6
         version: 16.2.6(@babel/core@7.29.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
@@ -504,7 +504,7 @@ importers:
         version: link:../../packages/db
       '@repo/domain':
         specifier: workspace:^
-        version: link:../../packages/domain
+        version: link:../../domain/core
       '@repo/logger':
         specifier: workspace:^
         version: link:../../packages/logger
@@ -552,6 +552,49 @@ importers:
         specifier: ^4.1.5
         version: 4.1.5(@types/node@24.12.0)(@vitest/coverage-v8@4.1.5)(vite@8.0.11(@types/node@24.12.0)(esbuild@0.27.7)(jiti@2.6.1)(terser@5.44.1)(tsx@4.21.0)(yaml@2.8.3))
 
+  domain/api-schema:
+    dependencies:
+      '@repo/domain':
+        specifier: workspace:^
+        version: link:../core
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:^
+        version: link:../../packages/eslint-config
+      '@repo/typescript-config':
+        specifier: workspace:^
+        version: link:../../packages/typescript-config
+      '@types/node':
+        specifier: ^20.19.25
+        version: 20.19.25
+      eslint:
+        specifier: ^9.39.1
+        version: 9.39.1(jiti@2.6.1)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  domain/core:
+    devDependencies:
+      '@repo/eslint-config':
+        specifier: workspace:^
+        version: link:../../packages/eslint-config
+      '@repo/typescript-config':
+        specifier: workspace:^
+        version: link:../../packages/typescript-config
+      '@types/node':
+        specifier: ^24.10.1
+        version: 24.12.0
+      eslint:
+        specifier: ^9.39.1
+        version: 9.39.1(jiti@2.6.1)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/data-warehouse:
     dependencies:
       '@clickhouse/client':
@@ -593,7 +636,7 @@ importers:
     dependencies:
       '@repo/domain':
         specifier: workspace:^
-        version: link:../domain
+        version: link:../../domain/core
       drizzle-orm:
         specifier: 1.0.0-rc.4
         version: 1.0.0-rc.4(@electric-sql/pglite@0.3.2)(@sinclair/typebox@0.27.8)(@types/pg@8.23.1)(effect@3.18.4)(mysql2@3.15.3)(pg@8.23.1)(postgres@3.4.7)(valibot@1.2.0(typescript@5.9.3))(zod@3.25.76)
@@ -628,24 +671,6 @@ importers:
       vitest:
         specifier: ^4.1.5
         version: 4.1.5(@types/node@24.12.0)(@vitest/coverage-v8@4.1.5)(vite@8.0.11(@types/node@24.12.0)(esbuild@0.27.7)(jiti@2.6.1)(terser@5.44.1)(tsx@4.21.0)(yaml@2.8.3))
-
-  packages/domain:
-    devDependencies:
-      '@repo/eslint-config':
-        specifier: workspace:^
-        version: link:../eslint-config
-      '@repo/typescript-config':
-        specifier: workspace:^
-        version: link:../typescript-config
-      '@types/node':
-        specifier: ^24.10.1
-        version: 24.12.0
-      eslint:
-        specifier: ^9.39.1
-        version: 9.39.1(jiti@2.6.1)
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
 
   packages/errors:
     devDependencies:
@@ -688,6 +713,9 @@ importers:
 
   packages/events:
     dependencies:
+      '@repo/domain':
+        specifier: workspace:^
+        version: link:../../domain/core
       '@repo/logger':
         specifier: workspace:^
         version: link:../logger
@@ -788,31 +816,6 @@ importers:
       '@types/node':
         specifier: ^24.10.1
         version: 24.12.0
-      eslint:
-        specifier: ^9.39.1
-        version: 9.39.1(jiti@2.6.1)
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-
-  packages/schema:
-    dependencies:
-      '@repo/domain':
-        specifier: workspace:^
-        version: link:../domain
-      zod:
-        specifier: ^3.25.76
-        version: 3.25.76
-    devDependencies:
-      '@repo/eslint-config':
-        specifier: workspace:^
-        version: link:../eslint-config
-      '@repo/typescript-config':
-        specifier: workspace:^
-        version: link:../typescript-config
-      '@types/node':
-        specifier: ^20.19.25
-        version: 20.19.25
       eslint:
         specifier: ^9.39.1
         version: 9.39.1(jiti@2.6.1)

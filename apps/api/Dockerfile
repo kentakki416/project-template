@@ -20,6 +20,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
 COPY apps ./apps
 COPY packages ./packages
+COPY domain ./domain
 
 # api が必要とする workspace だけを out/ に抽出（npx でビルド時間を削減）
 RUN npx -y turbo@2.6.1 prune api --docker

@@ -73,7 +73,7 @@ Next.js 16 (App Router) を使用した管理画面アプリケーション
    pnpm --filter @repo/db admin:create --email <Google アカウントの email>
    ```
 
-   `DATABASE_URL` を渡さなければ、ローカルの dev DB（`localhost:5433` の `project-template_dev`）に登録する。登録済みなら何もしない。dev / min / prd では GitHub Actions の「Admin Create」で登録する（[`docs/onboarding/deploy-prd.md`](../../docs/onboarding/deploy-prd.md#admin-を登録する)）。
+   `DATABASE_URL` を渡さなければ、ローカルの dev DB（`localhost:5433` の `project-template_dev`）に登録する。登録済みなら何もしない。dev / min / prd では GitHub Actions の「Admin Create」で登録する（[`docs/deploy/prd.md`](../../docs/deploy/prd.md#admin-を登録する)）。
 
 4. **サインインする**
 
