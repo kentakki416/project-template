@@ -198,6 +198,7 @@ pnpm test         # テスト
 - Cron → `apps/cron/CLAUDE.md`（task / repository 構造 / env 検証 / runTask と終了コード / Docker / 本番起動想定）
 - Worker → `apps/worker/CLAUDE.md`（Queue 抽象 / BullMQ → 他実装への切り替え方 / 新 Queue の追加手順 / 冪等性）
 - スキーマ → `domain/api-schema/CLAUDE.md`（スキーマ命名規則）
+- DB → `packages/db/CLAUDE.md`（コマンド / テーブルを変える手順）
 - Terraform → `infra/terraform/CLAUDE.md`
 
 ### ドキュメントの書き方
