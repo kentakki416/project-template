@@ -13,6 +13,7 @@ DB のテーブル定義・マイグレーション・seed を変えるときの
 | `db:push` | `drizzle-kit push` | マイグレーションを作らずにスキーマを DB へ直接反映する（ローカルでの試行錯誤用） |
 | `db:seed` | `tsx drizzle/seed.ts` | 開発用ユーザー（alice / bob）を投入する。何度流してもよい |
 | `db:studio` | `drizzle-kit studio` | Drizzle Studio を起動する。画面は `https://local.drizzle.studio` から読み込まれるが、DB への接続はローカルのまま |
+| `admin:create` | `tsx drizzle/create-admin.ts` | admin のサインインを許す email を `admins` テーブルに足す（`--email <email>`）。登録済みなら何もしない。dev / min / prd は GitHub Actions の「Admin Create」で流す |
 
 `DB_NAME=project-template_test` を付けると、接続先の DB 名だけをテスト用に差し替えられる（client / drizzle-kit とも同じ規則）。
 

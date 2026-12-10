@@ -65,8 +65,9 @@ try/catch を許容するのは次の 2 つだけ。
 - **アサーションは最終状態まで含める**。呼び出し回数だけでなく DB / Redis の結果まで確認する
 - **オブジェクトは一括 assertion にする**。API レスポンス（外部契約）は `toEqual` + `expect.any(...)`（フィールド増減で落ちる方が望ましい）、DB 行（内部状態）は `toMatchObject`
 - **境界値テストは必須**（日付フィルタの境界、条件分岐の境界）
-- **Service のテストの Repository は `vi.fn()` で作って引数で渡す**。自作の Fake（`InMemoryXxxRepository` など）は、1 つのテストの中で状態の読み書きが何度も絡むときだけ使う。`vi.mock()` はテストをモジュールのパスに結びつけるので使わない
-- **Controller のテストは、ルートを登録した後に `attachUnhandledExceptionHandler(app)` を呼ぶ**。本番と同じく、スキーマ違反を 400、想定外の throw を 500 に変えた状態で確かめるため
+- **Service のテストで自作の Fake（`InMemoryXxxRepository` など）を使うのは、1 つのテストの中で状態の読み書きが何度も絡むときだけ**。`vi.mock()` はテストをモジュールのパスに結びつけるので使わない
+- **Service のテストは、正常系・業務エラー（`Result` の err）・想定外の throw がそのまま伝わること（`rejects.toThrow`）・依存を正しい引数で呼んだことを確かめる**
+- **Controller のテストは、ルートを登録した後に `attachUnhandledExceptionHandler(app)` を呼ぶ**。本番と同じく、リクエストのスキーマ違反を 400、レスポンスのスキーマ違反と想定外の throw を 500 に変えた状態で確かめるため
 
 ## Admin API
 
