@@ -1,5 +1,4 @@
 import { AuthProvider } from "./auth-provider"
-import { User } from "./user"
 
 /**
  * (provider, providerAccountId) で一意。
@@ -14,8 +13,4 @@ export type AuthAccount = {
   providerAccountId: string
   updatedAt: Date
   userId: number
-}
-
-export type AuthAccountWithUser = AuthAccount & {
-  user: User
 }
