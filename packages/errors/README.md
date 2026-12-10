@@ -39,7 +39,7 @@ export const getMemoById = async (
 
 | 関数 | ステータス | 使うとき |
 | --- | --- | --- |
-| `badRequestError(message, details?)` | 400 | 入力が業務の条件を満たさない。原因が複数あるときは `details`（`code`・`path` を持つ `ApiErrorDetail[]`）で並べる |
+| `badRequestError(message)` | 400 | 入力が業務の条件を満たさない |
 | `unauthorizedError(message)` | 401 | 本人を確かめられない |
 | `forbiddenError(message)` | 403 | 本人だが、その操作を許されていない |
 | `notFoundError(message)` | 404 | 対象が無い |

@@ -111,7 +111,7 @@ route group（`(demo)`）ではなく URL も `/demo` に分けているのは�
 ## API 設計方針
 
 - Admin が利用する API はすべて `/api/admin/` プレフィックスを付与する
-- ローカルは docker compose の Postgres / Redis と seed のデータで動かす（`pnpm --filter @repo/db db:seed` で dev 用の admin `admin@dev.local` も入る）
+- ローカルは docker compose の Postgres / Redis と seed のデータで動かす（seed で dev 用の admin も入る。手順は [`docs/setup/admin.md`](../../docs/setup/admin.md)）
 
 ### API 通信方式
 

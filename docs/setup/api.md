@@ -1,6 +1,6 @@
 # apps/api セットアップ手順
 
-`apps/api`（Express.js + TypeScript の API サーバー）のローカル開発環境セットアップ手順。設計思想・テスト戦略は [`apps/api/README.md`](../../apps/api/README.md) を参照。
+`apps/api`（Express.js + TypeScript の API サーバー）のローカル開発環境セットアップ手順。設計思想・テストの方針は [`apps/api/README.md`](../../apps/api/README.md) を参照。
 
 ## 目次
 
@@ -110,4 +110,4 @@ pnpm test:coverage          # カバレッジ計測 (coverage/ に出力)
 
 > インテグレーションテストはテスト用 DB (`project-template_test`) を使う。DB は Postgres コンテナの初回起動時に `infra/postgres/init/` が作り、`pnpm test` が毎回 `db:migrate` を流す。
 
-テストの設計方針（mock の使い分け、describe の分類ルール、最終状態アサーション等）は [`apps/api/README.md`](../../apps/api/README.md) の「テスト戦略」を参照。
+テストの方針は [`apps/api/README.md`](../../apps/api/README.md) の「テストの方針」、書き方の決まり（describe の分け方・アサーションの方針）は [`apps/api/CLAUDE.md`](../../apps/api/CLAUDE.md) の「テスト戦略」を参照。
