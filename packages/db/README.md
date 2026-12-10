@@ -1,76 +1,25 @@
 # @repo/db
 
-DB のスキーマ / マイグレーション / client factory を一元管理する共有パッケージ。**全 server-side app (api / cron / worker...) は本パッケージ越しに DB へアクセスする**。
-
-ORM / マイグレーションツールは Drizzle（`drizzle-orm` / `drizzle-kit`）を使う。Drizzle を選んだ理由（Prisma から移った理由）と、マイグレーション・接続・`CHECK` 制約・リードレプリカの挙動は [`docs/tech-stack/drizzle.md`](../../docs/tech-stack/drizzle.md) にまとめている。
+DB のテーブル定義・マイグレーション・client の factory をまとめた package。api・cron・worker は、この package を通して DB を読み書きする。ORM とマイグレーションには Drizzle（`drizzle-orm`・`drizzle-kit`）を使う。Drizzle を選んだ理由と、マイグレーション・接続・`CHECK` 制約・リードレプリカの挙動は [`docs/tech-stack/drizzle.md`](../../docs/tech-stack/drizzle.md)。テーブルを変えるときのコマンドと手順は [`CLAUDE.md`](./CLAUDE.md)。
 
 ## 目次
 
-- [ディレクトリ構成](#ディレクトリ構成)
-- [コマンド](#コマンド)
-- [マイグレーション](#マイグレーション)
-  - [`db:generate` が生成するファイル](#dbgenerate-が生成するファイル)
-  - [`online.sql` の役割](#onlinesql-の役割)
-- [コーディング規約](#コーディング規約)
+- [ディレクトリの分け方](#ディレクトリの分け方)
+- [マイグレーションの分け方](#マイグレーションの分け方)
+- [client の生成と DI](#client-の生成と-di)
 
-## ディレクトリ構成
+## ディレクトリの分け方
 
-```
-packages/db/
-├── drizzle/
-│   ├── drizzle.config.ts   # drizzle-kit の設定
-│   ├── migrations/         # db:generate の出力。db:migrate で適用する
-│   │   └── {name}/
-│   │       ├── migration.sql  # 1 トランザクションで流す文
-│   │       └── online.sql     # トランザクションの外で流す文（CREATE INDEX CONCURRENTLY。ある場合だけ）
-│   └── seed.ts             # 開発用ユーザーの投入
-├── migrate/                # db:generate / db:migrate の実体（drizzle-kit の前後の処理）
-└── src/
-    ├── connection-string.ts  # DATABASE_URL + DB_NAME から接続文字列を作る（client / drizzle-kit 共通）
-    ├── drizzle/
-    │   ├── client.ts         # createDrizzleClient
-    │   └── schema/           # テーブル定義（1 テーブル 1 ファイル）
-    └── index.ts
-```
+- **`src/`**：app が実行時に読むもの。テーブル定義（1 テーブル 1 ファイル）・client の factory・接続文字列の組み立て
+- **`drizzle/`**：マイグレーションのファイルと、seed のスクリプト。app は読まない
+- **`migrate/`**：マイグレーションを作る・流すコマンドの実体（drizzle-kit の前後の処理）
 
-## コマンド
+テーブル定義の列の値の集合と JSON の中身の型は、`@repo/domain` の定数・型から作る（値の集合の正本は domain）。
 
-`packages/db` で実行する。`apps/api` からは `pnpm --filter api db:migrate` のように実行すると `.env.local` を読み込んでから委譲する。
+## マイグレーションの分け方
 
-| コマンド | 実体 | 用途 |
-| --- | --- | --- |
-| `db:generate` | `drizzle-kit generate` + 後処理 | スキーマの差分からマイグレーション SQL を作る（DB 接続は不要）。`CREATE INDEX CONCURRENTLY` は `online.sql` に移す |
-| `db:migrate` | `migration.sql`（`drizzle-kit migrate`）と `online.sql` を、フォルダの順に適用 | 未適用のマイグレーションを適用する。ローカル / CI / 本番の migration イメージで共通 |
-| `db:push` | `drizzle-kit push` | マイグレーションを作らずにスキーマを DB へ直接反映する（ローカルでの試行錯誤用） |
-| `db:seed` | `tsx drizzle/seed.ts` | 開発用ユーザー（alice / bob）を投入する。何度流してもよい |
-| `db:studio` | `drizzle-kit studio` | Drizzle Studio を起動する。画面は `https://local.drizzle.studio` から読み込まれるが、DB への接続はローカルのまま |
+マイグレーションは、作るとフォルダごとに `migration.sql`（1 トランザクションで流す文）と `online.sql`（トランザクションの外で流す文。ある場合だけ）に分かれる。`db:migrate` は両方をフォルダの名前順に流し、ローカル・テスト・CI・本番で同じコマンドを使う。
 
-`DB_NAME=project-template_test` を付けると、接続先の DB 名だけをテスト用に差し替えられる（client / drizzle-kit とも同じ規則）。
-
-## マイグレーション
-
-テーブルを変えるときは、スキーマを変えてマイグレーションを作り、適用する。
-
-1. `src/drizzle/schema/` のテーブル定義を変える
-2. `pnpm --filter api db:generate --name=<変更の名前>` でマイグレーションを作る
-3. `drizzle/migrations/<日時>_<名前>/`配下に以下のファイルが生成される
-    - `migration.sql`
-    - `online.sql` ※ .concurrently()をつけたindexの差分がある時だけ生成される
-    - `snapshot.json`
-4. `pnpm --filter api db:migrate` でローカルの DB に適用する
-5. スキーマとマイグレーションのフォルダを一緒にコミットする（dev / min / prd には deploy の migrate ジョブが適用する）
-
-### `db:generate` が生成するファイル
-
-| ファイル | 流し方 | 中身 |
-| --- | --- | --- |
-| `migration.sql` | 未適用分をまとめて 1 トランザクション（`online.sql` を持つフォルダがあれば、そこで区切る）。途中で失敗すると、そのトランザクションの分はロールバックされる | テーブル・カラム・制約の変更 |
-| `online.sql`（ある場合だけ） | 同じフォルダの `migration.sql` の適用後に、トランザクションの外で 1 文ずつ | `CREATE INDEX CONCURRENTLY`（書き込みを止めずに index を作る） |
-| `snapshot.json` | 流さない | その時点のスキーマ。drizzle-kit が次の差分を出すのに使う |
-
-`db:migrate` は、フォルダの名前順に両方を流す。ローカル・テスト・CI・本番で同じコマンドを使う。`drizzle-kit migrate` を直接実行すると `online.sql` が飛ばされるので、必ず `db:migrate` を使う。
-
-### `online.sql` の役割
 
 通常の `CREATE INDEX` は、作成が終わるまで対象テーブルへの書き込みを止める。行数の多いテーブルでは、スキーマの index に `.concurrently()` を付けて、書き込みを止めない `CREATE INDEX CONCURRENTLY` で作る。
 
@@ -81,12 +30,10 @@ packages/db/
 ```
 
 
-## コーディング規約
+## client の生成と DI
 
-- **factory だけを export し、singleton は持たない。** 
-  - 接続は各 app の `src/index.ts`（cron は `src/task/*.ts`）で 1 回だけ生成し、Repository に DI する。
-- テーブル定義（`memos` / `users` …）とクエリ演算子（`eq` / `and` …）も `@repo/db` から import する。
-  - 使ってよいのは各 app の `src/repository/**` だけ（`@repo/eslint-config/db-boundary` が lint で強制）。
+- **factory だけを export し、singleton は持たない。** 接続は各 app の起動の入口（cron はタスクの実行の入口）で 1 回だけ生成し、Repository に DI する。
+- テーブル定義（`memos` / `users` …）とクエリ演算子（`eq` / `and` …）も `@repo/db` から import する。使ってよいのは各 app の `src/repository/**` だけ（`@repo/eslint-config/db-boundary` が lint で強制）。
 - `onError` に各 app の logger を渡す。
 
 ```ts

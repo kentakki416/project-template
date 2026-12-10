@@ -19,7 +19,7 @@ pnpm start        # 本番サーバー起動
 
 ## 土台とデモ
 
-TailAdmin の画面は「デモ」として URL `/demo/...` の下に分けてある（`src/app/(dashboard)/demo/`・`src/app/(auth)/demo/`・`src/components/demo/`・`public/images/demo/`）。実プロジェクトで消すときの手順は `README.md` の「デモを消す手順」。
+TailAdmin の画面は「デモ」として URL `/demo/...` の下に分けてある（`src/app/(dashboard)/demo/`・`src/app/(auth)/demo/`・`src/components/demo/`・`public/images/demo/`）。実プロジェクトで消すときの手順は下の「デモを消す手順」。
 
 - **新しい画面は土台に作る**: `src/app/(dashboard)/{feature}/`。サイドバーの項目は `src/components/layout/nav-items.tsx` の `mainNavSection` に足す
 - **土台からデモを import しない**（lint の `import/no-restricted-paths` で落ちる）。デモの部品を使いたくなったら、props で動く形にして `src/components/ui/` に移す
@@ -59,7 +59,13 @@ admin は DB を直接触らず、必ず Express API を経由する。
 
 ## ヘッダー
 
-`src/app/(dashboard)/layout.tsx`（Server Component）がサインイン中の admin（`/api/admin/me`）と通知を取り、`AdminShell`（client）→ `AppHeader` に props で渡す。layout で `/api/admin/me` を呼ぶので、画面を直接開いたとき・再読み込み（`router.refresh` を含む）のときは api が token を確かめる（proxy は期限しか見ない）。**クライアント側の遷移では layout は描き直されないので、機密を出す画面は自分で api を呼ぶ**。通知が取れなくても画面は出す（空で続ける）。通知の元は `src/features/notification/notification.api.ts` を差し替える（`README.md` の「ヘッダー」）。
+`src/app/(dashboard)/layout.tsx`（Server Component）がサインイン中の admin（`/api/admin/me`）と通知を取り、`AdminShell`（client）→ `AppHeader` に props で渡す。layout で `/api/admin/me` を呼ぶので、画面を直接開いたとき・再読み込み（`router.refresh` を含む）のときは api が token を確かめる（proxy は期限しか見ない）。**クライアント側の遷移では layout は描き直されないので、機密を出す画面は自分で api を呼ぶ**。通知が取れなくても画面は出す（空で続ける）。通知の元は `src/features/notification/notification.api.ts` を差し替える。
+
+| 部品 | データ | 変えるとき |
+| --- | --- | --- |
+| ユーザーメニュー | サインイン中の admin（`/api/admin/me`） | メニューの項目は `src/components/features/header/UserDropdown.tsx` |
+| 通知 | `src/features/notification/notification.api.ts` の `getList`（テンプレートでは常に空） | 通知を作るときは `getList` / `markAllAsRead` を api の呼び出しに差し替える。画面側は変えなくてよい |
+| 検索 | layout の `search`（行き先と placeholder。入力は `?q=` で渡す） | 行き先を変える。`search` を渡さなければ検索欄を出さない |
 
 ## 認証
 
@@ -88,3 +94,23 @@ UI コードを実装・修正したら **必ず Playwright MCP で実画面の�
 ## PR 作成時の before/after スクショ（必須）
 
 見た目に影響する Admin の PR も `docs/screenshots/{feature}/{before,after}.png` を PR 本文に含める（詳細は `apps/web/CLAUDE.md` の「PR 作成時の before/after スクショ（必須）」セクションを参照）。
+
+## ブランドを変える
+
+| 変えるもの | 場所 |
+| --- | --- |
+| アプリ名・説明・言語・タイムゾーン | `src/config/app.ts`。サイドバー・ヘッダー・サインイン画面のロゴの文字と、タブのタイトル（`<ページ名> \| <アプリ名>`）がここから決まる |
+| ロゴ | `src/components/layout/AppLogo.tsx`。既定はアプリ名の頭文字のアイコン + アプリ名。画像のロゴにするときは中身を `<Image>` に差し替える（呼び出し側は変えない） |
+| favicon | `public/favicon.svg`（`src/app/layout.tsx` の `metadata.icons` で指している） |
+| ブランドの色 | `src/app/globals.css` の `@theme` の `--color-brand-*` |
+
+日時は `src/libs/date.ts` の `formatDateTime()` で、`src/config/app.ts` のタイムゾーンで表示する。Server Component はサーバーのタイムゾーン（本番は UTC のことが多い）で動くので、`toLocaleString()` を直接使わない。
+
+## デモを消す手順
+
+1. 「土台とデモ」に挙げたディレクトリと、サイドバーの「デモ」の項目（`src/components/demo/demo-nav-items.tsx`）を消す
+2. `src/components/layout/AppSidebar.tsx` の `demoNavSection` の import と、`navSections` からの指定を消す
+3. `src/proxy.ts` の `PUBLIC_PATHS` から `/demo/signin`・`/demo/signup` を消す
+4. `eslint.config.mjs` の、デモの import の制限（`import/no-restricted-paths` の設定ごと）と、`settings.tailwindcss.cssFiles` の `src/components/demo/*.css` を消す
+5. デモだけが使う依存を消す: `pnpm remove @fullcalendar/core @fullcalendar/daygrid @fullcalendar/interaction @fullcalendar/react @fullcalendar/timegrid @react-jvectormap/core @react-jvectormap/world apexcharts react-apexcharts react-dropzone`（`package.json` の `overrides` も消す）
+6. `.claude/skills/design-mock/SKILL.md` が参考の画面としてデモを挙げているので、参照先を実プロジェクトの画面に変える
