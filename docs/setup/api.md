@@ -67,7 +67,7 @@ docker compose ps           # postgres / redis が healthy か確認
 
 ## 5. マイグレーションとシードデータ
 
-スキーマとマイグレーションは `packages/db` にあり（Drizzle）、`apps/api` 側のスクリプトから `.env.local` を読み込んで委譲する。詳細は [`packages/db/README.md`](../../packages/db/README.md)。
+スキーマとマイグレーションは `packages/db` にあり（Drizzle）、`apps/api` 側のスクリプトから `.env.local` を読み込んで委譲する。コマンドと手順は [`packages/db/CLAUDE.md`](../../packages/db/CLAUDE.md)。
 
 ```bash
 cd apps/api

@@ -1,42 +1,37 @@
 # apps/cron
 
-定期実行されるタスク群を 1 つの Node.js プロセスにまとめたパッケージ。
+時刻で決まる処理（定期実行のタスク）を置く app。タスクの一覧・環境変数・作業するときの決まりは [`CLAUDE.md`](./CLAUDE.md)。
 
 ## 目次
 
-- [タスク一覧](#タスク一覧)
-- [セットアップ](#セットアップ)
-- [コーディング規約](#コーディング規約)
-- [スケジュール（TODO）](#スケジュールtodo)
+- [設計思想](#設計思想)
+  - [1 回実行して終わる](#1-回実行して終わる)
+  - [途中で止まっても壊れない](#途中で止まっても壊れない)
+  - [役割の分け方](#役割の分け方)
+- [起動のしかた](#起動のしかた)
 
-## タスク一覧
+## 設計思想
 
-| コマンド | 用途 |
-| --- | --- |
-| `pnpm cleanup:old-memos` | 古い memo を一括削除する DB cleanup の例 |
+### 1 回実行して終わる
 
-## セットアップ
+タスクは常駐せず、起動されると 1 回実行して exit する（run-once）。
 
-```bash
-# ルートで一度だけ
-pnpm install
-```
+- いつ・どれだけの間隔で動かすかはスケジューラ（EventBridge・CronJob など）に任せ、タスクは処理の中身だけを持つ。スケジューラを替えてもタスクは変わらない
+- 常駐しないので、動いていない時間にコンテナの費用がかからない
+- 終了コードでスケジューラに成否を伝える。途中で止められたときは失敗として返し、成功と誤認させない
 
-## コーディング規約
+### 途中で止まっても壊れない
 
-- **`task/<name>.ts`**: cron 1 本 = 1 ファイル。`runTask` で包み、受け取った DB client で Repository を組み立てて service に DI するだけで、閾値計算や件数集計などのロジックは書かない
-- **`service/<domain>/`**: ロジックはここに集約する。env や DB client は直接触らず、現在時刻・閾値などの入力と Repository を引数で受ける（task と unit test から同じ形で呼べる）。Repository は 1 つでも `repo: { xxxRepository }` のオブジェクトで受ける
-- **`repository/`**: interface は `repository/<name>.ts`、Drizzle 実装は `repository/drizzle/`。interface は api / worker と共有せず、cron が使う batch 系の操作だけを持つ
-- **env**: `src/env.ts` は import した時点で検証し、不正なら exit 1 で止まる。task は先頭で `import { env } from "../env"` するだけでよい
-- **失敗と中断**: 失敗は throw するだけでよい。DB の切断と終了コード（失敗は 1、シグナルによる中断は `128 + シグナル番号`）は `src/run-task.ts` が持つ
-- **中断に備える**: シグナルを受けると task の完了を待たずに終了する（実行中の DB クエリの完了だけ待ってから切断する）。ループの中でシグナルを見て break する処理は書かず、途中で止まっても次の実行で続きから拾い直せる処理にする
-- **コメント**: 層の責務や DI の流れ、終了コードの扱いのような cron 全体の決まりはこの規約に書き、各ファイルのコメントで繰り返さない
+デプロイなどでシグナルを受けると、タスクの完了を待たずに終わる。そのため、どこで止まっても次の実行で続きから拾い直せる書き方（冪等な書き込み、確保した行を時間が経ったら回収する など）にする。ループの中でシグナルを見て抜ける処理は書かない。
 
-## スケジュール（TODO）
+### 役割の分け方
 
-スケジューラ側 (EventBridge / GitHub Actions / Kubernetes CronJob) の設定は本リポジトリにまだ含めていません。本番運用時は以下のいずれかで定期起動する想定:
+api・worker と同じく、手順と業務の判定とデータの出し入れを分ける。
 
-- **AWS**: EventBridge Schedule → ECS Scheduled Task で `node dist/task/<name>.js` を起動
-- **GitHub Actions**: `.github/workflows/cron-*.yml` で `schedule:` トリガーを設定し `pnpm --filter cron <task>` を実行
-- **Kubernetes**: CronJob で `node dist/task/<name>.js`
+- **タスク**：1 つの処理の入口。DB client・Repository・外部 API の client を組み立てて service に渡すだけで、判定や計算は書かない
+- **service**：処理の手順。業務の判定と計算は `@repo/domain` の関数を呼ぶ。入力（今の時刻・閾値）と Repository を引数で受けるので、タスクとテストから同じ形で呼べる
+- **repository**：cron が使う操作だけを持つ。api・worker と interface は共有しない（使う操作が違い、共有すると使わないメソッドが漏れるため）
 
+## 起動のしかた
+
+本番では、スケジューラがタスクを 1 つずつ起動する（AWS では EventBridge Schedule から ECS のタスクを起動する）。ローカルでは `pnpm --filter cron <タスク名>` で 1 回だけ動かせる。
