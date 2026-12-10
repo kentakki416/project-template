@@ -307,6 +307,7 @@ graph TB
 | [docs/setup/api.md](docs/setup/api.md) | API のローカル起動・テスト実行の詳細 |
 | [docs/setup/infra.md](docs/setup/infra.md) | AWS インフラの初回セットアップ |
 | [docs/deploy/prd.md](docs/deploy/prd.md) | 本番をゼロから立ち上げる手順（AWS + Vercel）と落とし穴 |
+| [docs/auth.md](docs/auth.md) | 認証（Google OAuth のサインインの流れ / JWT / httpOnly cookie / proxy ガード） |
 | [infra/README.md](infra/README.md) | インフラ構成 / dev と prd の差分 / デプロイフロー / 日常運用コマンド |
 
 ### 各 app

@@ -39,10 +39,10 @@ Turborepo + pnpm モノレポ。
 
 `packages/` は技術の部品の置き場所。用途や業務のまとまりで package を作らない。
 
-1. 1 つの package には、1 つの技術・外部サービス、または業務に依らない道具だけを入れ、名前も技術で付ける（`db`・`redis`・`queue`・`storage`・`logger`）。用途や機能の名前（〜-extractor・collection・import）になるものは置かない。業務なら `domain/feature`、手順なら app の service に置く
+1. 1 つの package には、1 つの技術・外部サービス、または業務に依らない道具だけを入れ、名前も技術で付ける（`db`・`redis`・`queue`・`storage`・`logger`）。用途や機能の名前（〜-extractor・〜-sync・〜-import など）になるものは置かない。業務なら `domain/feature`、手順なら app の service に置く
 2. 業務の判定・計算を書かない。テーブルの定義・ジョブの payload のような、外部サービスに渡す業務の形は置いてよいが、業務の値の集合（enum 的な定数）の正本は `@repo/domain` に置いて import する。送り元の app の名前のような、業務でない値はその package に置いてよい
-3. 用途の流れ（取得 → 切り分け → 保存）を package にしない。流れは app の service に書き、部品（I/O は `packages/` か app の client、判定は domain）を呼ぶ
-4. 特定の外部 API を呼ぶ client（GitHub・Google・サイトの取得など）は、2 つ以上の app が使うときだけ置き、1 つの app だけが使うなら、その app の `src/client/` に置く。DB・キャッシュ・Queue・ストレージ・分析の書き込み先のような基盤（実装を差し替えられるようにした抽象と factory）は、使う app の数に依らず `packages/` に置く
+3. 用途の流れ（取得 → 変換 → 保存）を package にしない。流れは app の service に書き、部品（I/O は `packages/` か app の client、判定は domain）を呼ぶ
+4. 特定の外部 API を呼ぶ client（GitHub・Google・決済など）は、2 つ以上の app が使うときだけ置き、1 つの app だけが使うなら、その app の `src/client/` に置く。DB・キャッシュ・Queue・ストレージ・分析の書き込み先のような基盤（実装を差し替えられるようにした抽象と factory）は、使う app の数に依らず `packages/` に置く
 
 迷ったら、package の名前を技術の名前で言えるか、package の中に業務の値で分岐する `if` や計算が無いかを確かめる。
 
@@ -51,7 +51,7 @@ Turborepo + pnpm モノレポ。
 server-side の app（api・cron・worker）でコードを書くときは、次の順に問う。「使う app が 1 つか」では決めない。
 
 1. 外部サービスを呼ぶか → 呼ぶなら、その app の service（手順）・repository・client。2 つ以上の app で同じ client が要るなら `packages/{名前}`（「packages/ の決まり」の 4）
-2. 業務の言葉で説明できるか（採点する・期限を決める・公開してよいかを判定する）→ できるなら `domain/core`。依存を持つもの・名前で呼べるひとまとまりの機能なら `domain/feature/{名前}`
+2. 業務の言葉で説明できるか（会員種別で使えるかを決める・期限を決める・状態を移してよいかを判定する）→ できるなら `domain/core`。依存を持つもの・名前で呼べるひとまとまりの機能なら `domain/feature/{名前}`
 3. どちらでもない（JWT・エラーの返し方・cursor）→ その app の `src/lib`。2 つ以上の app で要るなら `packages/{名前}`
 
 service には「取得 → domain の関数で判定・計算 → 保存 → イベントの送出」の手順だけを書く。業務の値で分岐する `if` や計算は domain に置く。
@@ -133,5 +133,5 @@ lint 設定自体を触るときの注意:
 ## Important Notes
 
 - スキーマパッケージは依存アプリより先にビルドする必要がある。スキーマ変更時は `cd domain/api-schema && pnpm build`
-- **main を取り込んで package が増えた・移ったら、build・test・lint・typecheck の前に `pnpm install` する**（turbo はこれらの前に依存先を build する）。 install するまで、その package の `node_modules` が無く、ほかの package からのリンクも古い場所を指したまま（各 package の tsconfig に `outDir` を書く理由は `packages/typescript-config/README.md`）
+- **main を取り込んで package が増えた・移ったら、build・test・lint の前に `pnpm install` する**（turbo はこれらの前に依存先を build する）。 install するまで、その package の `node_modules` が無く、ほかの package からのリンクも古い場所を指したまま（各 package の tsconfig に `outDir` を書く理由は `packages/typescript-config/README.md`）
 - Terraform state は S3 + S3 ネイティブロック（`use_lockfile = true`、Terraform 1.10+）構成（bootstrap で構成済み）

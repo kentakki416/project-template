@@ -127,7 +127,7 @@ flowchart TD
 - サインイン後の戻り先は、URL として解釈してから origin を比べ、admin の中のパスだけを許す（`/\evil.example.com` のような値で外に飛ばさない）
 - `admins` から消された admin は、次の更新（最長 15 分後）でサインイン画面に戻される
 
-細かいルールは [`../../apps/admin/CLAUDE.md`](../apps/admin/CLAUDE.md) の「認証」、api 側は [`../../apps/api/CLAUDE.md`](../apps/api/CLAUDE.md) の「Admin API」。
+細かいルールは [`../apps/admin/CLAUDE.md`](../apps/admin/CLAUDE.md) の「認証」、api 側は [`../apps/api/CLAUDE.md`](../apps/api/CLAUDE.md) の「Admin API」。
 
 ## なぜ web を間に挟むのか
 
@@ -198,6 +198,6 @@ GitHub / Apple / X 等を追加する場合、`apps/api/src/client/*-oauth.ts` �
 
 | ドキュメント | 内容 |
 |---|---|
-| [`../../apps/api/CLAUDE.md`](../apps/api/CLAUDE.md) | Admin API（admin の認証）/ PUBLIC_PATHS |
-| [`../../apps/web/CLAUDE.md`](../apps/web/CLAUDE.md) | web の API 通信ルール（Server Component / Server Action / Route Handler の使い分け） |
-| [`../../apps/admin/CLAUDE.md`](../apps/admin/CLAUDE.md) | admin の認証（cookie・proxy・dev ログイン・Google の redirect URI） |
+| [`../apps/api/CLAUDE.md`](../apps/api/CLAUDE.md) | Admin API（admin の認証）/ PUBLIC_PATHS |
+| [`../apps/web/CLAUDE.md`](../apps/web/CLAUDE.md) | web の API 通信ルール（Server Component / Server Action / Route Handler の使い分け） |
+| [`../apps/admin/CLAUDE.md`](../apps/admin/CLAUDE.md) | admin の認証（cookie・proxy・dev ログイン・Google の redirect URI） |

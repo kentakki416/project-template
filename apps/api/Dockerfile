@@ -40,7 +40,7 @@ RUN pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ ./
 
 # Step 3: API をビルド。turbo 経由で実行することで turbo.json の build.dependsOn
-# (^build) により packages/* (@repo/*) が先にビルドされる。
+# (^build) により packages/*・domain/* (@repo/*) が先にビルドされる。
 # pnpm --filter api build だと api の tsc しか走らず @repo/* の dist が無く TS2307 になる。
 RUN npx -y turbo@2.6.1 run build --filter=api
 

@@ -13,7 +13,7 @@
 ## 役割
 
 - 全 apps / packages で **同じ TS コンパイラ設定** を強制（`strict: true` / `target` / `module` 等）
-- `outDir` / `include` / `exclude` も `${configDir}` で base に集約済み（TS 5.5+）。標準的な package は **`extends` と `outDir`**で済む
+- `outDir` / `include` / `exclude` も `${configDir}` で base に集約済み（TS 5.5+）。標準的な package は **`extends` と `outDir`・`rootDir` だけ**で済む
 
 ## 主な設定（base.json）
 
