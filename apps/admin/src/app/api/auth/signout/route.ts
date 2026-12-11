@@ -3,9 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { clearAccessTokenCookie, clearAuthCookies } from "@/libs/auth"
 
 /**
- * cookie を消してサインイン画面に送る。api-client が api に 401 を返されたときの行き先。
- *
- * refresh token の無効化（api の logout）はしない。cookie を消せばこの端末からは使われず、cross-site のときは下の分岐で残して更新に使う
+ * admin の token の cookie を消してサインイン画面に送る。外のサイトのリンクから開かれたときは access token の cookie だけを消す
  */
 export const GET = async (req: NextRequest) => {
   /**
@@ -17,6 +15,9 @@ export const GET = async (req: NextRequest) => {
   if (req.headers.get("sec-fetch-site") === "cross-site") {
     await clearAccessTokenCookie()
   } else {
+    /**
+     * refresh token の無効化（api の logout）はしない。cookie を消せばこの端末からは使われないため
+     */
     await clearAuthCookies()
   }
   return NextResponse.redirect(new URL("/signin", req.url))

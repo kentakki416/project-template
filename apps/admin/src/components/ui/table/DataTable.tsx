@@ -155,6 +155,9 @@ const DATE_INPUT_CLASS_NAME = "h-10 focus:ring-brand-500/10"
 
 const CELL_CLASS_NAME = "px-5 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-400"
 
+/**
+ * フィルタの値を持つキーを返す。dateRange は `{key}_from` と `{key}_to`、それ以外は key だけ
+ */
 const listFilterValueKeys = (filter: FilterConfig): string[] =>
   filter.type === "dateRange" ? [`${filter.key}_from`, `${filter.key}_to`] : [filter.key]
 
@@ -185,9 +188,15 @@ const pickValidFilterValues = (filters: FilterConfig[], readValue: (key: string)
 const countActiveFilters = (filters: FilterConfig[], values: FilterValues): number =>
   filters.filter((filter) => listFilterValueKeys(filter).some((key) => values[key])).length
 
+/**
+ * 表示件数の選択肢を返す。指定が無ければ DEFAULT_PAGE_SIZE_OPTIONS
+ */
 const resolvePageSizeOptions = (pagination?: PaginationConfig): number[] =>
   pagination?.pageSizeOptions ?? DEFAULT_PAGE_SIZE_OPTIONS
 
+/**
+ * 最初の表示件数を返す。指定が無ければ表示件数の選択肢の先頭
+ */
 const resolveDefaultPageSize = (pagination?: PaginationConfig): number =>
   pagination?.defaultPageSize ?? resolvePageSizeOptions(pagination)[0]
 
@@ -271,7 +280,7 @@ function ServerStateDataTable<T>({
   }, [searchParams])
 
   /**
-   * 条件を変えたときは page を消して 1 ページ目に戻す
+   * 今の検索パラメータに updates を当てて URL を書き換え、画面に取り直させる。条件を変えたとき（shouldResetPage）は page を消して 1 ページ目に戻す
    */
   const replaceSearchParams = (updates: Record<string, string | undefined>, shouldResetPage: boolean) => {
     const nextSearchParams = applySearchParamUpdates(latestSearchParamsRef.current, updates, shouldResetPage)
@@ -431,6 +440,7 @@ type DataTableViewProps<T> = {
 }
 
 /**
+ * 表の見た目。表示件数・検索欄・絞り込みの並び、表（無ければ emptyMessage）、件数とページ送りのフッターを出し、操作を on〜 に渡す。
  * 見た目は TailAdmin のデモに合わせる（検索・Filter・表・フッターは /products-list、表示件数は /data-tables）
  */
 function DataTableView<T>({
@@ -462,11 +472,14 @@ function DataTableView<T>({
   const lastIndex = firstIndex + rows.length - 1
 
   /**
-   * 行の中のリンク・ボタン・入力欄のクリックは、それぞれに任せる。
-   * 文字を選んだだけ（コピーしようとした）のときは移らない。⌘ / Ctrl を押していれば新しいタブで開く
+   * 行を押したときに、getRowHref の行き先へ移る。⌘ / Ctrl を押していれば新しいタブで開く。
+   * 行の中のリンク・ボタン・入力欄を押したときと、文字を選んだだけ（コピーしようとした）のときは移らない
    */
-  const handleRowClick = (event: React.MouseEvent<HTMLTableRowElement>, row: T) => {
+  const openRowHref = (event: React.MouseEvent<HTMLTableRowElement>, row: T) => {
     if (!getRowHref) return
+    /**
+     * 行の中のリンク・ボタン・入力欄のクリックは、それぞれに任せる
+     */
     if ((event.target as HTMLElement).closest("a, button, input, select, label")) return
     if (window.getSelection()?.toString()) return
     const href = getRowHref(row)
@@ -557,7 +570,7 @@ function DataTableView<T>({
                 <tr
                   key={getRowKey(row)}
                   className={`transition hover:bg-gray-50 dark:hover:bg-gray-900 ${getRowHref ? "cursor-pointer" : ""}`}
-                  onClick={(event) => handleRowClick(event, row)}
+                  onClick={(event) => openRowHref(event, row)}
                 >
                   {columns.map((column, index) => (
                     <td
@@ -618,7 +631,7 @@ type FilterPopoverProps = {
 }
 
 /**
- * 中で選んだ値は「適用」で反映する。「リセット」は空にしてすぐ反映する。
+ * 絞り込みのボタンとポップオーバー。ボタンに効いている絞り込みの数を出し、中で選んだ値は「適用」で反映する。「リセット」は空にしてすぐ反映する。
  * ポップオーバーは body の直下に出す（表の枠は overflow-hidden なので、中に置くと行が少ないときに切れる）
  */
 function FilterPopover({ appliedValues, filters, onApply }: FilterPopoverProps) {
@@ -626,14 +639,17 @@ function FilterPopover({ appliedValues, filters, onApply }: FilterPopoverProps) 
   const [draftValues, setDraftValues] = useState<FilterValues>(appliedValues)
   const activeFilterCount = countActiveFilters(filters, appliedValues)
 
-  const handleOpenChange = (open: boolean) => {
+  /**
+   * ポップオーバーを開閉する。開くときは、選びかけの値を今効いている値に戻す
+   */
+  const openOrClosePopover = (open: boolean) => {
     if (open) setDraftValues(appliedValues)
     setIsOpen(open)
   }
 
   const { context, floatingStyles, refs } = useFloating({
     middleware: [offset(8), flip({ padding: 8 }), shift({ padding: 8 })],
-    onOpenChange: handleOpenChange,
+    onOpenChange: openOrClosePopover,
     open: isOpen,
     placement: "bottom-end",
     whileElementsMounted: autoUpdate,
@@ -650,6 +666,9 @@ function FilterPopover({ appliedValues, filters, onApply }: FilterPopoverProps) 
     useRole(context, { role: "dialog" }),
   ])
 
+  /**
+   * ポップオーバーの中で選びかけの値の key を value にする
+   */
   const updateDraftValue = (key: string, value: string) => {
     setDraftValues((prev) => ({ ...prev, [key]: value }))
   }

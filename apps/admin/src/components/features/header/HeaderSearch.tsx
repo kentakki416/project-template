@@ -13,14 +13,16 @@ export type HeaderSearchProps = {
 }
 
 /**
- * Enter で action に ?q= を付けて移る。next/form なのでページ全体を読み直さず
- * （サイドバーの開閉が戻らず、ダークモードで一瞬ライトになることもない）、JavaScript が無くても動く。⌘K / Ctrl+K でフォーカスする
+ * ヘッダーの検索欄。Enter で action に入力した言葉（`?q=`）を付けて移る。⌘K / Ctrl+K で検索欄にフォーカスする
  */
 export default function HeaderSearch({ action, maxLength, placeholder }: HeaderSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
+    /**
+     * ⌘K / Ctrl+K が押されたら、ブラウザの既定の動きを止めて検索欄にフォーカスする
+     */
+    const focusSearchOnShortcut = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.key !== "k") return
       /**
        * 検索欄が隠れている幅（lg 未満）では、ブラウザの ⌘K / Ctrl+K を止めない
@@ -30,13 +32,16 @@ export default function HeaderSearch({ action, maxLength, placeholder }: HeaderS
       inputRef.current.focus()
     }
 
-    document.addEventListener("keydown", handleKeyDown)
+    document.addEventListener("keydown", focusSearchOnShortcut)
 
     return () => {
-      document.removeEventListener("keydown", handleKeyDown)
+      document.removeEventListener("keydown", focusSearchOnShortcut)
     }
   }, [])
 
+  /**
+   * next/form なのでページ全体を読み直さず（サイドバーの開閉が戻らず、ダークモードで一瞬ライトになることもない）、JavaScript が無くても動く
+   */
   return (
     <Form action={action} role="search">
       <div className="relative">

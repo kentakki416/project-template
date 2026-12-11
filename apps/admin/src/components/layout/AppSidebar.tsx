@@ -23,6 +23,9 @@ type SubmenuState = { itemIndex: number; sectionIndex: number } | null
 const isPathActive = (pathname: string, path: string): boolean =>
   path === "/" ? pathname === path : pathname === path || pathname.startsWith(`${path}/`)
 
+/**
+ * 今のページで選択中にするメニューを持つサブメニューの位置（セクションと項目の番号）を返す。サブメニューの中に無ければ null
+ */
 const findSubmenuByPathname = (pathname: string): SubmenuState => {
   for (let sectionIndex = 0; sectionIndex < navSections.length; sectionIndex++) {
     const items = navSections[sectionIndex].items
@@ -35,15 +38,28 @@ const findSubmenuByPathname = (pathname: string): SubmenuState => {
   return null
 }
 
+/**
+ * サブメニューの要素と高さを覚えるときのキー（「セクションの番号-項目の番号」）を作る
+ */
 const buildSubmenuKey = (sectionIndex: number, itemIndex: number): string => `${sectionIndex}-${itemIndex}`
 
+/**
+ * 左のサイドバー。ロゴと、メニュー・デモのセクションを並べ、今のページのメニューを選択中にする。サブメニューは押して開閉し、ページを移ると今のページのサブメニューを開き直す。
+ * 畳んでいるときはマウスを乗せると広げる
+ */
 export default function AppSidebar() {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar()
   const pathname = usePathname()
 
+  /**
+   * セクションと項目の番号のサブメニューが開いているかを判定する
+   */
   const isSubmenuOpen = (sectionIndex: number, itemIndex: number): boolean =>
     openSubmenu?.sectionIndex === sectionIndex && openSubmenu?.itemIndex === itemIndex
 
+  /**
+   * セクションのメニューの項目を並べる。サブメニューを持つ項目は開閉のボタンとサブメニュー、ほかはページへのリンクにする
+   */
   const renderMenuItems = (
     items: NavItem[],
     sectionIndex: number
@@ -53,7 +69,7 @@ export default function AppSidebar() {
         <li key={nav.name}>
           {nav.subItems ? (
             <button
-              onClick={() => handleSubmenuToggle(sectionIndex, itemIndex)}
+              onClick={() => toggleSubmenu(sectionIndex, itemIndex)}
               className={`menu-item group  ${
                 isSubmenuOpen(sectionIndex, itemIndex)
                   ? "menu-item-active"
@@ -144,6 +160,9 @@ export default function AppSidebar() {
     </ul>
   )
 
+  /**
+   * path が今のページで選択中にするメニューのリンク先かを判定する
+   */
   const isActive = useCallback((path: string) => isPathActive(pathname, path), [pathname])
 
   const [openSubmenu, setOpenSubmenu] = useState<SubmenuState>(() =>
@@ -175,7 +194,10 @@ export default function AppSidebar() {
     }
   }, [openSubmenu])
 
-  const handleSubmenuToggle = (sectionIndex: number, itemIndex: number) => {
+  /**
+   * セクションと項目の番号のサブメニューを開く。既に開いていれば閉じる（開けるのは 1 つだけ）
+   */
+  const toggleSubmenu = (sectionIndex: number, itemIndex: number) => {
     setOpenSubmenu((prevOpenSubmenu) => {
       if (
         prevOpenSubmenu &&

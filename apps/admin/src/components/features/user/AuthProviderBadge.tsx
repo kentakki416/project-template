@@ -8,6 +8,9 @@ const AUTH_PROVIDER_COLORS = {
   google: "primary",
 } as const satisfies Record<AuthProvider, "primary" | "warning">
 
+/**
+ * ユーザーのサインインの方法（provider）を、方法ごとの色と名前のバッジで表示する
+ */
 export default function AuthProviderBadge({ provider }: { provider: AuthProvider }) {
   return (
     <Badge color={AUTH_PROVIDER_COLORS[provider]} size="sm" variant="light">

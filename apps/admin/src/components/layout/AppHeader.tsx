@@ -22,12 +22,19 @@ export type AppHeaderProps = {
   search?: HeaderSearchProps
 }
 
+/**
+ * 画面の上のヘッダー。サイドバーの開閉ボタン・ロゴ・検索欄（search を渡したとき）と、テーマの切り替え・通知・admin のメニューを並べる。
+ * スマホ幅では、テーマの切り替えからあとの行をボタンで開閉する
+ */
 export default function AppHeader({ admin, markAllAsReadAction, notifications, search }: AppHeaderProps) {
   const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false)
 
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar()
 
-  const handleToggle = () => {
+  /**
+   * サイドバーを開閉する。画面の幅が 1024px 以上なら広い画面のサイドバーを畳む・広げ、それより狭ければスマホ幅のサイドバーを出す・しまう
+   */
+  const toggleSidebarForViewport = () => {
     if (window.innerWidth >= 1024) {
       toggleSidebar()
     } else {
@@ -35,6 +42,9 @@ export default function AppHeader({ admin, markAllAsReadAction, notifications, s
     }
   }
 
+  /**
+   * スマホ幅で、テーマの切り替え・通知・admin のメニューを並べた行を開閉する
+   */
   const toggleApplicationMenu = () => {
     setApplicationMenuOpen(!isApplicationMenuOpen)
   }
@@ -45,7 +55,7 @@ export default function AppHeader({ admin, markAllAsReadAction, notifications, s
         <div className="flex items-center justify-between w-full gap-2 px-3 py-3 border-b border-gray-200 dark:border-gray-800 sm:gap-4 lg:justify-normal lg:border-b-0 lg:px-0 lg:py-4">
           <button
             className="items-center justify-center w-10 h-10 text-gray-500 border-gray-200 rounded-lg z-99999 dark:border-gray-800 lg:flex dark:text-gray-400 lg:h-11 lg:w-11 lg:border"
-            onClick={handleToggle}
+            onClick={toggleSidebarForViewport}
             aria-label="Toggle Sidebar"
           >
             {isMobileOpen ? (

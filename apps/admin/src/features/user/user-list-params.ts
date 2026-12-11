@@ -22,6 +22,9 @@ const MAX_FILTER_YEAR = 9998
 
 type SearchParams = Record<string, string | string[] | undefined>
 
+/**
+ * 検索パラメータの値を 1 つにする。同じ名前が複数あれば最初の値を返す
+ */
 const pickFirstValue = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value
 
@@ -80,10 +83,12 @@ export const convertSearchParamsToUserListQuery = (searchParams: SearchParams): 
 }
 
 /**
- * undefined の項目は入れない。
- * URLSearchParams で組み立てる（文字列をつなぐと `+09:00` の `+` が空白として届き、api が 400 を返す）
+ * api のユーザー一覧のクエリを、URL の検索パラメータの文字列にする。undefined の項目は入れない
  */
 export const buildAdminUserListSearchParams = (query: GetAdminUserListQueryString): string => {
+  /**
+   * URLSearchParams で組み立てる（文字列をつなぐと `+09:00` の `+` が空白として届き、api が 400 を返す）
+   */
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) params.set(key, String(value))

@@ -23,6 +23,9 @@ export class ApiClientError extends Error {
   }
 }
 
+/**
+ * api へのリクエストの header を作る。cookie に access token があれば Authorization（Bearer）を付け、Content-Type を JSON にし、extra で上書きする
+ */
 const buildHeaders = async (extra?: HeadersInit): Promise<HeadersInit> => {
   const token = await getAccessToken()
   return {
@@ -33,19 +36,22 @@ const buildHeaders = async (extra?: HeadersInit): Promise<HeadersInit> => {
 }
 
 /**
- * access token の更新（refresh）はここでは行わない。proxy が画面の描画の前に済ませている。
- *
- * 401（proxy で更新した後でも弾かれた = 鍵の作り直しや admin の削除などで access token が無効）は、
- * cookie を消す Route Handler に redirect する。cookie を消さずにサインイン画面へ送ると、
- * サインイン画面が「有効な access の cookie がある」と見てトップに戻し、往復が止まらなくなる。
- * それ以外の失敗は ApiClientError を投げる。
+ * cookie の access token を付けて api の path にリクエストし、レスポンスを返す。access token の更新（refresh）はしない。
+ * 401 なら cookie を消す Route Handler（SIGN_OUT_PATH）に redirect し、それ以外の失敗は ApiClientError を投げる。
  *
  * redirect は例外（NEXT_REDIRECT）で実現しているので、呼び出し側の try/catch が握りつぶすと遷移しない。
  * 認証必須の API の呼び出しを try/catch で囲むときは、catch の先頭で unstable_rethrow する。
  */
 const requestApi = async (path: string, init: RequestInit): Promise<Response> => {
+  /**
+   * access token の更新は proxy が画面の描画の前に済ませている
+   */
   const headers = await buildHeaders(init.headers)
   const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
+  /**
+   * 401（proxy で更新した後でも弾かれた = 鍵の作り直しや admin の削除などで access token が無効）は、cookie を消す Route Handler に送る。
+   * cookie を消さずにサインイン画面へ送ると、サインイン画面が「有効な access の cookie がある」と見てトップに戻し、往復が止まらなくなる
+   */
   if (res.status === 401) {
     redirect(SIGN_OUT_PATH)
   }
@@ -61,18 +67,30 @@ const requestApi = async (path: string, init: RequestInit): Promise<Response> =>
  * 戻り値は検証せずに unknown で返すので、`@repo/api-schema` のスキーマで parse して使う
  */
 export const apiClient = {
+  /**
+   * api の path に DELETE を送り、レスポンスの本文を検証せずに返す
+   */
   delete: async (path: string): Promise<unknown> => {
     const res = await requestApi(path, { method: "DELETE" })
     return res.json()
   },
+  /**
+   * api の path に GET を送り、レスポンスの本文を検証せずに返す
+   */
   get: async (path: string): Promise<unknown> => {
     const res = await requestApi(path, { method: "GET" })
     return res.json()
   },
+  /**
+   * api の path に body を JSON にして POST し、レスポンスの本文を検証せずに返す
+   */
   post: async (path: string, body: unknown): Promise<unknown> => {
     const res = await requestApi(path, { body: JSON.stringify(body), method: "POST" })
     return res.json()
   },
+  /**
+   * api の path に body を JSON にして PUT し、レスポンスの本文を検証せずに返す
+   */
   put: async (path: string, body: unknown): Promise<unknown> => {
     const res = await requestApi(path, { body: JSON.stringify(body), method: "PUT" })
     return res.json()

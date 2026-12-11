@@ -53,7 +53,7 @@ const filters: ClientFilterConfig<Member>[] = [
 ]
 
 /**
- * DataTable の client モードの見本
+ * DataTable の client モードの見本。30 人のメンバーを、名前とメールアドレスの検索・役割と状態の絞り込み・ページ送り付きの表で表示する
  */
 export default function DataTableExample() {
   return (

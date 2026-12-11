@@ -11,7 +11,8 @@ type Props = {
 }
 
 /**
- * 見た目は TailAdmin のデモのプロフィール画面に合わせる（編集のボタンは置かない）
+ * ユーザー詳細のカード。アイコン・名前・メールアドレスと、基本情報（ID・名前・メールアドレス・登録日時・更新日時）、
+ * 紐付けているログイン方法と紐付けた日時を出す。編集のボタンは置かない
  */
 export default function UserDetailCards({ user }: Props) {
   const infoItems = [
@@ -22,6 +23,9 @@ export default function UserDetailCards({ user }: Props) {
     { label: "更新日時", value: formatDateTime(user.updated_at) },
   ]
 
+  /**
+   * 見た目は TailAdmin のデモのプロフィール画面に合わせる
+   */
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
       <h3 className="mb-5 text-lg font-semibold text-gray-800 lg:mb-7 dark:text-white/90">ユーザー詳細</h3>
