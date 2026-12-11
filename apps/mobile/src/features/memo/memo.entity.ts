@@ -4,6 +4,9 @@ export class Memo {
   public body!: string
   public created_at!: string
 
+  /**
+   * api から受け取ったメモの項目をそのまま写す
+   */
   constructor(data: Memo) {
     Object.assign(this, data)
   }

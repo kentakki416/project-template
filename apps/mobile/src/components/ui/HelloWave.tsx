@@ -1,5 +1,8 @@
 import Animated from "react-native-reanimated"
 
+/**
+ * 手を振る絵文字を、4 回揺らして表示する
+ */
 export function HelloWave() {
   return (
     <Animated.Text

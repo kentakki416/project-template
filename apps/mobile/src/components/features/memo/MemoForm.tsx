@@ -18,6 +18,9 @@ type Props = {
   memo?: Memo
 }
 
+/**
+ * メモのタイトルと本文の入力欄。memo を渡すとその内容を入れておき、タイトルがあるときだけ右上の「保存」で onSave に入力を渡す
+ */
 export default function MemoForm({ onSave, memo }: Props) {
   const [title, setTitle] = useState(memo?.title || "")
   const [body, setBody] = useState(memo?.body || "")

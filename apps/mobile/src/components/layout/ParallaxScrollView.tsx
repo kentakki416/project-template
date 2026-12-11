@@ -18,6 +18,9 @@ type Props = PropsWithChildren<{
   headerBackgroundColor: { dark: string; light: string };
 }>
 
+/**
+ * 上に画像のヘッダーを置いたスクロールの画面。スクロールに合わせてヘッダーをずらし、引っ張ると拡大する。ヘッダーの背景は配色ごとの色にする
+ */
 export default function ParallaxScrollView({
   children,
   headerImage,

@@ -10,6 +10,9 @@ type Props = {
   onDelete: (id: string) => void
 }
 
+/**
+ * 一覧の 1 件のメモ。タイトルと作成日を出し、押すと onPress を呼ぶ。横に滑らせると出る「削除」で onDelete にメモの id を渡す
+ */
 export default function MemoListItem({ memo, onPress, onDelete }: Props) {
   const formatedDate = new Date(memo.created_at).toLocaleDateString("ja-JP")
   return (

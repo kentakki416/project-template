@@ -1,6 +1,9 @@
 import { SymbolView, SymbolViewProps, SymbolWeight } from "expo-symbols"
 import { StyleProp, ViewStyle } from "react-native"
 
+/**
+ * iOS で、SF Symbols のアイコンを name・size・color・weight で表示する
+ */
 export function IconSymbol({
   name,
   size = 24,

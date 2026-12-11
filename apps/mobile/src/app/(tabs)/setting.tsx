@@ -21,6 +21,9 @@ type NotificationSettings = {
   minute: number
 }
 
+/**
+ * 設定の画面。毎日の通知の入り・切りと通知時刻（時・分を ▲▼ で変える）を出し、変えるたびに端末に保存して通知を予約し直す
+ */
 export default function SettingsScreen() {
   const { requestPermission, schedule, cancelAll } = useNotification()
 
@@ -36,6 +39,9 @@ export default function SettingsScreen() {
     loadSettings()
   }, [])
 
+  /**
+   * 端末に保存した通知の設定を読み込んで画面に反映する。読み込んでいる間は読み込み中にする
+   */
   const loadSettings = async () => {
     setIsLoading(true)
     const raw = await AsyncStorage.getItem(STORAGE_KEY)
@@ -45,8 +51,11 @@ export default function SettingsScreen() {
     setIsLoading(false)
   }
 
-  const toggleNotification = async (value: boolean) => {
-    if (value) {
+  /**
+   * 毎日の通知を入れる・切る。入れるときは通知の許可を求め、許可されたら設定を保存して通知を予約する。切るときは設定を保存して予約をすべて取り消す
+   */
+  const toggleNotification = async (isEnabled: boolean) => {
+    if (isEnabled) {
       const granted = await requestPermission()
       if (!granted) return
       const newSettings = { ...settings, enabled: true }
@@ -61,6 +70,9 @@ export default function SettingsScreen() {
     }
   }
 
+  /**
+   * 通知の時を delta だけ進め（0〜23 で回る）、設定を保存して通知を予約し直す。通知が切りなら何もしない
+   */
   const changeHour = async (delta: number) => {
     if (!settings.enabled) return
     const newSettings = {
@@ -72,6 +84,9 @@ export default function SettingsScreen() {
     await schedule(newSettings.hour, newSettings.minute)
   }
 
+  /**
+   * 通知の分を delta だけ進め（0〜59 で回る）、設定を保存して通知を予約し直す。通知が切りなら何もしない
+   */
   const changeMinute = async (delta: number) => {
     if (!settings.enabled) return
     const newSettings = {

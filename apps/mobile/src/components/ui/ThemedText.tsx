@@ -8,6 +8,9 @@ export type ThemedTextProps = TextProps & {
   type?: "default" | "title" | "defaultSemiBold" | "subtitle" | "link";
 }
 
+/**
+ * 端末の配色に合わせた文字の色で、type（本文・見出し・リンクなど）の書式の文字を表示する
+ */
 export function ThemedText({
   style,
   lightColor,
