@@ -2,11 +2,9 @@
 
 定期実行タスク。**タスクを 1 回実行して exit する run-once モデル**で、常駐しない。本番は EventBridge Schedule → ECS Scheduled Task / Kubernetes CronJob から起動する。
 
-## 含まれるタスク
+## タスクの一覧
 
-| タスク | コマンド | 処理内容 |
-| --- | --- | --- |
-| `cleanup:old-memos` | `pnpm cleanup:old-memos` | `CLEANUP_MEMO_OLDER_THAN_DAYS`（既定 90）日より前の memo を一括削除 |
+タスクの一覧（起動の名前・何をするか・いつ実行されるか）は [`src/task/README.md`](src/task/README.md) にだけ書く。**タスクを足す・スケジュールを変える・消すときは、同じ PR でそこを直す。**
 
 ## Commands
 

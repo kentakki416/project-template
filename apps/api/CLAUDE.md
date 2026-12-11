@@ -95,3 +95,4 @@ npx dotenvx set KEY "value" -f apps/api/.env.local
 2. Domain 型 → Repository → Service → Controller → Router の順に実装
 3. `src/index.ts` の DI 組み立てに追加
 4. Service のユニットテストと Controller のインテグレーションテストを書く
+5. `src/controller/README.md` の一覧に足す（パス・認証・役割を変える・消すときも、同じ PR で直す）
