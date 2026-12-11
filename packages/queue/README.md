@@ -1,49 +1,41 @@
 # @repo/queue
 
-ジョブキューの interface（`JobQueue<T>` / `JobProcessor<T>` / `JobConsumer`）と、その BullMQ 実装。
-producer（api / cron）と worker が同じ Queue 名・同じジョブの型を共有し、どちらも BullMQ を直接触らない。
+ジョブキューの抽象（`JobQueue<T>`・`JobProcessor<T>`）と、その BullMQ の実装を提供する package。api・cron がジョブを積み（producer）、worker が取り出して処理する。積むのは「何をするか」のデータ（payload）だけで、処理の中身は worker が持つ。
 
-BullMQ の採用理由と挙動（at-least-once・`jobId` による重複の防止・失敗とリトライ・差し替えの方針）は [`docs/tech-stack/bullmq.md`](../../docs/tech-stack/bullmq.md) にまとめている。
+## 目次
 
-## 構成
+- [設計思想](#設計思想)
+- [分け方](#分け方)
+- [使い方](#使い方)
 
-```
-packages/queue/src/
-├── types.ts          実装に依存しない interface と型。ジョブハンドラはこれだけを import する
-├── bullmq-queue.ts   BullMQ の実装（BullMQJobQueue / startBullMQWorker）
-└── jobs/             ジョブごとの Queue 名・ペイロードの型・jobId の作り方
-```
+## 設計思想
+
+- **producer とジョブの処理は interface だけを知る。** BullMQ の型は使わない。SQS・Cloud Tasks などに乗り換えるときは、この package に同じ interface の実装を足し、各 app の起動の処理で組み立てを替えるだけで、producer とジョブの処理は変わらない
+- **組み立ては各 app に任せる。** producer と worker で作り方が違い、実装ごとに要る client（Redis・SQS など）も違うので、1 つの factory にはまとめない
+- **Queue 名・payload の型・jobId の作り方は、ジョブごとにこの package で持つ。** producer と worker が同じ名前と型を使い、食い違わないようにするため。jobId は payload から決まる値にし、同じジョブを 2 回積んでも 1 つになるようにする
+- **Redis の障害でプロセスを落とさない。** BullMQ の Queue・Worker は障害時に `error` を出し、受ける処理が無いとプロセスが落ちるので、この package の中で必ず受けてログに出す
+- **アラートは、もうリトライされない失敗だけにする。** リトライの余地がある失敗は warn、試行回数を使い切った失敗と、リトライしない失敗（`UnrecoverableError`）だけを error でログに出す
+
+## 分け方
+
+- 実装に依らない interface と型
+- BullMQ の実装（producer の `BullMQJobQueue` と、worker を起動する `startBullMQWorker`）
+- ジョブごとの定義（Queue 名・payload の型・jobId の作り方）
 
 ## 使い方
 
-producer（api / cron）は `BullMQJobQueue` を作って enqueue する。
+producer（api・cron）は `JobQueue<T>` としてジョブを積む。
 
 ```ts
-import {
-  BullMQJobQueue,
-  PROCESS_MEMO_QUEUE_NAME,
-  buildProcessMemoJobId,
-  type JobQueue,
-  type ProcessMemoJobData,
-} from "@repo/queue"
+import { BullMQJobQueue, buildProcessMemoJobId, type JobQueue, PROCESS_MEMO_QUEUE_NAME, type ProcessMemoJobData } from "@repo/queue"
 import { createRedisClient } from "@repo/redis"
 
 const redis = createRedisClient({ options: { maxRetriesPerRequest: null } })
-const queue: JobQueue<ProcessMemoJobData> = new BullMQJobQueue(
-  redis,
-  PROCESS_MEMO_QUEUE_NAME,
-)
+const queue: JobQueue<ProcessMemoJobData> = new BullMQJobQueue(redis, PROCESS_MEMO_QUEUE_NAME)
 
-await queue.enqueue(
-  { memoId: 42 },
-  { jobId: buildProcessMemoJobId(42) },  // 決定的 ID で重複 enqueue を防ぐ
-)
+await queue.enqueue({ memoId: 42 }, { jobId: buildProcessMemoJobId(42) })
 ```
 
-worker 側でジョブを処理する手順（新しい Queue の追加）は [`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)。
+ジョブを処理する側（ハンドラの書き方・冪等性・新しい Queue の足し方）は [`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)。
 
-## 関連
-
-- [`docs/tech-stack/bullmq.md`](../../docs/tech-stack/bullmq.md) — BullMQ の採用理由と挙動
-- [`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md) — ジョブハンドラの書き方・冪等性・graceful shutdown
-- [`packages/redis/README.md`](../redis/README.md) — Redis の接続
+BullMQ の採用理由と挙動は [`docs/tech-stack/bullmq.md`](../../docs/tech-stack/bullmq.md)。
