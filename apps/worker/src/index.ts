@@ -11,7 +11,11 @@ import { setupGracefulShutdown } from "./runtime/graceful-shutdown"
 import { startProcessMemoWorker } from "./workers/process-memo-worker"
 import { startTrackEventWorker } from "./workers/track-event-worker"
 
-const main = (): void => {
+/**
+ * DB・Redis・データウェアハウスにつなぎ、process-memo・track-event の queue の worker を起動して、
+ * 終了のシグナルで閉じるように登録する
+ */
+const startWorkers = (): void => {
   const db = createDrizzleClient({
     onError: (error) => {
       logger.error("db idle client error", error)
@@ -65,4 +69,4 @@ const main = (): void => {
   })
 }
 
-main()
+startWorkers()

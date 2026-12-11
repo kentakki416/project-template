@@ -224,6 +224,10 @@ const server = app.listen(env.PORT, () => {
   })
 })
 
+/**
+ * API サーバーを止める。新しい接続を受け付けなくし、処理中のリクエストが終わってから DB と Redis の接続を閉じて、
+ * exit 0 でプロセスを終える。受けた signal はログに残す
+ */
 const shutdown = async (signal: string): Promise<void> => {
   logger.info("Shutdown initiated", { signal })
   server.close(async () => {

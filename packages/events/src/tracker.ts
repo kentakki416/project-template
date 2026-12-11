@@ -15,6 +15,12 @@ export interface EventTracker {
    * 止まったまま失われうる。レスポンスの前にこれを待つことで取りこぼしを防ぐ。
    */
   flush(): Promise<void>
+  /**
+   * イベントを 1 件送出する。送出の成否は返さない
+   */
   track(input: TrackEventInput): void
+  /**
+   * 複数のイベントをまとめて送出する。送出の成否は返さない
+   */
   trackAll(inputs: TrackEventInput[]): void
 }

@@ -65,6 +65,9 @@ export class DrizzleAuthAccountRepository implements AuthAccountRepository {
     return this._toDomainAuthAccount(row)
   }
 
+  /**
+   * users テーブルの行を domain の User の形に写す
+   */
   private _toDomainUser(row: UserRow): User {
     return {
       avatarUrl: row.avatarUrl,
@@ -76,6 +79,9 @@ export class DrizzleAuthAccountRepository implements AuthAccountRepository {
     }
   }
 
+  /**
+   * auth_accounts テーブルの行を domain の AuthAccount の形に写す
+   */
   private _toDomainAuthAccount(row: AuthAccountRow): AuthAccount {
     return {
       createdAt: row.createdAt,

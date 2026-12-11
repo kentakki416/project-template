@@ -30,7 +30,13 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
   })
 
   let disconnecting: Promise<void> | undefined
+  /**
+   * DB の接続を閉じる。何度呼んでも閉じるのは 1 回だけで、失敗したら error のログを出して終了コードを 1 にする
+   */
   const disconnect = async (): Promise<void> => {
+    /**
+     * pg の Pool.end() は 2 回目の呼び出しを reject するので、1 回目の Promise を使い回す
+     */
     disconnecting ??= db.$disconnect().catch((err: unknown) => {
       logger.error(
         "db disconnect failed",
@@ -42,6 +48,9 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
   }
 
   let interrupted = false
+  /**
+   * 中断の warn のログを出し、DB を切断して、シグナルに対応する終了コードで exit する。シグナルを何度受けても 1 回しか動かない
+   */
   const exitOnSignal = async (signal: keyof typeof SIGNAL_EXIT_CODES): Promise<void> => {
     if (interrupted) return
     interrupted = true

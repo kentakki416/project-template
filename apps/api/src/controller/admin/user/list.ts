@@ -10,6 +10,9 @@ import * as service from "../../../service"
 export class AdminUserListController {
   constructor(private _userRepository: UserRepository) {}
 
+  /**
+   * admin が見るユーザーの一覧を、名前・email の部分一致・ログイン方法・登録日の範囲で絞り、ページに区切って全体の件数と合わせて返す。ユーザーごとにログイン方法も載せる
+   */
   public async execute(req: Request, res: Response) {
     const query = parseRequest(getAdminUserListQueryStringSchema, req.query)
 

@@ -20,9 +20,12 @@ import { verifyLocalDatabaseExists } from "./verify-local-database"
 const LOCAL_CDC_TIMEOUT_MS = 60_000
 
 /**
- * 後始末の失敗で、元のエラー（処理の失敗）が上書きされないようにする
+ * ClickHouse の client を閉じる。閉じるのに失敗しても throw せず、warn のログに出す
  */
 const closeClient = async (client: ClickHouseClient): Promise<void> => {
+  /**
+   * 後始末の失敗で、元のエラー（処理の失敗）が上書きされないようにする
+   */
   await client.close().catch((error: unknown) => {
     logger.warn("failed to close clickhouse client", { error: String(error) })
   })
@@ -37,7 +40,7 @@ const closeClient = async (client: ClickHouseClient): Promise<void> => {
  * 4. 版管理する migration を適用する
  * 5. CDC があれば view を作り直す
  */
-const main = async (): Promise<void> => {
+const migrateClickHouse = async (): Promise<void> => {
   const [migrations, cdcTables, views] = await Promise.all([
     readMigrationDefinitions(MIGRATIONS_DIR),
     readCdcTables(CDC_TABLES_PATH),
@@ -135,7 +138,7 @@ const main = async (): Promise<void> => {
   }
 }
 
-main().catch((error: unknown) => {
+migrateClickHouse().catch((error: unknown) => {
   logger.error("clickhouse migration failed", error instanceof Error ? error : new Error(String(error)))
   process.exitCode = 1
 })

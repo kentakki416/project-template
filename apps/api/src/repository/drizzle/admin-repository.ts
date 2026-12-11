@@ -37,6 +37,9 @@ export class DrizzleAdminRepository implements AdminRepository {
     return this._toDomainAdmin(row)
   }
 
+  /**
+   * admins テーブルの行を domain の Admin の形に写す
+   */
   private _toDomainAdmin(row: AdminRow): Admin {
     return {
       id: row.id,

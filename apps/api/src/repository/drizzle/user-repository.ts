@@ -120,6 +120,9 @@ export class DrizzleUserRepository implements UserRepository {
     return this._toDomainUser(row)
   }
 
+  /**
+   * `users` テーブルの行を domain の User の形に写す
+   */
   private _toDomainUser(row: UserRow): User {
     return {
       avatarUrl: row.avatarUrl,

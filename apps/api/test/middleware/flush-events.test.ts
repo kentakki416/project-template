@@ -8,12 +8,18 @@ import { flushEventsBeforeResponse, forTesting } from "../../src/middleware/flus
 
 const { FLUSH_TIMEOUT_MS, waitForFlush } = forTesting
 
+/**
+ * flush を渡した実装で動かし、track・trackAll は何もしない EventTracker を作る
+ */
 const buildTracker = (flush: () => Promise<void>): EventTracker => ({
   flush: vi.fn(flush),
   track: vi.fn(),
   trackAll: vi.fn(),
 })
 
+/**
+ * 外から resolve を呼ぶまで終わらない Promise と、その resolve を作る
+ */
 const createDeferred = (): { promise: Promise<void>; resolve: () => void } => {
   let resolve: () => void = () => undefined
   const promise = new Promise<void>((r) => {
@@ -22,6 +28,9 @@ const createDeferred = (): { promise: Promise<void>; resolve: () => void } => {
   return { promise, resolve }
 }
 
+/**
+ * flushEventsBeforeResponse を掛け、GET /test に 201 と x-test ヘッダを返すテスト用の app を作る
+ */
 const buildApp = (eventTracker: EventTracker): express.Express => {
   const app = express()
   app.use(flushEventsBeforeResponse(eventTracker))

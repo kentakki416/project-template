@@ -31,6 +31,10 @@ export type TokenGenerators = {
 
 export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
 
+/**
+ * Google の認可の code でユーザーを認証し、access token・refresh token を発行して返す。Google のアカウントが未登録なら、
+ * ユーザーとログイン方法（`auth_accounts` テーブルの行）を 1 つのトランザクションで作り、isNewUser を true にする
+ */
 export const authenticateWithGoogle = async (
   input: { code: string; redirectUri: string },
   repo: Repositories,
@@ -103,6 +107,9 @@ export type LoginAsDevUserSuccess = {
   user: User
 }
 
+/**
+ * email のユーザーに OAuth を通さずにログインし、トークンとユーザーを返す。ユーザーが居なければ 404
+ */
 export const loginAsDevUser = async (
   input: { email: string },
   repo: {
@@ -138,6 +145,10 @@ export type RefreshTokensSuccess = {
 
 export type RefreshVerifier = (token: string) => { jti: string; userId: number } | null
 
+/**
+ * refresh token を検証し、使った token の記録を消して、新しい access token・refresh token に取り替えて返す。
+ * 検証できない token と、記録が無い・持ち主が違う（失効した）token は 401 の業務エラーを返す
+ */
 export const refreshTokens = async (
   input: { refreshToken: string },
   repo: { refreshTokenRepository: RefreshTokenRepository },
@@ -167,6 +178,9 @@ export const refreshTokens = async (
   return ok({ accessToken, refreshToken })
 }
 
+/**
+ * refresh token を失効させる。token が無効でも成功を返す
+ */
 export const logout = async (
   input: { refreshToken: string },
   repo: { refreshTokenRepository: RefreshTokenRepository },

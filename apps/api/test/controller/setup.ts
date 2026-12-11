@@ -10,10 +10,13 @@ export { redis as testRedis }
 let cachedTableNames: string[] | null = null
 
 /**
- * Drizzle の管理テーブルは drizzle スキーマにあるので、public スキーマだけを見れば対象から外れる
+ * テスト用の DB の `public` スキーマのテーブル名を返す。1 回読んだらファイルの中にとっておき、次からはそれを返す
  */
 const fetchTableNames = async (): Promise<string[]> => {
   if (cachedTableNames) return cachedTableNames
+  /**
+   * Drizzle の管理テーブルは drizzle スキーマにあるので、public スキーマだけを見れば対象から外れる
+   */
   const result = await db.execute<{ tablename: string }>(sql`
     SELECT tablename FROM pg_tables
     WHERE schemaname = 'public'
@@ -25,10 +28,13 @@ const fetchTableNames = async (): Promise<string[]> => {
 class NotTestDatabaseError extends Error {}
 
 /**
- * DB_NAME は test/vitest.setup.ts でテスト用に置き換えているが、接続先は DATABASE_URL の DB 名の部分を
- * 正規表現で書き換えて決まる（buildConnectionString）ため、TRUNCATE の前に実際の接続先で確かめる
+ * 実際に繋いでいる DB の名前が、テスト用の DB の名前（`_test` で終わり `_dev` を含まない）かを確かめ、違えば NotTestDatabaseError を throw する
  */
 const assertConnectedToTestDatabase = async (): Promise<void> => {
+  /**
+   * DB_NAME は test/vitest.setup.ts でテスト用に置き換えているが、接続先は DATABASE_URL の DB 名の部分を
+   * 正規表現で書き換えて決まる（buildConnectionString）ため、TRUNCATE の前に実際の接続先で確かめる
+   */
   const result = await db.execute<{ name: string }>(sql`SELECT current_database() AS name`)
   const name = result.rows[0]?.name
   if (!name?.endsWith("_test")) {
@@ -41,6 +47,9 @@ const assertConnectedToTestDatabase = async (): Promise<void> => {
  */
 let isTestDatabaseVerified = false
 
+/**
+ * テスト用の DB の `public` スキーマのテーブルをすべて TRUNCATE する。テストファイルごとの最初の 1 回だけ、接続先がテスト用の DB かを確かめ、違えば throw する
+ */
 export const cleanupTestData = async (): Promise<void> => {
   if (!isTestDatabaseVerified) {
     await assertConnectedToTestDatabase()
@@ -53,17 +62,26 @@ export const cleanupTestData = async (): Promise<void> => {
 }
 
 /**
- * FLUSHDB は接続中の DB 番号だけを消す。test/vitest.setup.ts が REDIS_URL を設定されていても DB 1 に置き換えるので、
- * 開発用の DB 0 には影響しない
+ * テスト用の Redis の、接続中の DB 番号のキーをすべて消す
  */
 export const cleanupTestRedis = async (): Promise<void> => {
+  /**
+   * FLUSHDB は接続中の DB 番号だけを消す。test/vitest.setup.ts が REDIS_URL を設定されていても DB 1 に置き換えるので、
+   * 開発用の DB 0 には影響しない
+   */
   await redis.flushdb()
 }
 
+/**
+ * テスト用の DB の接続を閉じる
+ */
 export const disconnectTestDb = async (): Promise<void> => {
   await db.$disconnect()
 }
 
+/**
+ * テスト用の Redis の接続を閉じる
+ */
 export const disconnectTestRedis = async (): Promise<void> => {
   await redis.quit()
 }

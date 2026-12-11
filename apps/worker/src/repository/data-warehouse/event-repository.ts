@@ -16,6 +16,10 @@ export class DataWarehouseEventRepository implements EventRepository {
     this._dataWarehouse = dataWarehouse
   }
 
+  /**
+   * 行動イベントを `events` テーブルの行の形（snake_case のカラム・DateTime64 の時刻・JSON の文字列の properties）に変え、
+   * 受け取った時刻を `received_at` カラムに入れて 1 回の INSERT で書き込む。0 件なら何もしない
+   */
   public async insertAll(events: EventRow[]): Promise<void> {
     if (events.length === 0) return
 

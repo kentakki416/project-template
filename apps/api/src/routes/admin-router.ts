@@ -20,6 +20,9 @@ type AdminRouterControllers = {
   userList?: AdminUserListController
 }
 
+/**
+ * admin の API（ログイン・token の更新・ログアウト・自分の情報・ユーザーの一覧と詳細）の router を作る。渡された Controller のルートだけを登録する
+ */
 export const adminRouter = (controllers: AdminRouterControllers): Router => {
   const router = Router()
 
@@ -62,10 +65,13 @@ export const adminRouter = (controllers: AdminRouterControllers): Router => {
 }
 
 /**
- * adminAuthMiddleware は全体ではなく mount の中に置く。Express 5 の mount は大文字小文字を区別しないので、
- * 全体に適用して文字列で比べると /API/Admin/... が認証の判定をすり抜けて Router に届く。
- * mount の中なら Router の前に必ず通る
+ * admin の router を ADMIN_PATH_PREFIX に mount し、router の前で adminAuthMiddleware を通す
  */
 export const mountAdminApi = (app: Express, router: Router): void => {
+  /**
+   * adminAuthMiddleware は全体ではなく mount の中に置く。Express 5 の mount と Router は大文字小文字を区別しないので、
+   * 全体に適用して req.path を文字列で比べると、/API/Admin/... が admin の判定をすり抜けて Router に届くため。
+   * mount の中なら、Router に届くリクエストは必ず adminAuthMiddleware を通る
+   */
   app.use(ADMIN_PATH_PREFIX, adminAuthMiddleware, router)
 }

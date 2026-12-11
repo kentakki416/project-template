@@ -34,9 +34,6 @@ export class DrizzleMemoRepository implements MemoRepository {
     return this._toDomainMemo(row)
   }
 
-  /**
-   * 対象が無いときは throw する
-   */
   public async update(id: number, data: UpdateMemoInput): Promise<Memo> {
     const [row] = await this._db
       .update(memos)
@@ -50,14 +47,14 @@ export class DrizzleMemoRepository implements MemoRepository {
     return this._toDomainMemo(row)
   }
 
-  /**
-   * 対象が無いときは throw する
-   */
   public async deleteById(id: number): Promise<void> {
     const [row] = await this._db.delete(memos).where(eq(memos.id, id)).returning({ id: memos.id })
     if (!row) throw new Error(`Memo not found: id=${id}`)
   }
 
+  /**
+   * memos テーブルの行を domain の Memo の形に写す
+   */
   private _toDomainMemo(row: MemoRow): Memo {
     return {
       id: row.id,

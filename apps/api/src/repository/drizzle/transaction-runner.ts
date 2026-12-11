@@ -3,13 +3,16 @@ import type { DrizzleClient, DrizzleTransaction } from "@repo/db"
 import type { TransactionContext, TransactionRunner } from "../transaction"
 
 /**
- * TransactionContext は構造を持たない brand 型なので、Drizzle のトランザクションへ戻すにはここを通す。
- * `tx` が無ければ DrizzleClient を返すので、Repository はトランザクションの内外を同じコードで扱える
+ * Repository のメソッドがトランザクションの中でも外でも同じコードで書けるよう、クエリを送る Drizzle の client を決める。
+ * tx があればそのトランザクション、無ければ db を返す
  */
 export const resolveDrizzleClient = (
   db: DrizzleClient,
   tx?: TransactionContext,
 ): DrizzleClient | DrizzleTransaction =>
+  /**
+   * TransactionContext は構造を持たない brand 型なので、中身の Drizzle のトランザクションの型に戻す
+   */
   (tx as unknown as DrizzleTransaction | undefined) ?? db
 
 export class DrizzleTransactionRunner implements TransactionRunner {

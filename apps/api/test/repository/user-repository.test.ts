@@ -50,6 +50,9 @@ describe("UserRepository", () => {
   })
 })
 
+/**
+ * `users` テーブルにユーザーを入れ、providers のログイン方法を `auth_accounts` テーブルに紐付けて、入れたユーザーの行を返す
+ */
 const insertUser = async (input: { createdAt?: Date; email?: string; name?: string; providers?: AuthProvider[] }) => {
   const [row] = await testDb
     .insert(users)
