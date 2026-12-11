@@ -2,6 +2,9 @@ import type { JobQueue, TrackEventJobData } from "@repo/queue"
 
 import { QueueEventTracker } from "../src/queue-tracker"
 
+/**
+ * enqueue だけを差し替えたテスト用の JobQueue を作る（close は何もしない）
+ */
 const buildQueue = (
   enqueue: JobQueue<TrackEventJobData>["enqueue"],
 ): JobQueue<TrackEventJobData> => ({
@@ -9,14 +12,20 @@ const buildQueue = (
   enqueue,
 })
 
+/**
+ * resolve を外から呼ぶまで終わらない Promise と、その resolve を作る
+ */
 const createDeferred = (): { promise: Promise<void>; resolve: () => void } => {
   let resolve: () => void = () => undefined
-  const promise = new Promise<void>((r) => {
-    resolve = r
+  const promise = new Promise<void>((resolvePromise) => {
+    resolve = resolvePromise
   })
   return { promise, resolve }
 }
 
+/**
+ * いま待っている Promise のコールバック（then・catch・finally）が走り終わるまで、イベントループを 1 周待つ
+ */
 const waitForPendingCallbacks = async (): Promise<void> => {
   await new Promise((resolve) => setImmediate(resolve))
 }

@@ -27,6 +27,9 @@ process.env.DB_NAME = "project-template_test"
 
 const INVALID_REDIS_URL_MESSAGE = "REDIS_URL must start with redis:// or rediss:// so that tests can switch to DB 1"
 
+/**
+ * REDIS_URL を URL として読む。読めなければ、値を含めないエラーを throw する
+ */
 const parseRedisUrl = (value: string): URL => {
   try {
     return new URL(value)

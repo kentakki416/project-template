@@ -4,6 +4,9 @@ import { logger } from "@repo/logger"
 
 import { AuthAccountRepository, SearchUsersResult, UserRepository } from "../repository"
 
+/**
+ * ID のユーザーを返す。居なければ 404 の業務エラーを返す
+ */
 export const getUserById = async (
   userId: number,
   repo: { userRepository: UserRepository }
@@ -25,7 +28,8 @@ export const getUserById = async (
 }
 
 /**
- * page は 1 始まり。全件数を超えたページでは、users を空にして totalCount はそのまま返す（エラーにしない）
+ * ユーザーを、名前・email の部分一致・ログイン方法・登録日の範囲で絞り、page（1 始まり）と perPage で区切って、全体の件数と合わせて返す。
+ * 全件数を超えたページでは、users を空にして totalCount はそのまま返す（エラーにしない）
  */
 export const searchUsers = async (
   input: {
@@ -49,6 +53,9 @@ export const searchUsers = async (
   return ok(result)
 }
 
+/**
+ * ユーザーと、そのユーザーに紐付いたログイン方法の一覧を返す。ユーザーが居なければ 404 の業務エラーを返す
+ */
 export const getUserDetail = async (
   userId: number,
   repo: { authAccountRepository: AuthAccountRepository; userRepository: UserRepository }

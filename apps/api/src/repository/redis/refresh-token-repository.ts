@@ -14,6 +14,9 @@ export class IoRedisRefreshTokenRepository implements RefreshTokenRepository {
     this._redis = redis
   }
 
+  /**
+   * jti の refresh token の持ち主を記録する Redis のキー（`{keyPrefix}:{jti}`）を作る
+   */
   private _keyOf(jti: string): string {
     return `${this._keyPrefix}:${jti}`
   }

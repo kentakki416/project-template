@@ -17,6 +17,9 @@ const devUsers: DevUserSeed[] = [
   { email: "bob@dev.local", name: "Bob (dev)" },
 ]
 
+/**
+ * 開発用のユーザー（devUsers）を、email が同じなら名前を更新して入れ、provider が dev のログイン方法を無ければ紐付ける
+ */
 const seedDevUsers = async () => {
   for (const devUser of devUsers) {
     const [user] = await db
@@ -45,6 +48,9 @@ const seedDevUsers = async () => {
  */
 const DEV_ADMIN_EMAIL = "admin@dev.local"
 
+/**
+ * 開発用の admin（DEV_ADMIN_EMAIL）を、無ければ admins に足す
+ */
 const seedDevAdmin = async () => {
   await db
     .insert(admins)
@@ -53,7 +59,10 @@ const seedDevAdmin = async () => {
   console.log(`Seeded dev admin: ${DEV_ADMIN_EMAIL}`)
 }
 
-const main = async () => {
+/**
+ * NODE_ENV が production なら何もせず、それ以外は開発用ユーザーと admin を投入する
+ */
+const seedDevData = async () => {
   if (process.env.NODE_ENV === "production") {
     console.log("Skip seeding: NODE_ENV=production")
     return
@@ -63,9 +72,9 @@ const main = async () => {
   console.log("Seed completed (PostgreSQL)")
 }
 
-main()
-  .catch((e) => {
-    console.error(e)
+seedDevData()
+  .catch((error) => {
+    console.error(error)
     process.exit(1)
   })
   .finally(async () => {

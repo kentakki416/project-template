@@ -7,6 +7,9 @@ export type TrackEventDeps = {
   eventRepository: EventRepository
 }
 
+/**
+ * track-event のジョブの処理を作る。ジョブの行動イベントをまとめてデータウェアハウスに入れ、イベントが無ければ何もしない。入れるのに失敗したら throw する
+ */
 export const trackEvent = (
   deps: TrackEventDeps,
 ): JobProcessor<TrackEventJobData> =>

@@ -11,11 +11,14 @@ const CONTENT_TYPE_BY_EXT: Record<string, string> = {
 }
 
 /**
- * 未知の拡張子は undefined を返し、S3 の既定（binary/octet-stream）に任せる
+ * key の拡張子から、保存するオブジェクトの Content-Type を推定する。未知の拡張子は undefined
  */
 const inferContentType = (key: string): string | undefined => {
-  const ext = key.split(".").pop()?.toLowerCase() ?? ""
-  return CONTENT_TYPE_BY_EXT[ext]
+  const extension = key.split(".").pop()?.toLowerCase() ?? ""
+  /**
+   * Content-Type を付けなければ、S3 の既定（binary/octet-stream）になる
+   */
+  return CONTENT_TYPE_BY_EXT[extension]
 }
 
 /**
@@ -36,6 +39,9 @@ export class S3Storage implements Storage {
     this._publicUrlBase = publicUrlBase.replace(/\/+$/, "")
   }
 
+  /**
+   * body を bucket の key に、Cache-Control と拡張子から推定した Content-Type を付けて PutObject し、`{publicUrlBase}/{key}` を返す
+   */
   public async save(key: string, body: Buffer): Promise<string> {
     await this._client.send(
       new PutObjectCommand({
@@ -49,6 +55,9 @@ export class S3Storage implements Storage {
     return `${this._publicUrlBase}/${key}`
   }
 
+  /**
+   * bucket の key のオブジェクトを DeleteObject で消す
+   */
   public async delete(key: string): Promise<void> {
     await this._client.send(new DeleteObjectCommand({ Bucket: this._bucket, Key: key }))
   }

@@ -14,14 +14,21 @@ export interface AdminAuthRequest extends Request {
 }
 
 /**
- * 大文字小文字と末尾の `/` は区別しない（Express 5 の Router もこれらを区別せずにルートへ届けるため）。
- * 下の階層は公開しない（`/auth/google/x` は公開パスではない）
+ * admin の認証を通さずに受け付けるパス（ADMIN_PUBLIC_PATHS）かを判定する。大文字小文字と末尾の `/` は区別せず、
+ * 下の階層（`/auth/google/x`）は公開パスとして扱わない
  */
 const isAdminPublicPath = (path: string): boolean => {
+  /**
+   * Express 5 の Router も大文字小文字と末尾の `/` を区別せずにルートへ届けるので、そろえてから比べる
+   */
   const normalizedPath = path.toLowerCase().replace(/\/$/, "")
   return ADMIN_PUBLIC_PATHS.some(p => p.toLowerCase() === normalizedPath)
 }
 
+/**
+ * admin の API へのリクエストを、Authorization の Bearer の admin 用 access token で認証する。ADMIN_PUBLIC_PATHS のパスはそのまま通し、
+ * token が無い・検証できないときは 401 を返す。通ったら req.adminId に adminId を入れ、以降のログに adminId を付ける
+ */
 export const adminAuthMiddleware = (req: AdminAuthRequest, res: Response, next: NextFunction) => {
   /**
    * ここでの req.path は mount からの相対パス（/auth/google など）

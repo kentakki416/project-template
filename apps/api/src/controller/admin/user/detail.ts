@@ -13,6 +13,9 @@ export class AdminUserDetailController {
     private _authAccountRepository: AuthAccountRepository,
   ) {}
 
+  /**
+   * admin が見るユーザーの詳細（プロフィールと、紐付いたログイン方法の provider・紐付けた日時）を返す。ユーザーが居なければ 404 を返す
+   */
   public async execute(req: Request, res: Response) {
     const { id } = parseRequest(getAdminUserPathParamSchema, req.params)
 

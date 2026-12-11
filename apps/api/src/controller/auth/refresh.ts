@@ -16,6 +16,9 @@ import * as service from "../../service"
 export class AuthRefreshController {
   constructor(private _refreshTokenRepository: RefreshTokenRepository) {}
 
+  /**
+   * ユーザーの refresh token を、新しい access token・refresh token に取り替えて返す。検証できない・失効した token は 401 を返す
+   */
   public async execute(req: Request, res: Response) {
     logger.info("AuthRefreshController: Rotating refresh token")
 

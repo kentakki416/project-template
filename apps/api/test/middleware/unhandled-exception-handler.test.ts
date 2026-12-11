@@ -8,6 +8,9 @@ import { LoggerFactory } from "@repo/logger"
 
 import { unhandledExceptionHandler } from "../../src/middleware/unhandled-exception-handler"
 
+/**
+ * 送る前・送っている途中・送り終えた後に例外を投げるルートと、unhandledExceptionHandler を登録したテスト用の app を作る
+ */
 const buildApp = (): express.Express => {
   const app = express()
   app.get("/before-send", () => {

@@ -1,3 +1,6 @@
+/**
+ * DB_NAME・REDIS_URL を env にして vitest.setup.ts を読み直し、env の書き換えを流す
+ */
 const runVitestSetupWith = async (env: { DB_NAME?: string, REDIS_URL?: string }): Promise<void> => {
   vi.stubEnv("DB_NAME", env.DB_NAME)
   vi.stubEnv("REDIS_URL", env.REDIS_URL)

@@ -26,6 +26,9 @@ type Repositories = {
   refreshTokenRepository: RefreshTokenRepository
 }
 
+/**
+ * admin の access token と refresh token を発行し、refresh token の jti を有効期限（REFRESH_TTL_SECONDS）付きで保存する
+ */
 const issueAdminTokens = async (
   adminId: number,
   repo: { refreshTokenRepository: RefreshTokenRepository },
@@ -38,8 +41,8 @@ const issueAdminTokens = async (
 }
 
 /**
- * Google で確認済みの email が admins に登録されていなければ 403。
- * admins の行はここでは作らない（admin は admin:create コマンドで事前に登録する）
+ * Google の認可の code で admin を認証し、ログインの日時と Google のプロフィール（名前・画像）を記録して、トークンと admin を返す。
+ * Google でメールが確認されていない、または email が `admins` テーブルに無ければ 403 を返す
  */
 export const authenticateAdminWithGoogle = async (
   input: { code: string; redirectUri: string },
@@ -51,11 +54,17 @@ export const authenticateAdminWithGoogle = async (
 
   const googleUser = await googleAuthClient.getUserInfo(input.code, input.redirectUri)
   if (!googleUser.emailVerified) {
+    /**
+     * email は PII なのでログに出さず、googleId だけを出す
+     */
     logger.info("AdminAuthService: Google email is not verified", { googleId: googleUser.id })
     return err(forbiddenError("Google email is not verified"))
   }
 
   const admin = await repo.adminRepository.findByEmail(normalizeEmail(googleUser.email))
+  /**
+   * admin は事前登録制（admin:create コマンドで作る）なので、ここでは admins の行を作らない
+   */
   if (!admin) {
     /**
      * email は PII なのでログに出さない
@@ -75,6 +84,10 @@ export const authenticateAdminWithGoogle = async (
   return ok({ ...tokens, admin: signedInAdmin })
 }
 
+/**
+ * email のドメインが @dev.local の admin に Google を通さずにログインし、ログインの日時を記録して、トークンと admin を返す。
+ * email が @dev.local で終わらないか、admins に登録されていなければ 404
+ */
 export const loginAsDevAdmin = async (
   input: { email: string },
   repo: Repositories,
@@ -104,8 +117,8 @@ export const loginAsDevAdmin = async (
 }
 
 /**
- * admins から消した admin が refresh のたびに期限を延ばして使い続けられないように、
- * refreshTokens の前に admin が admins にいるかを確かめる
+ * admin の refresh token を、新しい access token・refresh token に取り替えて返す。token の admin が `admins` テーブルに居なければ、
+ * その refresh token の記録を消して 401 を返す
  */
 export const refreshAdminTokens = async (
   input: { refreshToken: string },
@@ -114,6 +127,9 @@ export const refreshAdminTokens = async (
   generators: TokenGenerators,
 ): Promise<Result<RefreshTokensSuccess>> => {
   const payload = verifier(input.refreshToken)
+  /**
+   * admins から消した admin が refresh のたびに期限を延ばして使い続けられないように、refreshTokens の前に admin が admins にいるかを確かめる
+   */
   if (payload && !(await repo.adminRepository.findById(payload.userId))) {
     logger.info("AdminAuthService: Admin no longer exists", { adminId: payload.userId })
     await repo.refreshTokenRepository.delete(payload.jti)
