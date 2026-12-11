@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   title: "Create Next App",
 }
 
+/**
+ * 全部の頁の共通の枠。Geist の書体を CSS 変数で渡した body の中に頁を表示し、タブが隠れたときに溜めた行動イベントを送る購読を置く
+ */
 export default function RootLayout({
   children,
 }: Readonly<{

@@ -28,13 +28,13 @@ export const GET = async (req: NextRequest) => {
     return new NextResponse("Not Found", { status: 404 })
   }
 
-  const as = req.nextUrl.searchParams.get("as")
-  if (!as || !(as in DEV_USERS)) {
+  const devUserName = req.nextUrl.searchParams.get("as")
+  if (!devUserName || !(devUserName in DEV_USERS)) {
     const usage = `Usage: /api/dev/login?as=${Object.keys(DEV_USERS).join("|")}`
     return new NextResponse(usage, { status: 400 })
   }
 
-  const email = DEV_USERS[as]
+  const email = DEV_USERS[devUserName]
 
   const apiRes = await fetch(`${API_BASE_URL}/api/auth/dev-login`, {
     body: JSON.stringify({ email }),

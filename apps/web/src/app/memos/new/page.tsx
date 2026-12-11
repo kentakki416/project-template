@@ -6,6 +6,9 @@ import { createMemoAction } from "../actions"
 
 export const metadata: Metadata = { title: "メモを作成" }
 
+/**
+ * メモを作る頁。メモのフォームを表示し、「保存する」で createMemoAction を呼ぶ
+ */
 export default function NewMemoPage() {
   return (
     <main className="mx-auto max-w-2xl p-6">

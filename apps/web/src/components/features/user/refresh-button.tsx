@@ -2,6 +2,9 @@
 
 import { useRouter } from "next/navigation"
 
+/**
+ * 「再取得」のボタン。押すと router.refresh で頁のデータを取り直す
+ */
 export function RefreshButton() {
   const router = useRouter()
 

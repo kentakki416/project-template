@@ -2,6 +2,9 @@
 
 import { useFormStatus } from "react-dom"
 
+/**
+ * メモの削除のボタン。押すと確認を出し、取り消したら送らない。送信中は「削除中…」を出して押せなくする
+ */
 function ConfirmButton() {
   const { pending } = useFormStatus()
   return (
@@ -13,6 +16,9 @@ function ConfirmButton() {
   )
 }
 
+/**
+ * メモを削除するフォーム。確認の付いた削除のボタンを置き、送ると action を呼ぶ
+ */
 export function DeleteMemoButton({ action }: { action: () => Promise<void> }) {
   return <form action={action}><ConfirmButton /></form>
 }

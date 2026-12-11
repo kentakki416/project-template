@@ -6,6 +6,9 @@ import type { GetMemoListResponse } from "@repo/api-schema"
 
 import { useMemoStore } from "@/features/memo/memo.store"
 
+/**
+ * メモの検索欄。入力した言葉を store に入れ、打ち終えて 300ms たったら /api/memos で検索して結果を store に入れる。検索中は「検索中...」を出す
+ */
 export function MemoSearch() {
   const query = useMemoStore((s) => s.query)
   const isLoading = useMemoStore((s) => s.isLoading)
@@ -21,8 +24,8 @@ export function MemoSearch() {
         const res = await fetch(`/api/memos?q=${encodeURIComponent(query)}`, {
           signal: controller.signal
         })
-        const data = (await res.json()) as { memos: GetMemoListResponse["memos"] }
-        setStoreResults(data.memos)
+        const searchResponse = (await res.json()) as { memos: GetMemoListResponse["memos"] }
+        setStoreResults(searchResponse.memos)
       } catch (err) {
         /**
          * 入力が変わって前のリクエストを中断したときの AbortError は、失敗として扱わない

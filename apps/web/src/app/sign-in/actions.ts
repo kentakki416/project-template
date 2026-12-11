@@ -13,13 +13,15 @@ const isProduction = env.NODE_ENV === "production"
 const STATE_COOKIE_MAX_AGE = 60 * 5
 
 /**
- * state を cookie に保存してから（コールバックで照合する CSRF 対策）、
- * Google の認可エンドポイントに redirect する
+ * Google のサインインを始める。state を作って cookie に保存し、Google の認可画面へ redirect する
  */
 export const startGoogleOAuth = async () => {
   const state = randomBytes(16).toString("hex")
-  const store = await cookies()
-  store.set(OAUTH_STATE_COOKIE, state, {
+  const cookieStore = await cookies()
+  /**
+   * コールバックで照合する CSRF 対策
+   */
+  cookieStore.set(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
     maxAge: STATE_COOKIE_MAX_AGE,
     path: "/",

@@ -9,8 +9,8 @@ import { OAUTH_STATE_COOKIE, setAuthCookies } from "@/libs/auth"
 const API_BASE_URL = env.API_URL
 
 /**
- * Google OAuth コールバックを受け取り、Express API で code を検証して
- * Access/Refresh Token を Cookie に保存した上でリダイレクトする
+ * Google のログインから戻ったときに、cookie の state と照合して code を api で検証し、返ってきた access token と refresh token を cookie に保存してホームへ移す。
+ * 拒否・パラメータ不足・state の不一致・api の失敗は、理由をクエリに付けてログイン画面へ移す
  */
 export const GET = async (req: NextRequest) => {
   const url = new URL(req.url)
@@ -26,11 +26,11 @@ export const GET = async (req: NextRequest) => {
     return NextResponse.redirect(new URL("/sign-in?error=invalid_request", req.url))
   }
 
-  const store = await cookies()
-  const expected = store.get(OAUTH_STATE_COOKIE)?.value
-  store.delete(OAUTH_STATE_COOKIE)
+  const cookieStore = await cookies()
+  const expectedState = cookieStore.get(OAUTH_STATE_COOKIE)?.value
+  cookieStore.delete(OAUTH_STATE_COOKIE)
 
-  if (!expected || expected !== state) {
+  if (!expectedState || expectedState !== state) {
     return NextResponse.redirect(new URL("/sign-in?error=state_mismatch", req.url))
   }
 

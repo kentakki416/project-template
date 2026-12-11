@@ -13,6 +13,9 @@ type Props = {
   submitLabel: string
 }
 
+/**
+ * メモのタイトルと本文のフォーム。送ると action を呼び、返ってきた項目ごとのエラーと知らせの文を出す。送るボタンの文字は submitLabel
+ */
 export function MemoForm({ action, defaultValues, submitLabel = "保存する" }: Props) {
   const [state, formAction] = useActionState(action, {})
 

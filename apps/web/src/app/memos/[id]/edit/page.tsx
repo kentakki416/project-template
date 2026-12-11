@@ -12,6 +12,9 @@ type Props = { params: Promise<{ id: string }> }
 
 export const metadata: Metadata = { title: "メモを編集" }
 
+/**
+ * メモを編集する頁。今のタイトルと本文を入れたフォームを表示し、「更新する」で updateMemoAction を呼ぶ。id が不正なときとメモが無いときは 404 にする
+ */
 export default async function EditMemoPage({ params }: Props) {
   const parsed = getMemoPathParamSchema.safeParse(await params)
   if (!parsed.success) notFound()

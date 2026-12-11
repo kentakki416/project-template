@@ -16,7 +16,7 @@ type Props = {
 }
 
 /**
- * id が不正なとき・メモが無いときは notFound() を投げる
+ * params の id のメモを api から取得して返す。id が不正なときとメモが無いときは notFound() で 404 にする
  */
 async function loadMemo(params: Props["params"]) {
   const parsed = getMemoPathParamSchema.safeParse(await params)
@@ -30,6 +30,9 @@ async function loadMemo(params: Props["params"]) {
   }
 }
 
+/**
+ * メモの詳細の頁のタイトルを、メモのタイトルにする。id が不正なときとメモを取れないときは「メモが見つかりません」にする
+ */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const parsed = getMemoPathParamSchema.safeParse(await params)
   if (!parsed.success) return { title: "メモが見つかりません" }
@@ -37,6 +40,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: memo ? memo.title : "メモが見つかりません" }
 }
 
+/**
+ * メモの詳細の頁。タイトル・本文・更新日時と、編集へのリンク・削除のボタンを表示し、表示したことを行動イベント（memo_viewed）で送る
+ */
 export default async function MemoDetailPage({ params }: Props) {
   const memo = await loadMemo(params)
 

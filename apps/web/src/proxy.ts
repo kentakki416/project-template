@@ -42,19 +42,11 @@ const SKIP_REFRESH_PATHS = [
 ]
 
 /**
- * 完全一致 or path セグメント境界での prefix 一致をチェックする。
- *
- * 単純な `pathname.startsWith(p)` は `/sign-in` が `/sign-in-foo` も通してしまうため、
- * 登録されたページと意図しないパスが衝突するリスクがある。`/` 区切り
- * (= path segment 境界) で一致するもののみ通す。
- *
- * 例 (p = "/sign-in"):
- * - "/sign-in"           → true (完全一致)
- * - "/sign-in/google"    → true (segment 境界の prefix)
- * - "/sign-in-foo"       → false (segment 境界ではない)
+ * pathname が登録したパスと同じか、その下（`/` の区切りで続くパス）かを返す。例（登録したパスが "/sign-in"）: "/sign-in" と "/sign-in/google" は true、
+ * "/sign-in-foo" は false。単純な `pathname.startsWith` だと `/sign-in-foo` も通し、登録したページと意図しないパスが衝突しうるため、`/` の区切りで見る
  */
-const matchesPathPrefix = (pathname: string, p: string): boolean =>
-  pathname === p || pathname.startsWith(`${p}/`)
+const matchesPathPrefix = (pathname: string, registeredPath: string): boolean =>
+  pathname === registeredPath || pathname.startsWith(`${registeredPath}/`)
 
 type RefreshResult =
   | { accessToken: string; refreshToken: string; status: "refreshed" }
@@ -81,42 +73,47 @@ const requestTokenRefresh = async (refreshToken: string): Promise<RefreshResult>
   }
 }
 
+/**
+ * サインイン画面へ、今のパスを戻り先（`?redirect=`）に付けて redirect する応答を返す
+ */
 const redirectToSignIn = (req: NextRequest): NextResponse => {
-  const url = new URL("/sign-in", req.url)
-  url.searchParams.set("redirect", req.nextUrl.pathname)
-  return NextResponse.redirect(url)
+  const signInUrl = new URL("/sign-in", req.url)
+  signInUrl.searchParams.set("redirect", req.nextUrl.pathname)
+  return NextResponse.redirect(signInUrl)
 }
 
 /**
- * 認証ガードと access token の更新を行う。
- *
- * **更新（refresh）はここでだけ行う。** Server Component の中では cookie を書けないため、
- * api-client で refresh すると api 側だけ refresh token が作り直され、cookie は古いままになる。
- * ここなら、レスポンスに新しい cookie を付けると同時に、同じリクエストの Cookie ヘッダーも
- * 書き換えて先に渡せるので、その画面の Server Component が新しい access token で api を呼べる。
- *
- * 公開パスでも、refresh token があれば更新する（ログイン中のユーザーの行動イベントに
- * userId を付けるため）。更新に失敗しても公開パスはそのまま通す。
+ * リクエストごとに、access token の期限が近ければ（または無ければ）refresh token で更新し、新しい token をレスポンスの cookie と
+ * このリクエストの Cookie ヘッダーに書く。公開パスは更新に失敗してもそのまま通し、それ以外で使える token が無ければサインイン画面へ redirect する
  */
 export const proxy = async (req: NextRequest) => {
   const { pathname } = req.nextUrl
-  const isPublicPath = PUBLIC_PATHS.some(p => matchesPathPrefix(pathname, p))
+  const isPublicPath = PUBLIC_PATHS.some(publicPath => matchesPathPrefix(pathname, publicPath))
   const accessToken = req.cookies.get(ACCESS_TOKEN_COOKIE)?.value
   const refreshToken = req.cookies.get(REFRESH_TOKEN_COOKIE)?.value
 
+  /**
+   * 公開パスでも、refresh token があれば更新する（ログイン中のユーザーの行動イベントに userId を付けるため）
+   */
   const shouldRefresh = refreshToken !== undefined
     && (accessToken === undefined || isAccessTokenExpiringSoon(accessToken))
-    && !SKIP_REFRESH_PATHS.some(p => matchesPathPrefix(pathname, p))
+    && !SKIP_REFRESH_PATHS.some(skipRefreshPath => matchesPathPrefix(pathname, skipRefreshPath))
 
   if (shouldRefresh) {
-    const result = await requestTokenRefresh(refreshToken)
+    /**
+     * **更新（refresh）はここでだけ行う。** Server Component の中では cookie を書けないため、
+     * api-client で refresh すると api 側だけ refresh token が作り直され、cookie は古いままになる。
+     * ここなら、レスポンスに新しい cookie を付けると同時に、同じリクエストの Cookie ヘッダーも
+     * 書き換えて先に渡せるので、その画面の Server Component が新しい access token で api を呼べる。
+     */
+    const refreshResult = await requestTokenRefresh(refreshToken)
 
-    if (result.status === "refreshed") {
-      req.cookies.set(ACCESS_TOKEN_COOKIE, result.accessToken)
-      req.cookies.set(REFRESH_TOKEN_COOKIE, result.refreshToken)
+    if (refreshResult.status === "refreshed") {
+      req.cookies.set(ACCESS_TOKEN_COOKIE, refreshResult.accessToken)
+      req.cookies.set(REFRESH_TOKEN_COOKIE, refreshResult.refreshToken)
       const res = NextResponse.next({ request: { headers: req.headers } })
-      res.cookies.set(ACCESS_TOKEN_COOKIE, result.accessToken, ACCESS_TOKEN_COOKIE_OPTIONS)
-      res.cookies.set(REFRESH_TOKEN_COOKIE, result.refreshToken, REFRESH_TOKEN_COOKIE_OPTIONS)
+      res.cookies.set(ACCESS_TOKEN_COOKIE, refreshResult.accessToken, ACCESS_TOKEN_COOKIE_OPTIONS)
+      res.cookies.set(REFRESH_TOKEN_COOKIE, refreshResult.refreshToken, REFRESH_TOKEN_COOKIE_OPTIONS)
       return res
     }
 
@@ -134,7 +131,7 @@ export const proxy = async (req: NextRequest) => {
      * そのまま通すと画面の api 呼び出しが 401 になり、api-client が cookie を消してしまう
      * （一時的な障害でログアウトされる）。サインイン画面を開き直せば、もう一度更新を試みる。
      */
-    if (result.status === "unauthorized" || accessToken === undefined) {
+    if (refreshResult.status === "unauthorized" || accessToken === undefined) {
       return redirectToSignIn(req)
     }
 
