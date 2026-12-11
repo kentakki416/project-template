@@ -5,6 +5,9 @@ interface AvatarTextProps {
   className?: string;
 }
 
+/**
+ * 画像の無いアイコン。名前の単語ごとの頭文字（2 文字まで）を、名前から決まる淡い色の丸に出す
+ */
 export default function AvatarText({ name, className = "" }: AvatarTextProps) {
   /**
    * 単語ごとの最初の文字（記号は飛ばす。「Admin (dev)」は「AD」）。文字が取れなければ「?」
@@ -18,7 +21,7 @@ export default function AvatarText({ name, className = "" }: AvatarTextProps) {
   ).slice(0, 2).join("") || "?"
 
   /**
-   * 名前から決まる淡い色（同じ名前なら同じ色）
+   * 名前の文字のコードの合計で、アイコンの淡い色のクラスを選んで返す（同じ名前なら同じ色）
    */
   const getColorClass = (name: string) => {
     const colors = [
@@ -32,10 +35,10 @@ export default function AvatarText({ name, className = "" }: AvatarTextProps) {
       "bg-error-100 text-error-600",
     ]
 
-    const index = name
+    const charCodeSum = name
       .split("")
       .reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    return colors[index % colors.length]
+    return colors[charCodeSum % colors.length]
   }
 
   return (

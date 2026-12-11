@@ -31,6 +31,10 @@ type PropsType = {
   value?: string;
 }
 
+/**
+ * 日付の入力欄。id の input に flatpickr を付け（mode・defaultDate・onChange を渡す）、外すときに片付ける。
+ * value を渡すと選んだ日付をその値に合わせ（空文字なら空にする）、label があれば上に出す
+ */
 export default function DatePicker({
   ariaLabel,
   defaultDate,

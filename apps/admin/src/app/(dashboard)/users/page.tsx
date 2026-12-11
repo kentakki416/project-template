@@ -16,7 +16,8 @@ type Props = {
 }
 
 /**
- * 検索・絞り込み・ページングの条件は URL に持ち、api で行う
+ * ユーザー管理の画面。URL の検索・絞り込み・ページングの条件で api からユーザーを取り、表で表示する。
+ * 最後のページより後ろを開いたときは、最後のページに移す
  */
 export default async function UserListPage({ searchParams }: Props) {
   const params = await searchParams

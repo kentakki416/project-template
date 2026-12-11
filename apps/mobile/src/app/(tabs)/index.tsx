@@ -17,17 +17,23 @@ import { COLORS } from "@/const/color"
 import { memoApi } from "@/features/memo/memo.api"
 import { useMemoStore } from "@/features/memo/memo.store"
 
+/**
+ * メモの一覧の画面。開くたびに api からメモを取り直して並べ、右上の＋で作成、行を押すと編集の画面へ移る。行を横に滑らせて削除する
+ */
 export default function MemoListScreen() {
   const router = useRouter()
   const { isLoading, memos, setStoreIsLoading, setStoreMemos, deleteStoreMemo } = useMemoStore()
 
   useFocusEffect(
     useCallback(() => {
+      /**
+       * api からメモの一覧を取り、store に入れる。取っている間は読み込み中にし、失敗したらコンソールに出す
+       */
       const fetchMemos = async () => {
         setStoreIsLoading(true)
         try {
-          const data = await memoApi.getAll()
-          setStoreMemos(data)
+          const fetchedMemos = await memoApi.getAll()
+          setStoreMemos(fetchedMemos)
         } catch (err) {
           console.error("Failed to fetch memos:", err)
         } finally {
@@ -38,6 +44,9 @@ export default function MemoListScreen() {
     }, [setStoreIsLoading, setStoreMemos])
   )
 
+  /**
+   * id のメモを api で削除し、端末を振動させて store からも消す。失敗したらアラートで知らせる
+   */
   const deleteMemo = async (id: string) => {
     try {
       await memoApi.delete(id)

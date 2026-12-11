@@ -1,5 +1,8 @@
 import { appConfig } from "@/config/app"
 
+/**
+ * Server Component はサーバーのタイムゾーン（本番は UTC のことが多い）で動くので、toLocaleString を直接使わずに設定のタイムゾーンで書式を決める
+ */
 const dateTimeFormatter = new Intl.DateTimeFormat(appConfig.locale, {
   day: "2-digit",
   hour: "2-digit",
@@ -11,8 +14,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat(appConfig.locale, {
 })
 
 /**
- * 日時を設定のタイムゾーンの `YYYY/MM/DD HH:mm` で表示する。
- * Server Component はサーバーのタイムゾーン（本番は UTC のことが多い）で動くので、toLocaleString を直接使わない
+ * 日時を、設定のタイムゾーンの `YYYY/MM/DD HH:mm` の文字列にする
  */
 export const formatDateTime = (value: string | Date): string =>
   dateTimeFormatter.format(typeof value === "string" ? new Date(value) : value)
@@ -23,7 +25,7 @@ const timeZoneOffsetFormatter = new Intl.DateTimeFormat("en-US", {
 })
 
 /**
- * 設定のタイムゾーンの、ある時刻での UTC からのずれ（`+09:00`）
+ * 設定のタイムゾーンの、time の時刻での UTC からのずれを `+09:00` の形で返す
  */
 const resolveTimeZoneOffsetAt = (time: number): string => {
   const name = timeZoneOffsetFormatter
@@ -35,6 +37,9 @@ const resolveTimeZoneOffsetAt = (time: number): string => {
   return name?.match(/[+-]\d{2}:\d{2}/)?.[0] ?? "+00:00"
 }
 
+/**
+ * UTC からのずれ（`+09:00`）を分の数（540）にする。`-` で始まれば負の数にする
+ */
 const convertOffsetToMinutes = (offset: string): number => {
   const sign = offset.startsWith("-") ? -1 : 1
   const [hours, minutes] = offset.slice(1).split(":").map(Number)
@@ -42,10 +47,12 @@ const convertOffsetToMinutes = (offset: string): number => {
 }
 
 /**
- * 設定のタイムゾーンで、その日の 0 時の UTC からのずれ。
- * UTC の 0 時のずれで見当を付け、その分ずらした時刻（＝その日の 0 時の近く）でもう一度取る（夏時間の切り替わる日に 1 時間ずれないように）
+ * 設定のタイムゾーンで、日付（`YYYY-MM-DD`）の 0 時の UTC からのずれを `+09:00` の形で返す
  */
 const resolveTimeZoneOffset = (date: string): string => {
+  /**
+   * UTC の 0 時のずれで見当を付け、その分ずらした時刻（＝その日の 0 時の近く）でもう一度取る（夏時間の切り替わる日に 1 時間ずれないように）
+   */
   const utcMidnight = Date.parse(`${date}T00:00:00Z`)
   const guess = convertOffsetToMinutes(resolveTimeZoneOffsetAt(utcMidnight))
   return resolveTimeZoneOffsetAt(utcMidnight - guess * 60 * 1000)
@@ -57,6 +64,9 @@ const resolveTimeZoneOffset = (date: string): string => {
 export const convertDateToStartOfDayIso = (date: string): string =>
   `${date}T00:00:00${resolveTimeZoneOffset(date)}`
 
+/**
+ * 日付（`YYYY-MM-DD`）の翌日の日付を `YYYY-MM-DD` で返す
+ */
 export const addOneDayToDate = (date: string): string => {
   const next = new Date(`${date}T00:00:00Z`)
   next.setUTCDate(next.getUTCDate() + 1)
@@ -79,7 +89,7 @@ const SECONDS_PER_DAY = 60 * 60 * 24
 const RELATIVE_TIME_LIMIT_DAYS = 30
 
 /**
- * 今からの経過時間を「5 分前」「3 時間前」「2 日前」の形で出す。日時として読めなければ「-」を返す
+ * now からの経過時間を「今」「5 分前」「3 時間前」「2 日前」の形で返す。30 日以上前は formatDateTime の日時、日時として読めなければ「-」を返す
  */
 export const formatRelativeTime = (value: string | Date, now: Date = new Date()): string => {
   const date = typeof value === "string" ? new Date(value) : value

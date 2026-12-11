@@ -20,6 +20,10 @@ type Props = {
   searchParams: Promise<{ error?: string; redirect?: string }>
 }
 
+/**
+ * サインイン画面を表示する。「Google でサインイン」で startGoogleOAuth から Google の認可画面に送り、production 以外は「dev admin でログイン」も出す。
+ * 使える access token の cookie があれば、画面を出さずに戻り先（`?redirect=`）に移る。`?error=` の理由があれば囲みで出す
+ */
 export default async function SignIn({ searchParams }: Props) {
   const { error, redirect: redirectParam } = await searchParams
   const redirectPath = resolveSafeRedirectPath(redirectParam)

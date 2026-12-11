@@ -2,6 +2,9 @@ import { StyleSheet, Text, View } from "react-native"
 
 import { COLORS } from "@/const/color"
 
+/**
+ * メモが 1 件も無いときに、「メモがありません」と右上の＋から作れる旨を表示する
+ */
 export default function EmptyView() {
   return (
     <View style={styles.emptyContainer}>

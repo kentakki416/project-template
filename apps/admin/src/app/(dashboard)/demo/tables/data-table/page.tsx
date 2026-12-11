@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   title: "Data Table",
 }
 
+/**
+ * TailAdmin のデモの Data Table の画面。client モードの DataTable の見本（DataTableExample）をカードに入れて表示する
+ */
 export default function DataTablePage() {
   return (
     <div>

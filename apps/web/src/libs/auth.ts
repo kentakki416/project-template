@@ -43,10 +43,12 @@ export const REFRESH_TOKEN_COOKIE_OPTIONS = {
 const ACCESS_TOKEN_REFRESH_MARGIN_SECONDS = 30
 
 /**
- * access token の期限が近い（または読めない）か。
- * 署名は検証しない（検証は api が行う）。payload の exp を読むだけ
+ * access token の期限が近いかを判定する。payload の exp まで 30 秒を切っているか、exp を読めないときに true を返す。署名は検証しない
  */
 export const isAccessTokenExpiringSoon = (token: string): boolean => {
+  /**
+   * 署名の検証は api が行うので、ここでは payload の exp を読むだけにする
+   */
   try {
     const payload = token.split(".")[1] ?? ""
     const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
@@ -59,32 +61,44 @@ export const isAccessTokenExpiringSoon = (token: string): boolean => {
 }
 
 /**
- * cookie を書き換える関数（set・clear で始まるもの）は Server Action / Route Handler から呼ぶ。
- * Server Component の中では cookie を書けない
+ * access token と refresh token を cookie に保存する。cookie を書き換える関数（set・clear で始まるもの）は
+ * Server Action と Route Handler の中でだけ動く（Server Component の中では cookie を書けない）
  */
 export const setAuthCookies = async (accessToken: string, refreshToken: string) => {
-  const store = await cookies()
-  store.set(ACCESS_TOKEN_COOKIE, accessToken, ACCESS_TOKEN_COOKIE_OPTIONS)
-  store.set(REFRESH_TOKEN_COOKIE, refreshToken, REFRESH_TOKEN_COOKIE_OPTIONS)
+  const cookieStore = await cookies()
+  cookieStore.set(ACCESS_TOKEN_COOKIE, accessToken, ACCESS_TOKEN_COOKIE_OPTIONS)
+  cookieStore.set(REFRESH_TOKEN_COOKIE, refreshToken, REFRESH_TOKEN_COOKIE_OPTIONS)
 }
 
+/**
+ * access token と refresh token の cookie を消し、ログインしていない状態にする
+ */
 export const clearAuthCookies = async () => {
-  const store = await cookies()
-  store.delete(ACCESS_TOKEN_COOKIE)
-  store.delete(REFRESH_TOKEN_COOKIE)
+  const cookieStore = await cookies()
+  cookieStore.delete(ACCESS_TOKEN_COOKIE)
+  cookieStore.delete(REFRESH_TOKEN_COOKIE)
 }
 
+/**
+ * access token の cookie だけを消す。refresh token の cookie は残す
+ */
 export const clearAccessTokenCookie = async () => {
-  const store = await cookies()
-  store.delete(ACCESS_TOKEN_COOKIE)
+  const cookieStore = await cookies()
+  cookieStore.delete(ACCESS_TOKEN_COOKIE)
 }
 
+/**
+ * cookie に保存した access token を返す。無ければ null
+ */
 export const getAccessToken = async (): Promise<string | null> => {
-  const store = await cookies()
-  return store.get(ACCESS_TOKEN_COOKIE)?.value ?? null
+  const cookieStore = await cookies()
+  return cookieStore.get(ACCESS_TOKEN_COOKIE)?.value ?? null
 }
 
+/**
+ * cookie に保存した refresh token を返す。無ければ null
+ */
 export const getRefreshToken = async (): Promise<string | null> => {
-  const store = await cookies()
-  return store.get(REFRESH_TOKEN_COOKIE)?.value ?? null
+  const cookieStore = await cookies()
+  return cookieStore.get(REFRESH_TOKEN_COOKIE)?.value ?? null
 }

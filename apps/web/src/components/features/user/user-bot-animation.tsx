@@ -12,6 +12,9 @@ const DotLottieReact = dynamic(
   { ssr: false },
 )
 
+/**
+ * ボットの Lottie アニメーションを繰り返し再生する
+ */
 export function UserBotAnimation() {
   return (
     <div className="h-48 w-48">

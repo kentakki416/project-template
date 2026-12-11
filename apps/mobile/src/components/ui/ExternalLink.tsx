@@ -4,6 +4,9 @@ import { type ComponentProps } from "react"
 
 type Props = Omit<ComponentProps<typeof Link>, "href"> & { href: Href & string }
 
+/**
+ * 外部のサイトへのリンク。web では新しいタブで開き、native ではアプリ内ブラウザで開く
+ */
 export function ExternalLink({ href, ...rest }: Props) {
   return (
     <Link

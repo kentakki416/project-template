@@ -3,6 +3,10 @@
 import Link from "next/link"
 import { useEffect } from "react"
 
+/**
+ * 頁の読み込みに失敗したときに、エラーの知らせ（digest があればエラー ID も）と「再読み込み」ボタン、ホームへ戻るリンクを表示する。
+ * エラーはコンソールに出し、再読み込みを押すと reset でやり直す
+ */
 export default function Error({
   error,
   reset,

@@ -1,3 +1,6 @@
+/**
+ * メモの頁を読み込んでいる間に、見出しと 3 行分の灰色の枠（スケルトン）を表示する
+ */
 export default function Loading() {
   return (
     <main className="mx-auto max-w-2xl p-6">

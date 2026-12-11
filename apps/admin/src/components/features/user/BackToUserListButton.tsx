@@ -4,9 +4,12 @@ import useGoBack from "@/hooks/useGoBack"
 import { ChevronLeftIcon } from "@/icons"
 
 /**
- * 一覧の検索条件は URL にあるので、履歴で戻ると同じ条件の一覧になる
+ * 「一覧に戻る」のボタン。押すと 1 つ前の画面に戻り、履歴が無ければユーザー一覧（/users）に移る
  */
 export default function BackToUserListButton() {
+  /**
+   * 一覧の検索条件は URL にあるので、履歴で戻ると同じ条件の一覧になる
+   */
   const goBack = useGoBack("/users")
   return (
     <button

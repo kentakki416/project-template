@@ -7,6 +7,9 @@ import { ThemedView } from "@/components/ui/ThemedView"
 import { Colors } from "@/const/theme"
 import { useColorScheme } from "@/hooks/use-color-scheme"
 
+/**
+ * 見出しを押すと中身（children）を開閉する部品。開いているときは矢印を下に向ける
+ */
 export function Collapsible({ children, title }: PropsWithChildren & { title: string }) {
   const [isOpen, setIsOpen] = useState(false)
   const theme = useColorScheme() ?? "light"

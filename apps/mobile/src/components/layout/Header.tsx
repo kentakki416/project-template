@@ -10,6 +10,9 @@ type Props = {
   back: { title?: string, href?: string } | undefined
 }
 
+/**
+ * 画面の上のヘッダー。戻れるときは「戻る」、真ん中に画面のタイトル、右に画面の headerRight を出す
+ */
 export default function Header({ navigation, options, back }: Props) {
   const insets = useSafeAreaInsets()
 

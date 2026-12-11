@@ -12,14 +12,15 @@ const DEV_ADMIN_EMAIL = "admin@dev.local"
 
 /**
  * 開発環境専用の admin ログイン。GET /api/dev/login を開くと、seed で入れた dev admin として
- * api の dev-login を呼び、access / refresh token を cookie に保存して / に送る。
- *
- * 多重ガード（web の /api/dev/login と同じ）:
- * 1. ここで NODE_ENV === "production" なら 404
- * 2. proxy.ts で /api/dev/login は production 以外でだけ公開のパスにする
- * 3. api 側も production では dev-login のルート自体が無い
+ * api の dev-login を呼び、access / refresh token を cookie に保存して / に送る。production では 404 を返す
  */
 export const GET = async (req: NextRequest) => {
+  /**
+   * 多重ガード:
+   * 1. ここで NODE_ENV === "production" なら 404
+   * 2. proxy.ts で /api/dev/login は production 以外でだけ公開のパスにする
+   * 3. api 側も production では dev-login のルート自体が無い
+   */
   if (env.NODE_ENV === "production") {
     return new NextResponse("Not Found", { status: 404 })
   }

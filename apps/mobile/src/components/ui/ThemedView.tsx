@@ -7,6 +7,9 @@ export type ThemedViewProps = ViewProps & {
   darkColor?: string;
 }
 
+/**
+ * 端末の配色に合わせた背景の色の View
+ */
 export function ThemedView({ style, lightColor, darkColor, ...otherProps }: ThemedViewProps) {
   const backgroundColor = useThemeColor({ light: lightColor, dark: darkColor }, "background")
 

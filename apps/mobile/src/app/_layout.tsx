@@ -23,6 +23,9 @@ export const unstable_settings = {
   anchor: "(tabs)",
 }
 
+/**
+ * アプリ全体の枠。端末の配色に合わせたテーマで、タブ・メモの作成・メモの編集の画面を独自のヘッダー付きで積み重ねる
+ */
 export default function RootLayout() {
   const colorScheme = useColorScheme()
 

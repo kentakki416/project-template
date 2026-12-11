@@ -28,6 +28,10 @@ type Props = {
   searchParams: Promise<{ error?: string }>
 }
 
+/**
+ * サインインの頁。サインインの失敗の理由（error クエリがあれば）と、Google でサインインするボタン（startGoogleOAuth を呼ぶ）を表示する。
+ * 本番でなければ開発用のログインのリンクも出す。使える access token の cookie があれば、頁を出さずにトップへ移る
+ */
 export default async function SignInPage({ searchParams }: Props) {
   /**
    * 有効な access の cookie があればトップに戻す。proxy の更新が、同時に来た別のリクエストに

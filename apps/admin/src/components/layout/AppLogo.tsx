@@ -14,8 +14,7 @@ type AppLogoProps = {
 }
 
 /**
- * アプリ名の頭文字のアイコンとアプリ名の文字で描くので、
- * src/config/app.ts の name を変えればロゴも変わる。
+ * アプリのロゴ。アプリ名（src/config/app.ts の name）の頭文字のアイコンを出し、variant が full ならアプリ名の文字も並べる。
  * 画像のロゴにしたいときは、この部品の中身を <Image> に差し替える（呼び出し側は変えない）
  */
 export default function AppLogo({ tone = "default", variant = "full" }: AppLogoProps) {

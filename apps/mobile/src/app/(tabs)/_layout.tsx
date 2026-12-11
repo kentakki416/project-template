@@ -4,6 +4,9 @@ import React from "react"
 
 import { COLORS } from "@/const/color"
 
+/**
+ * 下のタブの画面。「メモ」と「設定」のタブを、アプリの色とアイコンで並べる
+ */
 export default function TabLayout() {
   return (
     <Tabs

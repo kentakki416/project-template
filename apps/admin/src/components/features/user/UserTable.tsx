@@ -70,6 +70,10 @@ type Props = {
   users: UserRow[]
 }
 
+/**
+ * ユーザー一覧の表。ユーザー・メールアドレス・ログイン方法・登録日時の列を、server モードの DataTable で出す。
+ * 名前・メールアドレスの検索、ログイン方法と登録日の絞り込み、ページ送りを付け、行を押すとユーザー詳細へ移る
+ */
 export default function UserTable({ page, perPage, totalCount, users }: Props) {
   return (
     <DataTable

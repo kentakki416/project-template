@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   title: "メモ一覧"
 }
 
+/**
+ * メモ一覧の頁。api から取ったメモを検索できる一覧で表示し、新規作成へのリンクを置く
+ */
 export default async function MemosPage() {
   const { memos } = await memoApi.getList()
 

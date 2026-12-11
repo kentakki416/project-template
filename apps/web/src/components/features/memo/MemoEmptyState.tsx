@@ -1,5 +1,8 @@
 import Link from "next/link"
 
+/**
+ * メモが 1 件も無いときに、「まだメモがありません」と最初のメモを作る頁へのリンクを表示する
+ */
 export function MemoEmptyState() {
   return (
     <div className="rounded-lg border border-dashed border-zinc-300 p-8 text-center">

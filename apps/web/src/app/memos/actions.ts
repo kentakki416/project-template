@@ -12,6 +12,10 @@ export type MemoFormState = {
   message?: string
 }
 
+/**
+ * メモを作る Server Action。フォームの title と body を検証し、不正なら項目ごとのエラーを返す。api での作成に失敗したら知らせの文を返し、
+ * 成功したらメモ一覧を取り直させて一覧へ移る
+ */
 export const createMemoAction = async (
   _prev: MemoFormState,
   formData: FormData,
@@ -38,6 +42,10 @@ export const createMemoAction = async (
   redirect("/memos")
 }
 
+/**
+ * id のメモを更新する Server Action。フォームの title と body を検証し、不正なら項目ごとのエラーを返す。api での更新に失敗したら知らせの文を返し、
+ * 成功したら一覧と詳細を取り直させて詳細へ移る
+ */
 export const updateMemoAction = async (
   id: number,
   _prev: MemoFormState,
@@ -63,6 +71,9 @@ export const updateMemoAction = async (
   redirect(`/memos/${id}`)
 }
 
+/**
+ * id のメモを api で削除し、メモ一覧を取り直させて一覧へ移る Server Action
+ */
 export const deleteMemoAction = async (id: number): Promise<void> => {
   await memoApi.delete(id)
   revalidatePath("/memos")

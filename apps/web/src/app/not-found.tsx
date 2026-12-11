@@ -1,9 +1,12 @@
 import Link from "next/link"
 
 /**
- * 見た目は error.tsx と揃える
+ * 頁が見つからないときに、404 と「ページが見つかりません」の知らせ、ホームへ戻るリンクを表示する
  */
 export default function NotFound() {
+  /**
+   * 見た目は error.tsx と揃える
+   */
   return (
     <main className="flex min-h-screen items-center justify-center bg-zinc-50 px-6 dark:bg-black">
       <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-8 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
