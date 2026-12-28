@@ -1,11 +1,11 @@
-import { Request, Response } from "express"
+import { Response } from "express"
 
 import { createMemoRequestSchema, createMemoResponseSchema } from "@repo/api-schema"
 import type { EventTracker } from "@repo/events"
 
-import { findUserId } from "../../lib/find-user-id"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
+import { AuthRequest } from "../../middleware/auth"
 import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
@@ -18,13 +18,12 @@ export class MemoCreateController {
   /**
    * メモを作り、作ったメモを 201 で返す。ログイン中なら memo_created のイベントを記録する
    */
-  public async execute(req: Request, res: Response) {
-    const userId = findUserId(req)
+  public async execute(req: AuthRequest, res: Response) {
     const data = parseRequest(createMemoRequestSchema, req.body)
 
     const result = await service.memo.createMemo(
       data, { memoRepository: this._memoRepository },
-      { eventTracker: this._eventTracker, userId },
+      { eventTracker: this._eventTracker, userId: req.userId },
     )
 
     if (!result.ok) {
