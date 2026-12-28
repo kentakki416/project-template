@@ -212,7 +212,7 @@ app.use(
 )
 
 /**
- * Expressがhandlerを呼ぶ際にtry catchで囲み、next(err)を呼ぶので、引数が４つのMiddlewareであれば、例外発生後に呼ばれる
+ * Express は handler の throw と、handler が返した Promise の reject を next(err) に渡し、後ろに登録された引数が 4 つの middleware を呼ぶ。そのため、すべてのルートの後に登録する
  */
 app.use(unhandledExceptionHandler)
 
