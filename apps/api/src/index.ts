@@ -243,13 +243,16 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"))
 process.on("SIGINT", () => void shutdown("SIGINT"))
 
 /**
- * リクエストの処理の await のつながりの外（await していない Promise、setTimeout やイベントのコールバック）で起きた例外は、unhandledExceptionHandler に届かずここに来る
+ * setTimeout やイベントのコールバックの中など、リクエストの処理の外で投げられ、どこでも catch されなかった例外が来る（unhandledExceptionHandler には届かない）
  */
 process.on("uncaughtException", (error) => {
   logger.error("Uncaught exception", error)
   process.exit(1)
 })
 
+/**
+ * await していない Promise など、リクエストの処理の await のつながりの外で reject され、どこでも catch されなかったものが来る（unhandledExceptionHandler には届かない）
+ */
 process.on("unhandledRejection", (reason) => {
   logger.error("Unhandled rejection", reason as Error)
   process.exit(1)

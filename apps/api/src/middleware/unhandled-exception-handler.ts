@@ -6,8 +6,9 @@ import { logger } from "@repo/logger"
 import { RequestSchemaMismatchError, ResponseSchemaMismatchError } from "../lib/parse-schema"
 
 /**
- * Controller・middleware が投げた例外をレスポンスにする。リクエストのスキーマ違反は 400（warn）、レスポンスのスキーマ違反とそれ以外は
- * 500（error）を返す。レスポンスを送り始めた後なら error のログだけを残し、送っている途中なら Express の既定のエラーハンドラに渡す
+ * Controller・middleware が投げた、業務エラー（Result 型で返すもの）以外の例外（DB の障害など）を受けてレスポンスにする middleware。
+ * リクエストのスキーマ違反は 400（warn）、レスポンスのスキーマ違反とそれ以外は 500（error）を返す。レスポンスを送り始めた後は
+ * error のログを残し、送っている途中なら Express の既定のエラーハンドラに渡す
  */
 export const unhandledExceptionHandler = (err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) {
