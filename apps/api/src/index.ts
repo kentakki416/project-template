@@ -216,7 +216,11 @@ app.use(
  */
 app.use(unhandledExceptionHandler)
 
-const server = app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, (error) => {
+  if (error) {
+    logger.error("API server failed to start", error, { port: env.PORT })
+    process.exit(1)
+  }
   logger.info("API server running", {
     environment: env.NODE_ENV,
     port: env.PORT,
