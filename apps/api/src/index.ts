@@ -212,7 +212,7 @@ app.use(
 )
 
 /**
- * すべてのルートの後に登録しないと、ルートで投げられた例外を受け取れない
+ * Expressがhandlerを呼ぶ際にtry catchで囲み、next(err)を呼ぶので、引数が４つのMiddlewareであれば、例外発生後に呼ばれる
  */
 app.use(unhandledExceptionHandler)
 
