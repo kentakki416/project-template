@@ -242,6 +242,9 @@ const shutdown = async (signal: string): Promise<void> => {
 process.on("SIGTERM", () => void shutdown("SIGTERM"))
 process.on("SIGINT", () => void shutdown("SIGINT"))
 
+/**
+ * リクエストの処理の await のつながりの外（await していない Promise、setTimeout やイベントのコールバック）で起きた例外は、unhandledExceptionHandler に届かずここに来る
+ */
 process.on("uncaughtException", (error) => {
   logger.error("Uncaught exception", error)
   process.exit(1)
