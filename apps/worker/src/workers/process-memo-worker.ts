@@ -1,4 +1,4 @@
-import { type JobConsumer, PROCESS_MEMO_QUEUE_NAME, startBullMQWorker } from "@repo/queue"
+import { createJobConsumer, type JobConsumer, PROCESS_MEMO_QUEUE_NAME } from "@repo/queue"
 import type { Redis } from "@repo/redis"
 
 import { processMemo } from "../jobs/process-memo"
@@ -16,8 +16,10 @@ export type StartProcessMemoWorkerArgs = {
 export const startProcessMemoWorker = (
   args: StartProcessMemoWorkerArgs,
 ): JobConsumer =>
-  startBullMQWorker(args.redis, {
+  createJobConsumer({
     concurrency: args.concurrency,
     processor: processMemo({ memoRepository: args.memoRepository }),
     queueName: PROCESS_MEMO_QUEUE_NAME,
+    redis: args.redis,
+    type: "bullmq",
   })

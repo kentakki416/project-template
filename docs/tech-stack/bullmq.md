@@ -22,7 +22,7 @@ Redis をバックエンドにしたジョブキュー。api / cron が積んだ
 ```mermaid
 flowchart LR
     P["api / cron<br/>JobQueue.enqueue"] -->|ジョブを積む| R[(Redis)]
-    R -->|取り出す| W["worker<br/>startBullMQWorker"]
+    R -->|取り出す| W["worker<br/>createJobConsumer"]
     W --> H["ジョブハンドラ<br/>JobProcessor"]
 ```
 
@@ -125,7 +125,7 @@ sequenceDiagram
 | `bullmq.jobs.failed` | 最終的に失敗したジョブの数。リトライに回る失敗は数えない | worker |
 | `bullmq.jobs.delayed`・`bullmq.jobs.retried` | リトライに回ったジョブの数。間隔を空けるリトライ（[既定の設定](#失敗とリトライ)はこちら）は `delayed`、すぐやり直すリトライは `retried` に数える | worker |
 | `bullmq.job.duration` | 1 回の処理にかかった時間（ms） | worker |
-| `bullmq.queue.jobs` | queue の状態（waiting・active・delayed・failed など）ごとのジョブの数。滞留に気付くため | worker（`startJobCountsRecorder` が 30 秒ごとに Redis に問い合わせる） |
+| `bullmq.queue.jobs` | queue の状態（waiting・active・delayed・failed など）ごとのジョブの数。滞留に気付くため | worker（`createJobCountsRecorder` で作った記録が、30 秒ごとに Redis に問い合わせる） |
 
 どのメトリクスにも、queue の名前（`bullmq.queue.name`）が付く。
 

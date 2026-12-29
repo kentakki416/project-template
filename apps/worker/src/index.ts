@@ -2,7 +2,7 @@ import { createDataWarehouse } from "@repo/data-warehouse"
 import { createDrizzleClient } from "@repo/db"
 import { logger } from "@repo/logger"
 import { isTelemetryStarted } from "@repo/otel"
-import { startJobCountsRecorder } from "@repo/queue"
+import { createJobCountsRecorder } from "@repo/queue"
 import { createRedisClient } from "@repo/redis"
 
 import { JOB_COUNTS_RECORD_INTERVAL_MS, QUEUE_NAMES } from "./const"
@@ -66,7 +66,12 @@ const startWorkers = (): void => {
    * SDK を起動していないと、記録しても捨てられ、Redis に問い合わせるだけになる
    */
   const jobCountsRecorder = isTelemetryStarted()
-    ? startJobCountsRecorder(redis, { intervalMs: JOB_COUNTS_RECORD_INTERVAL_MS, queueNames: QUEUE_NAMES })
+    ? createJobCountsRecorder({
+      intervalMs: JOB_COUNTS_RECORD_INTERVAL_MS,
+      queueNames: QUEUE_NAMES,
+      redis,
+      type: "bullmq",
+    })
     : undefined
 
   setupGracefulShutdown({ consumers, dataWarehouse, db, jobCountsRecorder, redis })

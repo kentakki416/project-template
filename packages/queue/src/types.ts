@@ -51,3 +51,10 @@ export interface JobConsumer {
    */
   close(): Promise<void>
 }
+
+export type JobCountsRecorder = {
+  /**
+   * ジョブの数の記録を止める
+   */
+  close(): Promise<void>
+}
