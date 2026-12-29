@@ -15,7 +15,7 @@ DB のテーブル定義・マイグレーション・seed を変えるときの
 | `db:studio` | `drizzle-kit studio` | Drizzle Studio を起動する。画面は `https://local.drizzle.studio` から読み込まれるが、DB への接続はローカルのまま |
 | `admin:create` | `tsx drizzle/create-admin.ts` | admin のサインインを許す email を `admins` テーブルに足す（`--email <email>`）。登録済みなら何もしない。dev / min / prd は GitHub Actions の「Admin Create」で流す |
 
-`DB_NAME=project-template_test` を付けると、接続先の DB 名だけをテスト用に差し替えられる（client / drizzle-kit とも同じ規則）。
+db のコマンド（`db:migrate`・`db:push`・`db:seed`・`db:studio`・`admin:create`）は、`DATABASE_URL`（無ければローカルの docker compose の DB）に繋ぐ。`DB_NAME=project-template_test` を付けると、接続先の DB 名だけをテスト用に差し替えられる。
 
 ## テーブルを変える
 

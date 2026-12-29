@@ -1,14 +1,9 @@
 import { z } from "zod"
 
 const apiEnvSchema = z.object({
-  /**
-   * 未指定なら packages/db がローカル開発用の接続文字列を使う
-   */
-  DATABASE_URL: z.string().url().optional(),
+  DATABASE_URL: z.string().url(),
 
   DATABASE_REPLICA_URL: z.string().url().optional(),
-
-  DB_NAME: z.string().optional(),
 
   EVENT_TRACKER_TYPE: z.enum(["none", "queue"]).default("queue"),
 
@@ -57,7 +52,7 @@ const apiEnvSchema = z.object({
 
   PORT: z.coerce.number().int().positive().default(8080),
 
-  REDIS_URL: z.string().url().optional(),
+  REDIS_URL: z.string().url(),
 
   /**
    * OTLP で送るアプリのログの最低のレベル。stdout に出すログと、SDK 自身のログ（`OTEL_LOG_LEVEL`）には効かない

@@ -1,8 +1,9 @@
 /* eslint-disable no-console */
+import { databaseUrl } from "../migrate/env"
 import { createDrizzleClient } from "../src/drizzle/client"
 import { admins, authAccounts, users } from "../src/drizzle/schema"
 
-const db = createDrizzleClient()
+const db = createDrizzleClient({ url: databaseUrl })
 
 type DevUserSeed = {
   email: string

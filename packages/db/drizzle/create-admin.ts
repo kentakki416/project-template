@@ -3,6 +3,7 @@ import { parseArgs } from "node:util"
 
 import { normalizeEmail } from "@repo/domain"
 
+import { databaseUrl } from "../migrate/env"
 import { createDrizzleClient } from "../src/drizzle/client"
 import { admins } from "../src/drizzle/schema"
 
@@ -18,7 +19,7 @@ const main = async () => {
   }
   const email = normalizeEmail(values.email)
 
-  const db = createDrizzleClient()
+  const db = createDrizzleClient({ url: databaseUrl })
   try {
     const [created] = await db
       .insert(admins)

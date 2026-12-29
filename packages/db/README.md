@@ -10,9 +10,9 @@ DB のテーブル定義・マイグレーション・client の factory をま�
 
 ## ディレクトリの分け方
 
-- **`src/`**：app が実行時に読むもの。テーブル定義（1 テーブル 1 ファイル）・client の factory・接続文字列の組み立て
+- **`src/`**：app が実行時に読むもの。テーブル定義（1 テーブル 1 ファイル）・client の factory。接続先は env を読まずに引数で受け取る
 - **`drizzle/`**：マイグレーションのファイルと、seed のスクリプト。app は読まない
-- **`migrate/`**：マイグレーションを作る・流すコマンドの実体（drizzle-kit の前後の処理）
+- **`migrate/`**：マイグレーションを作る・流すコマンドの実体（drizzle-kit の前後の処理）と、db のコマンドが読む env の検証
 
 テーブル定義の列の値の集合と JSON の中身の型は、`@repo/domain` の定数・型から作る（値の集合の正本は domain）。
 
@@ -44,6 +44,8 @@ const db = createDrizzleClient({
   onError: (error) => {
     logger.error("db idle client error", error)
   },
+  replicaUrl: env.DATABASE_REPLICA_URL,
+  url: env.DATABASE_URL,
 })
 const memoRepository = new DrizzleMemoRepository(db)
 

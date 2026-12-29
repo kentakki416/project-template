@@ -22,7 +22,8 @@
   "dependencies": {
     "@repo/domain": "workspace:^",
     "drizzle-orm": "1.0.0-rc.4",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:^",
