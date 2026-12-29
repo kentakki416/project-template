@@ -18,10 +18,13 @@
 11. ルートの `CLAUDE.md` の「packages/ の決まり」に factory の形と例外を書き、「ディレクトリと責務」の表の `packages/` の行も合わせて直す
 12. `packages/README.md` を作り、factory の形を採っていることと、その理由・例外を書く。コードの例は書かない。決まりは `CLAUDE.md`、理由は `packages/README.md` に書き、同じ説明を 2 か所に書かない
 13. 各 package の README を今の作りに合わせる
+14. DB の client を作る app（api・worker・cron）は、どれも `DATABASE_REPLICA_URL` を設定すれば replica を使える（2026-12-29 の依頼）
 
 <details><summary>元の文</summary>
 
 ユーザーの依頼: 「issueの162を対応してほしい」
+
+設計の後の依頼（2026-12-29）: 「replicaUrlはworkerなどでもレプリカを使用するケースはありそうなので、replicaUrlは渡せるものは渡せるようにしたいです。」
 
 issue #162「packages の factory の形を data-warehouse に揃える（events・queue に factory を足し、実装の class の export と package での env の読み取りをやめる）」の本文:
 

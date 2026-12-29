@@ -1,6 +1,8 @@
 # 設計 — packages の factory の形を data-warehouse に揃える
 
-前提: [1-research.md](1-research.md)（R1: #164 の merge を待って main から切る。R2: CLI も Zod で検証する `env.ts` 1 か所でだけ env を読む）
+前提: [1-research.md](1-research.md)（R1: #164 の merge を待って main から切る。R2: CLI も Zod で検証する `env.ts` 1 か所でだけ env を読む。要件 14: api・worker・cron のどれも replica を使えるようにする）
+
+D1〜D7 の回答（D1 は b、ほかは a）を反映した。D1 が推奨と違う案になったので、変わった細部を D8・D9 で聞き直す。D10・D11 は、決まりがプロジェクトで揃うかを見直して足した質問。
 
 ## 設計
 
@@ -27,12 +29,13 @@
 
 - `CLAUDE.md` の「packages/ の決まり」に 6 として、上の 1〜4 と例外の一覧（名前と揃えないところだけ）を足す。「ディレクトリと責務」の表の `packages/` の行の「client を作るものは factory だけを export し」は、「外部サービスにつなぐものは factory で作らせ（形は「packages/ の決まり」の 6）」に直す
 - `packages/README.md` を新しく作り、`packages/` が何か、factory の形を採る理由（app が実装の class を知らずに済み、実装を足しても app が変わらない／`type` の union にすると、`type` ごとに要る値だけを要求できる／env の検証が入口の `env.ts` 1 か所に集まる）、採らなかった案（app が実装を選ぶ・package が env を読む）、例外ごとの理由を書く。決まりそのものとコードの例は書かない。package の一覧はルートの README にあるので書かない
+- 決まり 3（factory は env を読まない）は lint で止められる（D10）。決まり 4（実装を export しない）は、何が実装かを lint が知らないので、レビューで守る
 
 ### package ごとの変更
 
 | package | factory | config の型 | export をやめるもの |
 |---|---|---|---|
-| queue | `createJobQueue<T>`・`createJobConsumer<T>`・`createJobCountsRecorder`（D1・D2） | `JobQueueConfig`・`JobConsumerConfig<T>`・`JobCountsRecorderConfig`。どれも今は `type: "bullmq"` だけ | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`StartWorkerOptions` |
+| queue | `createJobQueue<T>`・`createJobConsumer<T>`（D2） | `JobQueueConfig`・`JobConsumerConfig<T>`。どちらも今は `type: "bullmq"` だけ。ジョブの数の記録は consumer の config に含める（D1・D8） | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`JobCountsRecorder`・`StartWorkerOptions` |
 | events | `createEventTracker`（新規） | `EventTrackerConfig`（`{ type: "queue", queue }` か `{ type: "none" }`） | `QueueEventTracker`・`NoopEventTracker`・`FakeEventTracker`（D3） |
 | data-warehouse | 変えない | 変えない | `ClickHouseDataWarehouse`・`NoopDataWarehouse`・`ClickHouseConfig` |
 | storage | 変えない | 変えない | `S3Storage`・`LocalStorage` |
@@ -59,9 +62,8 @@ flowchart LR
     aidx -- "type: bullmq・redis・queueName" --> jq["createJobQueue"]
     aidx -- "type: queue（JobQueue）か none" --> et["createEventTracker"]
     widx -- "url" --> redis
-    widx -- "url" --> db
-    widx -- "type: bullmq・redis・queueName・processor" --> jc["createJobConsumer"]
-    widx -- "type: bullmq・redis・queueNames" --> jr["createJobCountsRecorder"]
+    widx -- "url・replicaUrl" --> db
+    widx -- "type: bullmq・redis・queueName・processor・記録の間隔" --> jc["createJobConsumer"]
     widx -- "type: clickhouse か none" --> dwh["createDataWarehouse"]
 ```
 
@@ -69,17 +71,20 @@ flowchart LR
 
 | ファイル | 中身 |
 |---|---|
-| `packages/queue/src/types.ts` | 実装に依らない interface と型。`JobCountsRecorder` を `bullmq/` から移す。`StartWorkerOptions<T>` を消す |
+| `packages/queue/src/types.ts` | 実装に依らない interface と型。`StartWorkerOptions<T>` を消す |
 | `packages/queue/src/create-job-queue.ts`（新規） | `JobQueueConfig` と `createJobQueue<T>`。`type: "bullmq"` なら `BullMQJobQueue` を作る |
 | `packages/queue/src/create-job-consumer.ts`（新規） | `JobConsumerConfig<T>` と `createJobConsumer<T>`。`type: "bullmq"` なら `startBullMQWorker` を呼ぶ |
-| `packages/queue/src/create-job-counts-recorder.ts`（新規） | `JobCountsRecorderConfig` と `createJobCountsRecorder`。`type: "bullmq"` なら `startJobCountsRecorder` を呼ぶ |
-| `packages/queue/src/bullmq/` | 実装。名前は変えない。index から export しない |
+| `packages/queue/src/bullmq/queue.ts` | `startBullMQWorker` が記録の間隔を受け取ったら、自分の queue のジョブの数の記録を始め、返す `JobConsumer` の `close` で、Worker を閉じた後に記録も止める |
+| `packages/queue/src/bullmq/job-counts-recorder.ts` | 中身は変えない。`startBullMQWorker` からだけ呼ぶ |
 | `packages/queue/src/index.ts` | `export *` をやめ、factory・config の型・interface の型・ジョブの定義を名前で並べる（`bullmq/queue.ts` の `forTesting` を漏らさないため、`export *` を残さない） |
 
-- config は data-warehouse と同じく、実装に依らない値（`queueName`・`processor`・`concurrency`、記録なら `queueNames`・`intervalMs`）に、`type` ごとに要る client（BullMQ なら `redis`）を `&` で足した union にする
-- worker の `startProcessMemoWorker`・`startTrackEventWorker` は `createJobConsumer({ type: "bullmq", … })` を呼ぶ。ジョブの数の記録は今と同じく、OTel の SDK を起動しているときだけ worker の `src/index.ts` で作る
-- README の設計思想の「組み立ては各 app に任せる」を、「積む側・処理する側・ジョブの数の記録で factory を分け、`type` ごとに要る client を config で受け取る」に書き直す（issue のやることの 2）。使い方の例も factory に直す
-- `apps/worker/CLAUDE.md`（新 Queue の追加の手順・enqueue 側の説明）と `docs/tech-stack/bullmq.md`（app がどこで何を呼ぶか）を factory の名前に直す。bullmq.md のうち、実装の中の挙動を説明しているところ（span を ERROR にする関数など）は、実装の名前のままにする
+- config は data-warehouse と同じく、実装に依らない値（`queueName`・`processor`・`concurrency`）に、`type` ごとに要る値（BullMQ なら `redis` と、ジョブの数の記録の間隔 `jobCountsRecordIntervalMs`）を `&` で足した union にする（D8）
+- 記録の間隔を渡さなければ記録しない。worker は今と同じく、OTel の SDK を起動しているときだけ間隔を渡す（SDK を起動していないと、記録しても捨てられ、Redis に問い合わせるだけになるため）。queue は otel に依存しない
+- 記録は queue ごとになる。今は全 queue の分を 1 つのタイマーで記録しているが、queue ごとに 1 つのタイマーになる。記録の中身（`bullmq.queue.jobs`）と間隔（30 秒）は変わらない
+- worker の `startProcessMemoWorker`・`startTrackEventWorker` は `createJobConsumer({ type: "bullmq", … })` を呼ぶ。worker の graceful shutdown から `jobCountsRecorder` を消す（consumer の `close` が止める）
+- worker の `QUEUE_NAMES` は、記録に使わなくなる（D9）
+- README の設計思想の「組み立ては各 app に任せる」を、「積む側と処理する側で factory を分け、`type` ごとに要る値を config で受け取る」に書き直す（issue のやることの 2）。分け方・使い方の例も直す
+- `apps/worker/CLAUDE.md`（新 Queue の追加の手順・enqueue 側の説明）と `docs/tech-stack/bullmq.md`（app がどこで何を呼ぶか・ジョブの数をどこで記録するか）を直す。bullmq.md のうち、実装の中の挙動を説明しているところ（span を ERROR にする関数など）は、実装の名前のままにする
 
 ### events
 
@@ -103,8 +108,8 @@ flowchart LR
 
 - factory の config の `url` を必須にし、`process.env` と既定の URL を読まない。引数の既定値（`= {}`）も消す
 - db の `src/connection-string.ts` を消す。`DATABASE_URL` の DB 名を `DB_NAME` で置き換える処理は、db の CLI の `env.ts` に移す（R2）
-- api は `env.DATABASE_URL`・`env.DATABASE_REPLICA_URL`・`env.REDIS_URL` を渡す。worker・cron は今と同じく `env.DATABASE_URL`（worker は `env.REDIS_URL` も）を渡す
-- app の `env.ts` の `DATABASE_URL`・`REDIS_URL` を必須にする（D5）。api の `env.ts` から `DB_NAME` を消す（D6）
+- api・worker・cron は、どれも `env.DATABASE_URL`・`env.DATABASE_REPLICA_URL` を渡し、api・worker は `env.REDIS_URL` も渡す（要件 14）。worker・cron の `env.ts` に、api と同じく任意の `DATABASE_REPLICA_URL` を足し、worker・cron の `CLAUDE.md` の env の表にも足す
+- app の `env.ts` の `DATABASE_URL`・`REDIS_URL` を必須にし、`NODE_ENV=test` のときの例外を消す（D5）。api の `env.ts` から `DB_NAME` を消す（D6）
 - `packages/eslint-config/db-boundary.js` の許可リストの `CreateDrizzleClientOptions` を `DrizzleClientConfig` に直す
 - redis・db の README の使い方の例に `url` を足す。`docs/tech-stack/drizzle.md` の「または `DATABASE_REPLICA_URL`」と、`scripts/deploy/seed-secrets.sh` の「createRedisClient が process.env.REDIS_URL を見る」を、app の `env.ts` が読んで渡す形に直す
 
@@ -117,7 +122,7 @@ flowchart LR
 #### api のテスト
 
 - `test/vitest.setup.ts` は `DB_NAME` を書き換える代わりに、`REDIS_URL` と同じく `DATABASE_URL` の DB 名を `project-template_test` に書き換える（D6）
-- `test/controller/setup.ts` は api の `env.ts` の `DATABASE_URL`・`REDIS_URL` を factory に渡す
+- `test/controller/setup.ts` は api の `env.ts` の `DATABASE_URL`・`REDIS_URL` を factory に渡す。`replicaUrl` は渡さない（`.env.local` に replica を書いても、テストが開発用の DB を読まないようにするため）
 - `test/controller/setup.test.ts`（守りのテスト）は、`DB_NAME` ではなく `DATABASE_URL` の DB 名を差し替えて setup を読み直す。`test/vitest.setup.test.ts` も `DATABASE_URL` の書き換えを確かめる形に直す
 - `pnpm test` の `DB_NAME=project-template_test` は残す（db の CLI の migrate が読む）
 
@@ -130,11 +135,12 @@ flowchart LR
 
 | やらないこと | 理由 | 着手するきっかけ |
 |---|---|---|
-| worker・cron に `replicaUrl` を渡す | どの環境も `DATABASE_REPLICA_URL` を設定しておらず、worker・cron の `env.ts` にも無い。今も実際には使われていない | worker・cron の読み込みを replica に逃がしたくなったとき |
+| dev・min・prd に `DATABASE_REPLICA_URL` を渡す（Terraform の `secret_keys`・deploy の workflow） | replica の DB をまだ作っていない。app は値があれば使い、無ければ primary だけで動く | replica を作るとき |
 | queue の実装を選ぶ env（`QUEUE_TYPE` など）を足す | 実装が BullMQ だけで、環境ごとに替えない。app は `type: "bullmq"` を書く | 2 つ目の実装を足すとき |
 | `@repo/redis` の `Redis` 型を `RedisClient` に改名し、factory の名前と揃える | ioredis の型の名前をそのまま使っていて、9 か所の import が変わるだけで使い方は変わらない | ioredis 以外の client に替えるとき |
 | app の `env.ts` の `LOGGER_TYPE` を logger に渡す | logger は例外（env を直接読む）。`LOGGER_TYPE` の検証は起動時に値の誤りを知らせるために残す | — |
 | storage を app で使う | 使う app が無い | 画像などを保存する機能を足すとき |
+| worker の `src/index.ts` の `url: env.DATA_WAREHOUSE_URL ?? ""` をやめる | Zod の `superRefine` は型を絞らないので、`clickhouse` のときに必須と検証しても型は `string` か `undefined` のまま残る。やめるには `env.ts` を `type` ごとの union（`discriminatedUnion`）で書き直す必要があり、issue の目的から外れる | app の `env.ts` の書き方を見直すとき |
 
 ### 観点
 
@@ -148,11 +154,11 @@ flowchart LR
 | 冪等性 | 対象外（ジョブの処理を変えない） |
 | 同時実行 | 変えない（`concurrency` を consumer の config で渡す） |
 | 権限 | 対象外 |
-| 失敗したとき | api は今まで `DATABASE_URL`・`REDIS_URL` が無いと package の既定値（localhost）に繋ぎにいったが、`env.ts` の検証で起動時に exit 1 になる（D5）。worker・cron は `NODE_ENV=test` のときも必須になる |
+| 失敗したとき | api は今まで `DATABASE_URL`・`REDIS_URL` が無いと package の既定値（localhost）に繋ぎにいったが、`env.ts` の検証で起動時に exit 1 になる（D5）。worker・cron は `NODE_ENV=test` のときも必須になる。ジョブの数の記録に失敗したときは、今と同じく warn のログを出して次の回にもう一度記録する |
 | 既存データの移行 | 対象外 |
-| ログと監視 | 変えない（DB・Redis の `onError`、queue のログ、`bullmq.queue.jobs` の記録は同じ実装のまま） |
+| ログと監視 | DB・Redis の `onError`・queue のログは変えない。`bullmq.queue.jobs` は、記録するところが consumer ごとになるが、メトリクスの名前・属性・間隔は変わらない。起動のログは D9 で変わりうる |
 | リリースと戻し方 | dev・min・prd はどれも api・worker に `DATABASE_URL`・`REDIS_URL`、cron・migration に `DATABASE_URL` を渡しているので、インフラの変更は要らない（C2）。戻すときは PR を revert する |
-| テスト | 既存のテストが通ること。api のテストは DB・Redis の繋ぎ先の決め方を変え（D6）、tracker の fake と logger の spy の付け方を変える（D3・D4）。factory は switch だけなのでテストを足さない |
+| テスト | 既存のテストが通ること。api のテストは DB・Redis の繋ぎ先の決め方を変え（D6）、tracker の fake と logger の spy の付け方を変える（D3・D4）。factory は switch だけなのでテストを足さない。queue は、`startBullMQWorker` に記録の間隔を渡すとその queue のジョブの数を記録し、`close` で止まるテストを足す |
 
 <details><summary>コード・ドキュメント（2 件）</summary>
 
@@ -169,11 +175,11 @@ R1 のとおり、どの PR も #164 の merge の後に main から切る。
 
 | PR | 作るもの | 前提の PR |
 |---|---|---|
-| 1 | queue: `createJobQueue`・`createJobConsumer`・`createJobCountsRecorder` を足し、BullMQ の実装の export をやめる。api・worker を factory に替え、queue の README・`apps/worker/CLAUDE.md`・`docs/tech-stack/bullmq.md` を直す | #164 |
+| 1 | queue: `createJobQueue`・`createJobConsumer` を足し、ジョブの数の記録を consumer に入れ、BullMQ の実装の export をやめる。api・worker を factory に替え、queue の README・`apps/worker/CLAUDE.md`・`docs/tech-stack/bullmq.md` を直す | #164 |
 | 2 | events: `createEventTracker` を足し、実装の class の export をやめる。api を factory に替え、`FakeEventTracker` を api のテストに移す。events の README を直す | PR 1 |
 | 3 | data-warehouse・storage・logger: 実装の class の export をやめる。logger を spy できる形にし、api のテスト 2 ファイルを直す。各 README と `apps/worker/CLAUDE.md` を直す | #164 |
-| 4 | redis・db: `url` を必須にして env を読まないようにし、config の型を改名する。app の `env.ts`・api のテストの繋ぎ先・db の CLI の `env.ts`・lint の許可リスト・各 README・`docs/tech-stack/drizzle.md`・`seed-secrets.sh` のコメントを直す | #164 |
-| 5 | docs: ルートの `CLAUDE.md` の「packages/ の決まり」と表の行、`packages/README.md` | PR 1〜4 |
+| 4 | redis・db: `url` を必須にして env を読まないようにし、config の型を改名する。api・worker・cron に `replicaUrl` を渡す。app の `env.ts`・api のテストの繋ぎ先・db の CLI の `env.ts`・lint の許可リスト・各 README・worker と cron の `CLAUDE.md` の env の表・`docs/tech-stack/drizzle.md`・`seed-secrets.sh` のコメントを直す | #164 |
+| 5 | docs と lint: ルートの `CLAUDE.md` の「packages/ の決まり」と表の行、`packages/README.md`、package で env を読むと落ちる lint（D10） | PR 1〜4 |
 
 ## 質問
 
@@ -189,7 +195,9 @@ BullMQ の Queue を queue ごとに作り、一定の間隔で queue の状態�
 
 > **推奨は a。** 要件 2・3 と完了条件を、今の挙動を変えずに満たせるため。
 
-**回答**:
+D1 で案 b になったため、変わった細部を D8・D9 で聞き直す。
+
+**回答**: b（2026-12-29）
 
 ### D2 — 処理する側の factory と、ジョブの数の記録の factory の名前を、`create` にするか `start` にするか
 
@@ -202,7 +210,7 @@ BullMQ の Queue を queue ごとに作り、一定の間隔で queue の状態�
 
 > **推奨は a。** issue の目的が形を揃えることなので、例外を増やさない方を重く見た。
 
-**回答**:
+**回答**: a（2026-12-29）。D1 が b になったので、記録の factory は無くなり、名前を決めるのは `createJobConsumer` だけになった
 
 ### D3 — api のテストが使う `FakeEventTracker` をどこに置くか
 
@@ -216,7 +224,7 @@ BullMQ の Queue を queue ごとに作り、一定の間隔で queue の状態�
 
 > **推奨は a。** 使うのが api だけで、fake は 30 行ほどなので、仕組みを足さずに済む方を重く見た。
 
-**回答**:
+**回答**: a（2026-12-29）
 
 ### D4 — logger の export を絞った後、テストで logger の呼び出しをどう確かめるか
 
@@ -230,7 +238,7 @@ api の middleware のテスト 2 ファイルが `vi.spyOn(LoggerFactory.getLog
 
 > **推奨は a。** 要件 4・5 を、テストの書き方を増やさずに満たせるため。
 
-**回答**:
+**回答**: a（2026-12-29）
 
 ### D5 — app の `DATABASE_URL`・`REDIS_URL` を、必須にするか既定値を持たせるか
 
@@ -244,7 +252,7 @@ factory に `url` を必ず渡すので、`env.ts` の値を `string` にする�
 
 > **推奨は a。** 本番で設定が漏れたときに、起動時に止まる方を重く見た。
 
-**回答**:
+**回答**: a（2026-12-29）
 
 ### D6 — api のテストで、test 用の DB への切り替えをどこでするか
 
@@ -258,7 +266,7 @@ factory に `url` を必ず渡すので、`env.ts` の値を `string` にする�
 
 > **推奨は a。** api の本体にテストのための値を残さず、Redis と同じやり方に揃えられるため。
 
-**回答**:
+**回答**: a（2026-12-29）
 
 ### D7 — PR の分け方は「PR の分け方」の 5 つでよいか
 
@@ -269,5 +277,58 @@ factory に `url` を必ず渡すので、`env.ts` の値を `string` にする�
 | c | 1 つ | 一度で終わる | 差分が 60 ファイルほど（見積もり）になり、見落としやすい |
 
 > **推奨は a。** レビューで見るものを PR ごとに 1 つに絞れるため。
+
+**回答**: a（2026-12-29）
+
+### D8 — ジョブの数の記録の間隔を、consumer の config のどこに置くか
+
+D1 で b になり、consumer が自分の queue のジョブの数を記録する。記録するメトリクス（`bullmq.queue.jobs`）は BullMQ が出すもので、BullMQ の Queue の機能で数える。config は、実装に依らない値（`queueName`・`processor`・`concurrency`）に、`type` ごとに要る値を足した union。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | BullMQ の部分（`{ type: "bullmq", redis, jobCountsRecordIntervalMs? }`）に置く **（推奨）** | ほかの実装を足しても、数を記録する義務を負わせない。BullMQ のメトリクスであることが config から分かる | 実装を替えると記録の設定も無くなる（替えた先で数えたければ、その `type` に足す） |
+| b | 実装に依らない部分（`queueName`・`processor`・`concurrency` と並べる）に置く | どの実装でも同じ設定で記録できる | 数える手段が無い実装でも受け取ることになり、無視すると、設定が黙って効かない |
+
+> **推奨は a。** 実装に依らない部分には、どの実装でも意味のある値だけを置く方を重く見た。
+
+**回答**:
+
+### D9 — worker の `QUEUE_NAMES` をどうするか
+
+`QUEUE_NAMES` は、ジョブの数の記録と、起動のログ（`worker started` の `queues`）に使っている。D1 で b になると、記録は consumer ごとになり、残る使い道は起動のログだけになる。`apps/worker/CLAUDE.md` の新 Queue の追加の手順 5 は「`QUEUE_NAMES` に queue 名を足す。この一覧の queue だけ記録する」。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | `QUEUE_NAMES` を消し、consumer を作ったときに queue の package が queue 名と `concurrency` を info のログに出す。worker の起動のログから `queues` を外す **（推奨）** | queue を足すときに直すのが consumer の配列 1 か所になり、手順 5 が消える。どの queue を処理しているかはログに残る | 起動のログが queue ごとの行に分かれ、形が変わる |
+| b | 起動のログのために `QUEUE_NAMES` を残す | 起動のログが今のまま | queue を足すときに 2 か所を直す手順が残る。足し忘れてもログが欠けるだけで気付きにくい |
+| c | `QUEUE_NAMES` を消し、起動のログから `queues` を外すだけ | 一番小さい | どの queue を処理しているかがログから分からなくなる |
+
+> **推奨は a。** queue を足すときの手順を 1 か所にでき、ログの情報も減らないため。
+
+**回答**:
+
+### D10 — 「factory は env を読まない」を lint で止めるか
+
+決まり 3 は、今の lint では止まらない。eslint の設定は、どの package も `@repo/eslint-config` を読み、package ごとの `eslint.config.js` で足せる（app が db の import を `db-boundary` で絞っているのと同じやり方）。`process.env` の読み取りは、ESLint の `no-restricted-properties` で止められる。package の `src/` で今 env を読んでいるのは、例外の logger と、この issue でやめる redis・db だけ。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | package の `src/` で `process.env` を読むと落ちる設定を eslint-config に足し、logger 以外の package の `eslint.config.js` で使う。CLI（`migrate/`・`clickhouse/`）は対象にしない **（推奨）** | 決まり 3 が lint で守られ、ルートの `CLAUDE.md` の「lint が強制するものは書かない」の考えに沿う | package を足すときに、その `eslint.config.js` にも足す。決まり 4（実装を export しない）はレビューで守るまま |
+| b | lint は足さず、レビューで守る | 設定が増えない | package で env を読むコードが戻っても、気付けない |
+
+> **推奨は a。** 決まりのうち機械で見分けられるものは、lint で止める方を重く見た。
+
+**回答**:
+
+### D11 — worker の `DATA_WAREHOUSE_URL` の `NODE_ENV=test` の例外も消すか
+
+D5 で `DATABASE_URL`・`REDIS_URL` の `NODE_ENV=test` の例外を消す。worker の `env.ts` には、`DATA_WAREHOUSE_URL`（`DATA_WAREHOUSE_TYPE` が `clickhouse` のとき必須）にも同じ例外がある。worker のテストは `env.ts` を読まない。issue の範囲（redis・db）の外の行。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | 消す（`clickhouse` のときは `NODE_ENV` によらず必須） **（推奨）** | worker の `env.ts` から `NODE_ENV=test` の例外が無くなり、外部サービスの URL の決まりが 3 つとも揃う | issue の範囲の外の行を直す（PR 4 に入れる） |
+| b | 今のまま残す | 範囲を広げない | 同じ `env.ts` の中で、URL によって test の例外の有無が違う |
+
+> **推奨は a。** D5 と同じ理由（設定の漏れを起動時に止める）が、そのまま当てはまるため。
 
 **回答**:
