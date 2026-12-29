@@ -40,13 +40,11 @@ export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
 export const authenticateWithGoogle = async (
   input: { code: string; redirectUri: string },
   repo: Repositories,
-  googleAuthClient: IGoogleOAuthClient,
-  tokenGenerators: TokenGenerators,
-  deps: { eventTracker: EventTracker }
+  deps: { eventTracker: EventTracker; googleAuthClient: IGoogleOAuthClient; tokenGenerators: TokenGenerators }
 ): Promise<Result<AuthenticateWithGoogleSuccess>> => {
   logger.info("AuthService: Starting Google authentication")
 
-  const googleUser: GoogleUserInfo = await googleAuthClient.getUserInfo(input.code, input.redirectUri)
+  const googleUser: GoogleUserInfo = await deps.googleAuthClient.getUserInfo(input.code, input.redirectUri)
   /**
    * email (PII) はログに残さず、突合に必要な googleId のみ出力する。
    */
@@ -90,8 +88,8 @@ export const authenticateWithGoogle = async (
     logger.info("AuthService: New user created", { userId: user.id })
   }
 
-  const accessToken = tokenGenerators.generateAccessToken(user.id)
-  const { jti, token: refreshToken } = tokenGenerators.generateRefreshToken(user.id)
+  const accessToken = deps.tokenGenerators.generateAccessToken(user.id)
+  const { jti, token: refreshToken } = deps.tokenGenerators.generateRefreshToken(user.id)
   await repo.refreshTokenRepository.save(jti, user.id, REFRESH_TTL_SECONDS)
 
   logger.debug("AuthService: Tokens issued", { userId: user.id })

@@ -43,9 +43,11 @@ export class AuthGoogleController {
         transactionRunner: this._transactionRunner,
         userRepository: this._userRepository,
       },
-      this._googleOAuthClient,
-      { generateAccessToken, generateRefreshToken },
-      { eventTracker: this._eventTracker },
+      {
+        eventTracker: this._eventTracker,
+        googleAuthClient: this._googleOAuthClient,
+        tokenGenerators: { generateAccessToken, generateRefreshToken },
+      },
     )
 
     if (!result.ok) {
