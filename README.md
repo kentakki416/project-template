@@ -149,7 +149,7 @@ app 単体で起動するときは `pnpm --filter <app> dev`（例: `pnpm --filt
 | ClickStack（トレース・ログ・メトリクスの UI） | http://localhost:8090 |
 | ClickStack（OTLP の受け口） | `localhost:4318`（HTTP）/ `localhost:4317`（gRPC） |
 
-ミドルウェアのポートは、他プロジェクトとの衝突を避けるため既定値からずらしています。変えたい場合は `POSTGRES_PORT` などの環境変数で上書きできます（`docker-compose.yaml` を参照）。
+ミドルウェアのポートは、他プロジェクトとの衝突を避けるため既定値からずらしています（ClickStack の OTLP の受け口は、アプリが送る先の既定値に合わせて既定値のままです）。変えたい場合は `POSTGRES_PORT` などの環境変数で上書きできます（`docker-compose.yaml` を参照）。
 
 ### よく使うコマンド
 
@@ -227,7 +227,7 @@ graph TB
     DWH --> ClickHouse
 ```
 
-矢印は「左が右を使う」の向きです。`logger` はすべての server-side app と大半の package が使うため省略しています。`storage` は現時点ではどの app からも使われていません（必要になった app で DI して使います）。
+矢印は「左が右を使う」の向きです。`logger` はすべての server-side app と大半の package が、`otel` はすべての server-side app が使うため省略しています。`storage` は現時点ではどの app からも使われていません（必要になった app で DI して使います）。
 
 | パッケージ | 役割 |
 |---|---|
@@ -241,6 +241,7 @@ graph TB
 | [packages/events](packages/events/README.md) | 行動イベントの型と `EventTracker`（fire-and-forget で送出） |
 | [packages/data-warehouse](packages/data-warehouse/README.md) | `DataWarehouse` 抽象と ClickHouse 実装。ClickHouse のテーブル・view の migration |
 | [packages/storage](packages/storage/README.md) | `createStorage` と local / S3 実装 |
+| [packages/otel](packages/otel/README.md) | OpenTelemetry の SDK の起動と終了。トレース・warn 以上のログ・メトリクスを OTLP で送る |
 | [packages/eslint-config](packages/eslint-config/README.md) / [packages/typescript-config](packages/typescript-config/README.md) | 共有 lint / tsconfig |
 
 ### 技術スタック

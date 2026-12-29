@@ -7,7 +7,7 @@ export type TelemetryLogLevel = "debug" | "error" | "info" | "warn"
 
 export type StartTelemetryOptions = {
   /**
-   * 送り先（`OTEL_EXPORTER_OTLP_ENDPOINT`）。無いか空文字なら SDK を起動しない
+   * `OTEL_EXPORTER_OTLP_ENDPOINT` の値。無いか空文字なら SDK を起動しない。起動するかの判定にだけ使い、送り先は SDK が env から読む
    */
   endpoint: string | undefined
   /**

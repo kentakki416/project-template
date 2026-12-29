@@ -27,6 +27,9 @@ const workerEnvSchema = z
       .transform((v) => v === "true")
       .default("false"),
     REDIS_URL: z.string().optional(),
+    /**
+     * OTLP で送るアプリのログの最低のレベル。stdout に出すログと、SDK 自身のログ（`OTEL_LOG_LEVEL`）には効かない
+     */
     TELEMETRY_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("warn"),
     /**
      * queue ごとの同時実行ジョブ数（worker 全体の上限ではない）

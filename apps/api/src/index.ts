@@ -220,7 +220,8 @@ app.use(unhandledExceptionHandler)
 const server = app.listen(env.PORT, (error) => {
   if (error) {
     logger.error("API server failed to start", error, { port: env.PORT })
-    process.exit(1)
+    void shutdownTelemetry().then(() => process.exit(1))
+    return
   }
   logger.info("API server running", {
     environment: env.NODE_ENV,
@@ -229,9 +230,11 @@ const server = app.listen(env.PORT, (error) => {
   })
 })
 
+let isExitingOnFatalError = false
+
 /**
  * API サーバーを止める。新しい接続を受け付けなくし、処理中のリクエストが終わってから DB と Redis の接続を閉じ、
- * 溜めたトレース・ログ・メトリクスを送り切って、exit 0 でプロセスを終える。受けた signal はログに残す
+ * 溜めたトレース・ログ・メトリクスを送り切って、exit 0 でプロセスを終える。待つ間に致命的なエラーが来ていたら exit 1 にする。受けた signal はログに残す
  */
 const shutdown = async (signal: string): Promise<void> => {
   logger.info("Shutdown initiated", { signal })
@@ -242,16 +245,14 @@ const shutdown = async (signal: string): Promise<void> => {
     ])
     logger.info("Shutdown completed")
     await shutdownTelemetry()
-    process.exit(0)
+    process.exit(isExitingOnFatalError ? 1 : 0)
   })
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"))
 process.on("SIGINT", () => void shutdown("SIGINT"))
 
-let isExitingOnFatalError = false
-
 /**
- * どこでも catch されなかった例外・reject を error のログに出し、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
+ * どこでも catch されなかった例外・reject を error のログに出し、新しい接続を受け付けなくして、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
  * 何度呼ばれても、ログを出して終えるのは 1 回目だけ
  */
 const exitOnFatalError = (message: string, error: Error): void => {
@@ -261,6 +262,10 @@ const exitOnFatalError = (message: string, error: Error): void => {
   if (isExitingOnFatalError) return
   isExitingOnFatalError = true
   logger.error(message, error)
+  /**
+   * 送り切るのを待つ間に、壊れているかもしれない状態で新しいリクエストを処理しないため
+   */
+  server.close()
   void shutdownTelemetry().then(() => process.exit(1))
 }
 

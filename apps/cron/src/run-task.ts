@@ -66,22 +66,27 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
 
   task({ db })
     .finally(disconnect)
-    .then(
-      shutdownTelemetry,
-      async (err: unknown) => {
-        /**
-         * 中断で DB を切断したために落ちた場合は、終了コードを exitOnSignal 側に任せる
-         */
-        if (interrupted) return
-        logger.error(
-          `${name} failed`,
-          err instanceof Error ? err : new Error(String(err)),
-        )
-        /**
-         * 失敗の error のログも送るように、ログを出した後で送り切る
-         */
-        await shutdownTelemetry()
-        process.exit(1)
-      },
-    )
+    .catch((err: unknown) => {
+      /**
+       * 中断で DB を切断したために落ちた場合は、task の失敗ではないので error のログを出さない
+       */
+      if (interrupted) return
+      logger.error(
+        `${name} failed`,
+        err instanceof Error ? err : new Error(String(err)),
+      )
+      process.exitCode = 1
+    })
+    .then(async () => {
+      await shutdownTelemetry()
+      /**
+       * 中断されたときは、exitOnSignal がシグナルに対応する終了コードで exit する
+       */
+      if (interrupted) return
+      /**
+       * shutdownTelemetry が待つのを打ち切っても、送っている途中の要求がプロセスを残すので、exit で終える。
+       * 引数を渡さず、task か DB の切断に失敗したときに付けた process.exitCode を終了コードにする
+       */
+      process.exit()
+    })
 }

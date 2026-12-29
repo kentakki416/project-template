@@ -28,7 +28,7 @@ export const setupGracefulShutdown = (deps: ShutdownDeps): void => {
     try {
       /**
        * ECS は SIGTERM から `stop_timeout_seconds` 以内に終了しないと SIGKILL を送るので、
-       * 1 ジョブの最大処理時間がこの値を超えないようにする。超えて止められたジョブは
+       * 1 ジョブの最大処理時間が、この値から後で送り切るのを待つ 5 秒を引いた時間を超えないようにする。超えて止められたジョブは
        * BullMQ の stalled 検出で別の worker がもう一度実行する（ジョブが冪等なら問題ない）。
        */
       await Promise.all(deps.consumers.map(async (consumer) => consumer.close()))
