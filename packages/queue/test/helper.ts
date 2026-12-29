@@ -5,10 +5,6 @@ import { createRedisClient, type Redis } from "@repo/redis"
  * 挙動は mock では検出できない（`apps/api/CLAUDE.md` のテスト方針）。
  */
 export const createTestRedis = (): Redis =>
-  /**
-   * **実 Redis を使い、モックしない。** キー名・BullMQ の状態遷移・リトライの
-   * 挙動は mock では検出できない（`apps/api/CLAUDE.md` のテスト方針）。
-   */
   createRedisClient({
     options: { maxRetriesPerRequest: null },
     url: process.env.REDIS_URL ?? "redis://localhost:6380",
