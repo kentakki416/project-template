@@ -43,7 +43,7 @@ describe("loginAsDevUser", () => {
     it("email のユーザーが居れば、トークンを発行して refresh token の jti を有効期限付きで保存し、トークンとユーザーを返す", async () => {
       mockFindByEmail.mockResolvedValue(devUser)
 
-      const result = await loginAsDevUser({ email: "test@example.com" }, repo, mockGenerators)
+      const result = await loginAsDevUser({ email: "test@example.com" }, repo, { tokenGenerators: mockGenerators })
 
       expect(result).toEqual({
         ok: true,
@@ -60,7 +60,7 @@ describe("loginAsDevUser", () => {
     it("email のユーザーが居なければ、404 を返し、トークンを保存しない", async () => {
       mockFindByEmail.mockResolvedValue(null)
 
-      const result = await loginAsDevUser({ email: "missing@example.com" }, repo, mockGenerators)
+      const result = await loginAsDevUser({ email: "missing@example.com" }, repo, { tokenGenerators: mockGenerators })
 
       expect(result.ok).toBe(false)
       if (!result.ok) {
@@ -74,7 +74,7 @@ describe("loginAsDevUser", () => {
       mockFindByEmail.mockResolvedValue(devUser)
       mockSave.mockRejectedValueOnce(new Error("Redis connection failed"))
 
-      await expect(loginAsDevUser({ email: "test@example.com" }, repo, mockGenerators)).rejects.toThrow(
+      await expect(loginAsDevUser({ email: "test@example.com" }, repo, { tokenGenerators: mockGenerators })).rejects.toThrow(
         "Redis connection failed",
       )
     })

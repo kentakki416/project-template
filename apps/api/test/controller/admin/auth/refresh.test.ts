@@ -24,7 +24,7 @@ const adminRefreshTokenRepository = new IoRedisRefreshTokenRepository(testRedis,
 const userRefreshTokenRepository = new IoRedisRefreshTokenRepository(testRedis)
 
 const app = createAdminTestApp(adminRouter({
-  authRefresh: new AdminAuthRefreshController(adminRepository, adminRefreshTokenRepository),
+  authRefresh: new AdminAuthRefreshController({ adminRepository, refreshTokenRepository: adminRefreshTokenRepository }),
 }))
 
 beforeEach(async () => {

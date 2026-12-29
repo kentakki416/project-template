@@ -17,8 +17,8 @@ const memoRepository = new DrizzleMemoRepository(testDb)
 const app = createTestApp()
 
 app.use("/api/memo", memoRouter({
-  delete: new MemoDeleteController(memoRepository, eventTracker),
-  detail: new MemoDetailController(memoRepository),
+  delete: new MemoDeleteController({ memoRepository }, { eventTracker }),
+  detail: new MemoDetailController({ memoRepository }),
 }))
 attachUnhandledExceptionHandler(app)
 

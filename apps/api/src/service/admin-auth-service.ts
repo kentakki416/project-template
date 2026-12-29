@@ -19,24 +19,18 @@ export type AuthenticateAdminSuccess = IssuedTokens & {
 
 const DEV_ADMIN_EMAIL_DOMAIN = "@dev.local"
 
-type Repositories = {
-  adminRepository: AdminRepository
-  refreshTokenRepository: RefreshTokenRepository
-}
-
 /**
  * Google の認可の code で admin を認証し、ログインの日時と Google のプロフィール（名前・画像）を記録して、トークンと admin を返す。
  * Google でメールが確認されていない、または email が `admins` テーブルに無ければ 403 を返す
  */
 export const authenticateAdminWithGoogle = async (
   input: { code: string; redirectUri: string },
-  repo: Repositories,
-  googleAuthClient: IGoogleOAuthClient,
-  tokenGenerators: TokenGenerators,
+  repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
+  deps: { googleOAuthClient: IGoogleOAuthClient; tokenGenerators: TokenGenerators },
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.info("AdminAuthService: Starting Google authentication")
 
-  const googleUser = await googleAuthClient.getUserInfo(input.code, input.redirectUri)
+  const googleUser = await deps.googleOAuthClient.getUserInfo(input.code, input.redirectUri)
   if (!googleUser.emailVerified) {
     logger.info("AdminAuthService: Google email is not verified", { googleId: googleUser.id })
     return err(forbiddenError("Google email is not verified"))
@@ -55,7 +49,7 @@ export const authenticateAdminWithGoogle = async (
     profile: { avatarUrl: googleUser.picture ?? null, name: googleUser.name },
     signedInAt: new Date(),
   })
-  const tokens = await issueTokens(admin.id, { refreshTokenRepository: repo.refreshTokenRepository }, { tokenGenerators })
+  const tokens = await issueTokens(admin.id, { refreshTokenRepository: repo.refreshTokenRepository }, { tokenGenerators: deps.tokenGenerators })
 
   logger.info("AdminAuthService: Admin signed in", { adminId: admin.id })
 
@@ -64,12 +58,12 @@ export const authenticateAdminWithGoogle = async (
 
 /**
  * email のドメインが @dev.local の admin に Google を通さずにログインし、ログインの日時を記録して、トークンと admin を返す。
- * email が @dev.local で終わらないか、admins に登録されていなければ 404
+ * email が @dev.local で終わらないか、`admins` テーブルに無ければ 404
  */
 export const loginAsDevAdmin = async (
   input: { email: string },
-  repo: Repositories,
-  tokenGenerators: TokenGenerators,
+  repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
+  deps: { tokenGenerators: TokenGenerators },
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.debug("AdminAuthService: dev-login attempt")
 
@@ -87,7 +81,7 @@ export const loginAsDevAdmin = async (
   }
 
   const signedInAdmin = await repo.adminRepository.recordSignIn(admin.id, { signedInAt: new Date() })
-  const tokens = await issueTokens(admin.id, { refreshTokenRepository: repo.refreshTokenRepository }, { tokenGenerators })
+  const tokens = await issueTokens(admin.id, { refreshTokenRepository: repo.refreshTokenRepository }, { tokenGenerators: deps.tokenGenerators })
 
   logger.info("AdminAuthService: dev-login success", { adminId: admin.id })
 
@@ -95,16 +89,15 @@ export const loginAsDevAdmin = async (
 }
 
 /**
- * admin の refresh token を、新しい access token・refresh token に取り替えて返す。token の admin が `admins` テーブルに居なければ、
- * その refresh token の記録を消して 401 を返す
+ * admin の refresh token を、新しい access token・refresh token に取り替えて返す。token を検証できないか失効していれば 401 を返す。
+ * token の admin が `admins` テーブルに居なければ、その refresh token の記録を消して 401 を返す
  */
 export const refreshAdminTokens = async (
   input: { refreshToken: string },
-  repo: Repositories,
-  verifier: RefreshVerifier,
-  generators: TokenGenerators,
+  repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
+  deps: { refreshVerifier: RefreshVerifier; tokenGenerators: TokenGenerators },
 ): Promise<Result<IssuedTokens>> => {
-  const payload = verifier(input.refreshToken)
+  const payload = deps.refreshVerifier(input.refreshToken)
   /**
    * admins から消した admin が refresh のたびに期限を延ばして使い続けられないように、refreshTokens の前に admin が admins にいるかを確かめる
    */
@@ -113,5 +106,5 @@ export const refreshAdminTokens = async (
     await repo.refreshTokenRepository.delete(payload.jti)
     return err(unauthorizedError("Admin no longer exists"))
   }
-  return refreshTokens(input, { refreshTokenRepository: repo.refreshTokenRepository }, verifier, generators)
+  return refreshTokens(input, { refreshTokenRepository: repo.refreshTokenRepository }, deps)
 }
