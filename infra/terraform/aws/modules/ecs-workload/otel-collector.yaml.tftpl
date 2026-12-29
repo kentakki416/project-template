@@ -12,9 +12,9 @@ processors:
 
   tail_sampling:
     decision_wait: 30s
-    # root の span（api の HTTP の受け）が届いたトレースは、30 秒待たずに決めてメモリから外す
+    # root の span（api の HTTP の受け）が届いたトレースは、30 秒待たずに 1〜2 秒で決める
     decision_wait_after_root_received: 1s
-    # 超えると、古いトレースを決める前に捨てる。捨てたことはログに出ない
+    # 決めたトレースも、押し出されるまでこの数に入る。超えると古いトレースから押し出し、決める前のものは捨てる（ログに出ない）
     num_traces: ${num_traces}
     policies:
       - name: drop-health-check

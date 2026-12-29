@@ -189,8 +189,9 @@ variable "bake_time_in_minutes" {
 #   4. terraform apply の後、cron の次の実行より前に deploy を流す。Terraform が作る task definition のイメージは :latest
 #      (deploy は push しない) で、cron の Scheduler は family の最新の revision で起動するため。
 #      api・worker のサービスは task definition の変更を無視するので、Collector つきで動くのは次の deploy から
-# 有効にした後、Collector が受け取りきれなくなったら、memory_limit_mib とタスクの memory を上げる
-# (持てるトレースの数も同じ比で増える)。memory_limiter が受け取りを断ると、Collector のログに
+# 有効にした後、ある Collector が受け取りきれなくなったら、そのサービスの module の呼び出しだけで
+# memory_limit_mib を上げ (dev・prd なら merge(local.ecs_common.otel_collector, { memory_limit_mib = 200 }))、
+# そのタスクの memory も上げる (持てるトレースの数も同じ比で増える)。memory_limiter が受け取りを断ると、Collector のログに
 # "Memory usage is above soft limit. Refusing data." が出る。持てるトレースの数を超えて決める前に捨てた分はログに出ず、
 # Collector 自身のメトリクスでだけ数える (送り先に送るときに書くことは exporters のコメント)
 
