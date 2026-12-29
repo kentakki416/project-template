@@ -2,7 +2,7 @@
 
 前提: [1-research.md](1-research.md)（R1: #164 の merge を待って main から切る。R2: CLI も Zod で検証する `env.ts` 1 か所でだけ env を読む。要件 14: api・worker・cron のどれも replica を使えるようにする）
 
-D1〜D7 の回答（D1 は b、ほかは a）を反映した。D1 が推奨と違う案になったので、変わった細部を D8・D9 で聞き直す。D10・D11 は、決まりがプロジェクトで揃うかを見直して足した質問。
+D1〜D7 の回答（どれも a。D1 は一度 b にした後、a に変えた）を反映した。D8・D9 は D1 を b にしたときの質問で、a に変えたので要らなくなった。D10・D11 は、決まりがプロジェクトで揃うかを見直して足した質問。
 
 ## 設計
 
@@ -35,7 +35,7 @@ D1〜D7 の回答（D1 は b、ほかは a）を反映した。D1 が推奨と�
 
 | package | factory | config の型 | export をやめるもの |
 |---|---|---|---|
-| queue | `createJobQueue<T>`・`createJobConsumer<T>`（D2） | `JobQueueConfig`・`JobConsumerConfig<T>`。どちらも今は `type: "bullmq"` だけ。ジョブの数の記録は consumer の config に含める（D1・D8） | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`JobCountsRecorder`・`StartWorkerOptions` |
+| queue | `createJobQueue<T>`・`createJobConsumer<T>`・`createJobCountsRecorder`（D1・D2） | `JobQueueConfig`・`JobConsumerConfig<T>`・`JobCountsRecorderConfig`。どれも今は `type: "bullmq"` だけ | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`StartWorkerOptions` |
 | events | `createEventTracker`（新規） | `EventTrackerConfig`（`{ type: "queue", queue }` か `{ type: "none" }`） | `QueueEventTracker`・`NoopEventTracker`・`FakeEventTracker`（D3） |
 | data-warehouse | 変えない | 変えない | `ClickHouseDataWarehouse`・`NoopDataWarehouse`・`ClickHouseConfig` |
 | storage | 変えない | 変えない | `S3Storage`・`LocalStorage` |
@@ -63,7 +63,8 @@ flowchart LR
     aidx -- "type: queue（JobQueue）か none" --> et["createEventTracker"]
     widx -- "url" --> redis
     widx -- "url・replicaUrl" --> db
-    widx -- "type: bullmq・redis・queueName・processor・記録の間隔" --> jc["createJobConsumer"]
+    widx -- "type: bullmq・redis・queueName・processor" --> jc["createJobConsumer"]
+    widx -- "type: bullmq・redis・queueNames（OTel の SDK を起動しているときだけ）" --> jr["createJobCountsRecorder"]
     widx -- "type: clickhouse か none" --> dwh["createDataWarehouse"]
 ```
 
@@ -71,20 +72,18 @@ flowchart LR
 
 | ファイル | 中身 |
 |---|---|
-| `packages/queue/src/types.ts` | 実装に依らない interface と型。`StartWorkerOptions<T>` を消す |
+| `packages/queue/src/types.ts` | 実装に依らない interface と型。`JobCountsRecorder` を `bullmq/` から移す。`StartWorkerOptions<T>` を消す |
 | `packages/queue/src/create-job-queue.ts`（新規） | `JobQueueConfig` と `createJobQueue<T>`。`type: "bullmq"` なら `BullMQJobQueue` を作る |
 | `packages/queue/src/create-job-consumer.ts`（新規） | `JobConsumerConfig<T>` と `createJobConsumer<T>`。`type: "bullmq"` なら `startBullMQWorker` を呼ぶ |
-| `packages/queue/src/bullmq/queue.ts` | `startBullMQWorker` が記録の間隔を受け取ったら、自分の queue のジョブの数の記録を始め、返す `JobConsumer` の `close` で、Worker を閉じた後に記録も止める |
-| `packages/queue/src/bullmq/job-counts-recorder.ts` | 中身は変えない。`startBullMQWorker` からだけ呼ぶ |
+| `packages/queue/src/create-job-counts-recorder.ts`（新規） | `JobCountsRecorderConfig` と `createJobCountsRecorder`。`type: "bullmq"` なら `startJobCountsRecorder` を呼ぶ |
+| `packages/queue/src/bullmq/` | 実装。名前も中身も変えない。index から export しない |
 | `packages/queue/src/index.ts` | `export *` をやめ、factory・config の型・interface の型・ジョブの定義を名前で並べる（`bullmq/queue.ts` の `forTesting` を漏らさないため、`export *` を残さない） |
 
-- config は data-warehouse と同じく、実装に依らない値（`queueName`・`processor`・`concurrency`）に、`type` ごとに要る値（BullMQ なら `redis` と、ジョブの数の記録の間隔 `jobCountsRecordIntervalMs`）を `&` で足した union にする（D8）
-- 記録の間隔を渡さなければ記録しない。worker は今と同じく、OTel の SDK を起動しているときだけ間隔を渡す（SDK を起動していないと、記録しても捨てられ、Redis に問い合わせるだけになるため）。queue は otel に依存しない
-- 記録は queue ごとになる。今は全 queue の分を 1 つのタイマーで記録しているが、queue ごとに 1 つのタイマーになる。記録の中身（`bullmq.queue.jobs`）と間隔（30 秒）は変わらない
-- worker の `startProcessMemoWorker`・`startTrackEventWorker` は `createJobConsumer({ type: "bullmq", … })` を呼ぶ。worker の graceful shutdown から `jobCountsRecorder` を消す（consumer の `close` が止める）
-- worker の `QUEUE_NAMES` は、記録に使わなくなる（D9）
-- README の設計思想の「組み立ては各 app に任せる」を、「積む側と処理する側で factory を分け、`type` ごとに要る値を config で受け取る」に書き直す（issue のやることの 2）。分け方・使い方の例も直す
-- `apps/worker/CLAUDE.md`（新 Queue の追加の手順・enqueue 側の説明）と `docs/tech-stack/bullmq.md`（app がどこで何を呼ぶか・ジョブの数をどこで記録するか）を直す。bullmq.md のうち、実装の中の挙動を説明しているところ（span を ERROR にする関数など）は、実装の名前のままにする
+- config は data-warehouse と同じく、実装に依らない値（consumer なら `queueName`・`processor`・`concurrency`、記録なら `queueNames`・`intervalMs`）に、`type` ごとに要る client（BullMQ なら `redis`）を `&` で足した union にする
+- ジョブを処理する consumer と、ジョブの数を数える記録は、別の factory のままにする（D1）。今の `bullmq/` で Worker とジョブの数の記録のファイルを分けているのと同じ理由で、処理と観測は役割が違うため
+- worker の `startProcessMemoWorker`・`startTrackEventWorker` は `createJobConsumer({ type: "bullmq", … })` を呼ぶ。ジョブの数の記録は今と同じく、OTel の SDK を起動しているときだけ worker の `src/index.ts` で、`QUEUE_NAMES` の queue の分を 1 つ作る。graceful shutdown の止める順も変えない
+- README の設計思想の「組み立ては各 app に任せる」を、「積む側・処理する側・ジョブの数の記録で factory を分け、`type` ごとに要る client を config で受け取る」に書き直す（issue のやることの 2）。分け方・使い方の例も直す
+- `apps/worker/CLAUDE.md`（新 Queue の追加の手順・enqueue 側の説明）と `docs/tech-stack/bullmq.md`（app がどこで何を呼ぶか）を factory の名前に直す。bullmq.md のうち、実装の中の挙動を説明しているところ（span を ERROR にする関数など）は、実装の名前のままにする
 
 ### events
 
@@ -154,11 +153,11 @@ flowchart LR
 | 冪等性 | 対象外（ジョブの処理を変えない） |
 | 同時実行 | 変えない（`concurrency` を consumer の config で渡す） |
 | 権限 | 対象外 |
-| 失敗したとき | api は今まで `DATABASE_URL`・`REDIS_URL` が無いと package の既定値（localhost）に繋ぎにいったが、`env.ts` の検証で起動時に exit 1 になる（D5）。worker・cron は `NODE_ENV=test` のときも必須になる。ジョブの数の記録に失敗したときは、今と同じく warn のログを出して次の回にもう一度記録する |
+| 失敗したとき | api は今まで `DATABASE_URL`・`REDIS_URL` が無いと package の既定値（localhost）に繋ぎにいったが、`env.ts` の検証で起動時に exit 1 になる（D5）。worker・cron は `NODE_ENV=test` のときも必須になる |
 | 既存データの移行 | 対象外 |
-| ログと監視 | DB・Redis の `onError`・queue のログは変えない。`bullmq.queue.jobs` は、記録するところが consumer ごとになるが、メトリクスの名前・属性・間隔は変わらない。起動のログは D9 で変わりうる |
+| ログと監視 | 変えない（DB・Redis の `onError`、queue のログ、`bullmq.queue.jobs` の記録は同じ実装のまま） |
 | リリースと戻し方 | dev・min・prd はどれも api・worker に `DATABASE_URL`・`REDIS_URL`、cron・migration に `DATABASE_URL` を渡しているので、インフラの変更は要らない（C2）。戻すときは PR を revert する |
-| テスト | 既存のテストが通ること。api のテストは DB・Redis の繋ぎ先の決め方を変え（D6）、tracker の fake と logger の spy の付け方を変える（D3・D4）。factory は switch だけなのでテストを足さない。queue は、`startBullMQWorker` に記録の間隔を渡すとその queue のジョブの数を記録し、`close` で止まるテストを足す |
+| テスト | 既存のテストが通ること。api のテストは DB・Redis の繋ぎ先の決め方を変え（D6）、tracker の fake と logger の spy の付け方を変える（D3・D4）。factory は switch だけなのでテストを足さない |
 
 <details><summary>コード・ドキュメント（2 件）</summary>
 
@@ -175,7 +174,7 @@ R1 のとおり、どの PR も #164 の merge の後に main から切る。
 
 | PR | 作るもの | 前提の PR |
 |---|---|---|
-| 1 | queue: `createJobQueue`・`createJobConsumer` を足し、ジョブの数の記録を consumer に入れ、BullMQ の実装の export をやめる。api・worker を factory に替え、queue の README・`apps/worker/CLAUDE.md`・`docs/tech-stack/bullmq.md` を直す | #164 |
+| 1 | queue: `createJobQueue`・`createJobConsumer`・`createJobCountsRecorder` を足し、BullMQ の実装の export をやめる。api・worker を factory に替え、queue の README・`apps/worker/CLAUDE.md`・`docs/tech-stack/bullmq.md` を直す | #164 |
 | 2 | events: `createEventTracker` を足し、実装の class の export をやめる。api を factory に替え、`FakeEventTracker` を api のテストに移す。events の README を直す | PR 1 |
 | 3 | data-warehouse・storage・logger: 実装の class の export をやめる。logger を spy できる形にし、api のテスト 2 ファイルを直す。各 README と `apps/worker/CLAUDE.md` を直す | #164 |
 | 4 | redis・db: `url` を必須にして env を読まないようにし、config の型を改名する。api・worker・cron に `replicaUrl` を渡す。app の `env.ts`・api のテストの繋ぎ先・db の CLI の `env.ts`・lint の許可リスト・各 README・worker と cron の `CLAUDE.md` の env の表・`docs/tech-stack/drizzle.md`・`seed-secrets.sh` のコメントを直す | #164 |
@@ -197,7 +196,7 @@ BullMQ の Queue を queue ごとに作り、一定の間隔で queue の状態�
 
 D1 で案 b になったため、変わった細部を D8・D9 で聞き直す。
 
-**回答**: b（2026-12-29）
+**回答**: b（2026-12-29）。同じ日に a に変更（「a の方が綺麗になるなら a でもいい」。a の方が、処理と観測の役割が分かれたままで、今の挙動を変えず、consumer の config に BullMQ だけの設定が混ざらないため）
 
 ### D2 — 処理する側の factory と、ジョブの数の記録の factory の名前を、`create` にするか `start` にするか
 
@@ -210,7 +209,7 @@ D1 で案 b になったため、変わった細部を D8・D9 で聞き直す�
 
 > **推奨は a。** issue の目的が形を揃えることなので、例外を増やさない方を重く見た。
 
-**回答**: a（2026-12-29）。D1 が b になったので、記録の factory は無くなり、名前を決めるのは `createJobConsumer` だけになった
+**回答**: a（2026-12-29）
 
 ### D3 — api のテストが使う `FakeEventTracker` をどこに置くか
 
@@ -282,6 +281,8 @@ factory に `url` を必ず渡すので、`env.ts` の値を `string` にする�
 
 ### D8 — ジョブの数の記録の間隔を、consumer の config のどこに置くか
 
+D1 を a に変えたので要らなくなった（記録は consumer の config に入らない）。
+
 D1 で b になり、consumer が自分の queue のジョブの数を記録する。記録するメトリクス（`bullmq.queue.jobs`）は BullMQ が出すもので、BullMQ の Queue の機能で数える。config は、実装に依らない値（`queueName`・`processor`・`concurrency`）に、`type` ごとに要る値を足した union。
 
 | | 選択肢 | メリット | デメリット |
@@ -294,6 +295,8 @@ D1 で b になり、consumer が自分の queue のジョブの数を記録す�
 **回答**:
 
 ### D9 — worker の `QUEUE_NAMES` をどうするか
+
+D1 を a に変えたので要らなくなった（`QUEUE_NAMES` は今と同じく記録と起動のログに使う）。
 
 `QUEUE_NAMES` は、ジョブの数の記録と、起動のログ（`worker started` の `queues`）に使っている。D1 で b になると、記録は consumer ごとになり、残る使い道は起動のログだけになる。`apps/worker/CLAUDE.md` の新 Queue の追加の手順 5 は「`QUEUE_NAMES` に queue 名を足す。この一覧の queue だけ記録する」。
 
