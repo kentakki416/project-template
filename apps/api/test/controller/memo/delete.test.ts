@@ -1,12 +1,12 @@
 import request from "supertest"
 
 import { eq, memos } from "@repo/db"
-import { FakeEventTracker } from "@repo/events"
 
 import { MemoDeleteController } from "../../../src/controller/memo/delete"
 import { MemoDetailController } from "../../../src/controller/memo/detail"
 import { DrizzleMemoRepository } from "../../../src/repository/drizzle/memo-repository"
 import { memoRouter } from "../../../src/routes/memo-router"
+import { FakeEventTracker } from "../../fake-event-tracker"
 import { attachUnhandledExceptionHandler, createTestApp, createTestUser } from "../helper"
 import { cleanupTestData, disconnectTestDb, disconnectTestRedis, testDb } from "../setup"
 

@@ -1,8 +1,8 @@
 import { Memo } from "@repo/domain"
-import { FakeEventTracker } from "@repo/events"
 
 import { CreateMemoInput, MemoRepository } from "../../../src/repository"
 import { createMemo } from "../../../src/service/memo-service"
+import { FakeEventTracker } from "../../fake-event-tracker"
 
 const mockCreate = vi.fn<(_0: CreateMemoInput) => Promise<Memo>>()
 
