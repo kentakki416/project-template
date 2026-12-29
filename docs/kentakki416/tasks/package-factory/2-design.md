@@ -29,13 +29,13 @@ D1〜D7 の回答（どれも a。D1 は一度 b にした後、a に変えた�
 
 - `CLAUDE.md` の「packages/ の決まり」に 6 として、上の 1〜4 と例外の一覧（名前と揃えないところだけ）を足す。「ディレクトリと責務」の表の `packages/` の行の「client を作るものは factory だけを export し」は、「外部サービスにつなぐものは factory で作らせ（形は「packages/ の決まり」の 6）」に直す
 - `packages/README.md` を新しく作り、`packages/` が何か、factory の形を採る理由（app が実装の class を知らずに済み、実装を足しても app が変わらない／`type` の union にすると、`type` ごとに要る値だけを要求できる／env の検証が入口の `env.ts` 1 か所に集まる）、採らなかった案（app が実装を選ぶ・package が env を読む）、例外ごとの理由を書く。決まりそのものとコードの例は書かない。package の一覧はルートの README にあるので書かない
-- 決まり 3（factory は env を読まない）は lint で止められる（D10）。決まり 4（実装を export しない）は、何が実装かを lint が知らないので、レビューで守る
+- 決まり 3（factory は env を読まない）と 4（実装を export しない）は、lint を足さずにレビューで守る（D10）
 
 ### package ごとの変更
 
 | package | factory | config の型 | export をやめるもの |
 |---|---|---|---|
-| queue | `createJobQueue<T>`・`createJobConsumer<T>`・`createJobCountsRecorder`（D1・D2） | `JobQueueConfig`・`JobConsumerConfig<T>`・`JobCountsRecorderConfig`。どれも今は `type: "bullmq"` だけ | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`StartWorkerOptions` |
+| queue | `createJobQueue<T>`・`createJobConsumer<T>`・`createJobCountsRecorder`（D1・D2） | `JobQueueConfig`・`JobConsumerConfig<T>`・`JobCountsRecorderConfig`。どれも今は `type: "bullmq"` だけ | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`StartWorkerOptions`（`JobConsumerConfig<T>` の中で使うので、型は消さずに export だけやめる） |
 | events | `createEventTracker`（新規） | `EventTrackerConfig`（`{ type: "queue", queue }` か `{ type: "none" }`） | `QueueEventTracker`・`NoopEventTracker`・`FakeEventTracker`（D3） |
 | data-warehouse | 変えない | 変えない | `ClickHouseDataWarehouse`・`NoopDataWarehouse`・`ClickHouseConfig` |
 | storage | 変えない | 変えない | `S3Storage`・`LocalStorage` |
@@ -72,7 +72,7 @@ flowchart LR
 
 | ファイル | 中身 |
 |---|---|
-| `packages/queue/src/types.ts` | 実装に依らない interface と型。`JobCountsRecorder` を `bullmq/` から移す。`StartWorkerOptions<T>` を消す |
+| `packages/queue/src/types.ts` | 実装に依らない interface と型。`JobCountsRecorder` を `bullmq/` から移す。`StartWorkerOptions<T>` は残し、index から export しない |
 | `packages/queue/src/create-job-queue.ts`（新規） | `JobQueueConfig` と `createJobQueue<T>`。`type: "bullmq"` なら `BullMQJobQueue` を作る |
 | `packages/queue/src/create-job-consumer.ts`（新規） | `JobConsumerConfig<T>` と `createJobConsumer<T>`。`type: "bullmq"` なら `startBullMQWorker` を呼ぶ |
 | `packages/queue/src/create-job-counts-recorder.ts`（新規） | `JobCountsRecorderConfig` と `createJobCountsRecorder`。`type: "bullmq"` なら `startJobCountsRecorder` を呼ぶ |
@@ -108,7 +108,7 @@ flowchart LR
 - factory の config の `url` を必須にし、`process.env` と既定の URL を読まない。引数の既定値（`= {}`）も消す
 - db の `src/connection-string.ts` を消す。`DATABASE_URL` の DB 名を `DB_NAME` で置き換える処理は、db の CLI の `env.ts` に移す（R2）
 - api・worker・cron は、どれも `env.DATABASE_URL`・`env.DATABASE_REPLICA_URL` を渡し、api・worker は `env.REDIS_URL` も渡す（要件 14）。worker・cron の `env.ts` に、api と同じく任意の `DATABASE_REPLICA_URL` を足し、worker・cron の `CLAUDE.md` の env の表にも足す
-- app の `env.ts` の `DATABASE_URL`・`REDIS_URL` を必須にし、`NODE_ENV=test` のときの例外を消す（D5）。api の `env.ts` から `DB_NAME` を消す（D6）
+- app の `env.ts` の `DATABASE_URL`・`REDIS_URL` を必須にし、`NODE_ENV=test` のときの例外を消す（D5）。worker の `DATA_WAREHOUSE_URL` も、`DATA_WAREHOUSE_TYPE` が `clickhouse` のときは `NODE_ENV` によらず必須にする（D11）。api の `env.ts` から `DB_NAME` を消す（D6）
 - `packages/eslint-config/db-boundary.js` の許可リストの `CreateDrizzleClientOptions` を `DrizzleClientConfig` に直す
 - redis・db の README の使い方の例に `url` を足す。`docs/tech-stack/drizzle.md` の「または `DATABASE_REPLICA_URL`」と、`scripts/deploy/seed-secrets.sh` の「createRedisClient が process.env.REDIS_URL を見る」を、app の `env.ts` が読んで渡す形に直す
 
@@ -170,15 +170,15 @@ flowchart LR
 
 ## PR の分け方
 
-R1 のとおり、どの PR も #164 の merge の後に main から切る。
+R1 のとおり、どの PR も #164 の merge の後に main から切る（#164 は 2026-12-29 に merge 済み。main は `87a6fa0a`）。
 
 | PR | 作るもの | 前提の PR |
 |---|---|---|
 | 1 | queue: `createJobQueue`・`createJobConsumer`・`createJobCountsRecorder` を足し、BullMQ の実装の export をやめる。api・worker を factory に替え、queue の README・`apps/worker/CLAUDE.md`・`docs/tech-stack/bullmq.md` を直す | #164 |
 | 2 | events: `createEventTracker` を足し、実装の class の export をやめる。api を factory に替え、`FakeEventTracker` を api のテストに移す。events の README を直す | PR 1 |
 | 3 | data-warehouse・storage・logger: 実装の class の export をやめる。logger を spy できる形にし、api のテスト 2 ファイルを直す。各 README と `apps/worker/CLAUDE.md` を直す | #164 |
-| 4 | redis・db: `url` を必須にして env を読まないようにし、config の型を改名する。api・worker・cron に `replicaUrl` を渡す。app の `env.ts`・api のテストの繋ぎ先・db の CLI の `env.ts`・lint の許可リスト・各 README・worker と cron の `CLAUDE.md` の env の表・`docs/tech-stack/drizzle.md`・`seed-secrets.sh` のコメントを直す | #164 |
-| 5 | docs と lint: ルートの `CLAUDE.md` の「packages/ の決まり」と表の行、`packages/README.md`、package で env を読むと落ちる lint（D10） | PR 1〜4 |
+| 4 | redis・db: `url` を必須にして env を読まないようにし、config の型を改名する。api・worker・cron に `replicaUrl` を渡す。app の `env.ts`（worker の `DATA_WAREHOUSE_URL` を含む）・api のテストの繋ぎ先・db の CLI の `env.ts`・lint の許可リスト・各 README・worker と cron の `CLAUDE.md` の env の表・`docs/tech-stack/drizzle.md`・`seed-secrets.sh` のコメントを直す | #164 |
+| 5 | docs: ルートの `CLAUDE.md` の「packages/ の決まり」と表の行、`packages/README.md` | PR 1〜4 |
 
 ## 質問
 
@@ -292,7 +292,7 @@ D1 で b になり、consumer が自分の queue のジョブの数を記録す�
 
 > **推奨は a。** 実装に依らない部分には、どの実装でも意味のある値だけを置く方を重く見た。
 
-**回答**:
+**回答**: 不要（D1 を a に変えたため）
 
 ### D9 — worker の `QUEUE_NAMES` をどうするか
 
@@ -308,7 +308,7 @@ D1 を a に変えたので要らなくなった（`QUEUE_NAMES` は今と同じ
 
 > **推奨は a。** queue を足すときの手順を 1 か所にでき、ログの情報も減らないため。
 
-**回答**:
+**回答**: 不要（D1 を a に変えたため）
 
 ### D10 — 「factory は env を読まない」を lint で止めるか
 
@@ -321,7 +321,7 @@ D1 を a に変えたので要らなくなった（`QUEUE_NAMES` は今と同じ
 
 > **推奨は a。** 決まりのうち機械で見分けられるものは、lint で止める方を重く見た。
 
-**回答**:
+**回答**: b（2026-12-29。「lint で止めなくて OK」）
 
 ### D11 — worker の `DATA_WAREHOUSE_URL` の `NODE_ENV=test` の例外も消すか
 
@@ -334,4 +334,4 @@ D5 で `DATABASE_URL`・`REDIS_URL` の `NODE_ENV=test` の例外を消す。wor
 
 > **推奨は a。** D5 と同じ理由（設定の漏れを起動時に止める）が、そのまま当てはまるため。
 
-**回答**:
+**回答**: a（2026-12-29。「a で統一しよ」）

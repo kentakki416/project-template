@@ -1,0 +1,86 @@
+# PR 1 — queue: 積む側・処理する側・ジョブの数の記録の factory を足す
+
+## 何をするか
+
+`@repo/queue` に `createJobQueue`・`createJobConsumer`・`createJobCountsRecorder` を足し、BullMQ の実装（`BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`）を export しないようにする。api・worker は factory だけを使う。PR 2 は、この PR の `createJobQueue` を使って events の factory に queue を渡す。
+
+## 対象
+
+- package: `@repo/queue`
+- app: api（行動イベントの queue を作るところ）、worker（consumer と、ジョブの数の記録を作るところ）
+- 設計: [2-design.md の「queue」](../2-design.md#queue)
+
+## 処理の流れ
+
+1. `src/types.ts` に、`bullmq/job-counts-recorder.ts` の `JobCountsRecorder` を移す。`bullmq/job-counts-recorder.ts` は `../types` から import する
+2. `src/create-job-queue.ts`・`src/create-job-consumer.ts`・`src/create-job-counts-recorder.ts` を足す。どれも config を `type: "bullmq"` だけの union にし、switch で BullMQ の実装を呼ぶ。実装（`bullmq/`）の名前・引数・中身は変えない
+3. `src/index.ts` の `export *` をやめ、factory・config の型・interface の型（`EnqueueOptions`・`JobConsumer`・`JobCountsRecorder`・`JobMessage`・`JobProcessor`・`JobQueue`）・ジョブの定義（`./jobs`）だけを名前で export する。`StartWorkerOptions` は export しない
+4. worker の `src/workers/process-memo-worker.ts`・`track-event-worker.ts` を `createJobConsumer({ concurrency, processor, queueName, redis, type: "bullmq" })` に替える
+5. worker の `src/index.ts` の `startJobCountsRecorder(redis, { … })` を `createJobCountsRecorder({ intervalMs, queueNames, redis, type: "bullmq" })` に替える。OTel の SDK を起動しているときだけ作るのは変えない
+6. api の `src/index.ts` の `new BullMQJobQueue(redis, TRACK_EVENT_QUEUE_NAME)` を `createJobQueue<TrackEventJobData>({ queueName: TRACK_EVENT_QUEUE_NAME, redis, type: "bullmq" })` に替える（`QueueEventTracker` に渡すのは PR 2 まで今のまま）
+7. 文書を直す（「変えるファイル」）
+
+## 変えるファイル
+
+| ファイル | 新規・変更 | 要点 |
+|---|---|---|
+| `packages/queue/src/types.ts` | 変更 | `JobCountsRecorder` を足す |
+| `packages/queue/src/bullmq/job-counts-recorder.ts` | 変更 | `JobCountsRecorder` の定義を消し、`../types` から import する |
+| `packages/queue/src/bullmq/index.ts` | 変更 | `JobCountsRecorder` の re-export を消す（テストが `../src/bullmq` から実装を import するので、ファイルは残す） |
+| `packages/queue/src/create-job-queue.ts` | 新規 | `JobQueueConfig` と `createJobQueue<T>` |
+| `packages/queue/src/create-job-consumer.ts` | 新規 | `JobConsumerConfig<T>` と `createJobConsumer<T>`。説明コメントに「作った時点でジョブの取り出しを始める」と書く |
+| `packages/queue/src/create-job-counts-recorder.ts` | 新規 | `JobCountsRecorderConfig` と `createJobCountsRecorder`。説明コメントに「作った時点で記録を始める」と書く |
+| `packages/queue/src/index.ts` | 変更 | 名前を並べて export する（バレルはファイル名順） |
+| `packages/queue/README.md` | 変更 | 設計思想の「組み立ては各 app に任せる」を「積む側・処理する側・ジョブの数の記録で factory を分け、`type` ごとに要る client（BullMQ なら Redis）を config で受け取る」に書き直す。分け方の BullMQ の実装の行は「index から export しない」を足す。使い方の例を `createJobQueue` に直す |
+| `apps/worker/src/workers/process-memo-worker.ts`・`track-event-worker.ts` | 変更 | `createJobConsumer` を呼ぶ |
+| `apps/worker/src/index.ts` | 変更 | `createJobCountsRecorder` を呼ぶ |
+| `apps/api/src/index.ts` | 変更 | `createJobQueue` を呼ぶ |
+| `apps/worker/CLAUDE.md` | 変更 | 「`workers/<name>-worker.ts`: Queue 実装とジョブハンドラを結線する」を「`createJobConsumer` でジョブハンドラを結線する」に、新 Queue の追加の手順 3 の `startBullMQWorker` を `createJobConsumer` に、「enqueue 側は `BullMQJobQueue` を作って」を「`createJobQueue` で作って」に直す |
+| `docs/tech-stack/bullmq.md` | 変更 | 図の worker の `startBullMQWorker` を `createJobConsumer` に、メトリクスの表の「`startJobCountsRecorder` が 30 秒ごとに」を「`createJobCountsRecorder` で作った記録が 30 秒ごとに」に直す。失敗したジョブの span を ERROR にする説明（実装の中の挙動）は `startBullMQWorker` のまま |
+
+<details><summary>コード例</summary>
+
+```ts
+import type { Redis } from "@repo/redis"
+
+import { startBullMQWorker } from "./bullmq/queue"
+import type { JobConsumer, StartWorkerOptions } from "./types"
+
+export type JobConsumerConfig<T> = { redis: Redis, type: "bullmq" } & StartWorkerOptions<T>
+
+export const createJobConsumer = <T>(config: JobConsumerConfig<T>): JobConsumer => {
+  switch (config.type) {
+  case "bullmq":
+    return startBullMQWorker(config.redis, {
+      concurrency: config.concurrency,
+      processor: config.processor,
+      queueName: config.queueName,
+    })
+  }
+}
+```
+
+```ts
+export { createJobConsumer } from "./create-job-consumer"
+export type { JobConsumerConfig } from "./create-job-consumer"
+export { createJobCountsRecorder } from "./create-job-counts-recorder"
+export type { JobCountsRecorderConfig } from "./create-job-counts-recorder"
+export { createJobQueue } from "./create-job-queue"
+export type { JobQueueConfig } from "./create-job-queue"
+export * from "./jobs"
+export type { EnqueueOptions, JobConsumer, JobCountsRecorder, JobMessage, JobProcessor, JobQueue } from "./types"
+```
+
+</details>
+
+## 動作確認
+
+- テスト
+  - `pnpm --filter @repo/queue test`: 既存のテスト（`bullmq-queue.test.ts`・`bullmq-telemetry.test.ts`・`is-terminal-job-failure.test.ts`）が、実装を `src/bullmq/` から import したまま通る。factory は switch だけなのでテストを足さない
+  - `pnpm --filter worker test`・`pnpm --filter api test`: 通る
+  - `pnpm lint`・`pnpm build`: 通る。`grep -rn "BullMQJobQueue\|startBullMQWorker\|startJobCountsRecorder" apps/` が 0 件
+- 手で確かめること
+  - docker compose の Redis・Postgres・ClickHouse を起動し、`pnpm --filter worker dev` で起動のログ `worker started` が出る
+  - `pnpm --filter api dev` を起動し、ログインしてメモを作ると、worker に `processMemo: processed` のログが出る。ClickHouse の `events` テーブルに `memo_created` の行が入る
+  - `OTEL_EXPORTER_OTLP_ENDPOINT` を設定して worker を起動すると、30 秒後に `bullmq.queue.jobs` のメトリクスが Collector に届く（Collector の debug の出力か、送り先の画面で見る）
+  - worker を Ctrl+C で止めると、`worker shutdown completed` が出て exit 0 で終わる
