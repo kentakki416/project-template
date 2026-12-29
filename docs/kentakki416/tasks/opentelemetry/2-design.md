@@ -189,6 +189,7 @@ ECS では、アプリの SDK は間引かずに全部のトレースを Collect
 
 | 段 | どこで | 何を伏せるか | PR |
 |---|---|---|---|
+| 1 | `@repo/otel` の ioredis の計装 | Redis の span の `db.query.text` に、コマンドの名前だけを残す。既定では `EVALSHA` などの引数を全部残し、BullMQ のジョブの中身と、失敗したジョブのエラーのメッセージ・stack が入る。キーだけを残す形は、ユーザー名を使わない `AUTH` で最初の引数がパスワードになるので採らない。pg の計装は、既定でパラメータの値を残さない | 4 |
 | 1 | `@repo/logger` | ログの message・metadata・エラーの message と stack の文字列のうち、email・JWT・Bearer トークン・カード番号（Luhn の検査に通るもの）に当たる部分を `[REDACTED]` にする。キーの名前で伏せる今の仕組み（`REDACT_KEYS`）はそのまま残す。stdout と OTLP の両方に効く | 8 |
 | 2 | Collector の `redaction` | span・ログ・メトリクスの属性とログの本文の値を、email・JWT・Bearer トークン・カード番号の正規表現で伏せる。キーの名前（`password`・`token`・`secret`・`authorization`・`cookie` を含むもの）でも伏せる | 6 |
 | 2 | Collector の `transform` | 外への HTTP の span の `url.full` から、クエリ文字列を消す（トークンが入りうる） | 6 |
@@ -264,6 +265,7 @@ ECS では、アプリの SDK は間引かずに全部のトレースを Collect
 
 - `enableMetrics: true` にし、ジョブの完了数・失敗数・処理時間も記録する
 - SDK が起動していなければ何もしないので、`telemetry` は常に渡す（起動しているかで分けない）
+- processor が throw したら、`startBullMQWorker` が処理の span の状態を ERROR にする。BullMQ は失敗した span に例外を記録するだけで状態を変えず、ERROR でないと送り先でエラーとして数えられず、`tail_sampling` でも残らないため。リトライされる失敗も ERROR にする（PR #161 で確認を待っている）
 - キューの滞留は、worker が queue ごとの `Queue` を持ち、30 秒ごとに `recordJobCountsMetric()` を呼んで記録する。SDK が起動しているときだけ動かす（起動していなければ Redis への問い合わせが無駄になるため）。worker の shutdown で止める
 - worker のタスクが複数あると、同じキューの滞留を台数分記録する。値は同じなので、送り先で max か最後の値を見ればよい
 
@@ -388,7 +390,7 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | 自動リトライ | OTLP の exporter が送り直す（SDK の既定）。BullMQ のジョブのリトライは今のまま。リトライのたびに、同じトレースの下に処理の span が増える |
 | 冪等性 | 対象外（送る観測のデータは重複・欠落してもよい。行動イベントの重複排除は今のまま） |
 | 同時実行 | キューの滞留は worker のタスクの台数分記録される（値は同じ） |
-| 権限 | Collector は `localhost` だけで待ち、外から受けない。api は外部から来た `traceparent` も受け入れるが、残すかは Collector の `tail_sampling` が決めるので、クライアントは残すことを強制できない（`sampled` を外した `traceparent` で記録させないことはできる）。`pg` のパラメータの値・HTTP のヘッダは記録しない。ログと Collector で個人情報と秘密を伏せる（「送り先に個人情報を出さない」） |
+| 権限 | Collector は `localhost` だけで待ち、外から受けない。api は外部から来た `traceparent` も受け入れるが、残すかは Collector の `tail_sampling` が決めるので、クライアントは残すことを強制できない（`sampled` を外した `traceparent` で記録させないことはできる）。`pg` のパラメータの値・Redis のコマンドの引数・HTTP のヘッダは記録しない。ログと Collector で個人情報と秘密を伏せる（「送り先に個人情報を出さない」） |
 | 失敗したとき | 送り先・Collector に送れなくても、リクエスト・ジョブ・タスクは失敗しない（OTel の exporter は失敗を呼び出し元に伝えない）。送れなかった分は再送した後に捨てる（「アプリ → Collector の送り方」「Collector → 送り先の送り方」）。終了時の送り切りは 5 秒で打ち切り、ECS の停止の猶予を超えない |
 | 既存データの移行 | BullMQ 6: Redis に古い繰り返しジョブは無い（使っていない）ので移行しない。待っているジョブはそのまま v6 の worker が処理する |
 | ログと監視 | このタスクそのもの。stdout のログは今のまま CloudWatch Logs に出す |
