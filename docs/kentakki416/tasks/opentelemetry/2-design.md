@@ -58,6 +58,8 @@ flowchart LR
 
 `pg` の計装は SQL の文だけを記録し、パラメータの値は記録しない（`enhancedDatabaseReporting` を有効にしない）。メモの本文などが span に入らないようにするため。
 
+`@opentelemetry/api` は、`@repo/otel`・`@repo/queue`・`@repo/events` で同じ版にそろえ、workspace に 1 つだけ入るようにする。SDK は起動時に api の global に自分を登録し、版がずれて api が 2 つ入ると、片方からの記録が SDK に届かず黙って捨てられるため。ほかの `@opentelemetry/*` も、同じ時期の版をまとめて上げる（`sdk-node` などは 0.x で、版の間で破壊的な変更がある）。
+
 ### 各 app での読み込み
 
 自動計装は、`express`・`pg` などより先に SDK を起動しないと効かない。各 app に `src/instrumentation.ts` を置き、本体より先に読み込む。
@@ -76,6 +78,8 @@ flowchart LR
 | api | `shutdown`（SIGTERM・SIGINT）、`uncaughtException`、`unhandledRejection` |
 | worker | `setupGracefulShutdown` の、接続を閉じた後 |
 | cron | `runTask` の、task が終わって DB を閉じた後（成功・失敗とも）と、`exitOnSignal`。cron は 1 回で終わるので、ここで送り切らないと最後のバッチが失われる |
+
+ECS の停止の猶予（`stopTimeout`）は設定しておらず、既定の 30 秒になる。送り切りの 5 秒は、処理中のリクエスト・ジョブを待った後に足されるので、worker の 1 ジョブの処理時間は、今より 5 秒短い 25 秒に収める。
 
 ### 送るもの
 

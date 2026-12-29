@@ -12,7 +12,7 @@
 ## 処理の流れ
 
 1. `packages/otel` を作る。`package.json`・`tsconfig.json`・`eslint.config.js`・`vitest.config.ts` は `packages/events` に合わせる
-2. 依存を入れる（版はその時の最新）: `@opentelemetry/api`・`sdk-node`・`sdk-logs`・`exporter-trace-otlp-proto`・`exporter-metrics-otlp-proto`・`exporter-logs-otlp-proto`・`instrumentation-http`・`instrumentation-undici`・`instrumentation-express`・`instrumentation-pg`・`instrumentation-ioredis`・`instrumentation-pino`・`instrumentation-winston`・`winston-transport`（`@opentelemetry/winston-transport`）・`instrumentation-runtime-node`・`resource-detector-aws`
+2. 依存を入れる（版はその時の最新。`@opentelemetry/*` は同じ時期の版でそろえる）: `@opentelemetry/api`・`sdk-node`・`sdk-logs`・`exporter-trace-otlp-proto`・`exporter-metrics-otlp-proto`・`exporter-logs-otlp-proto`・`instrumentation-http`・`instrumentation-undici`・`instrumentation-express`・`instrumentation-pg`・`instrumentation-ioredis`・`instrumentation-pino`・`instrumentation-winston`・`winston-transport`（`@opentelemetry/winston-transport`）・`instrumentation-runtime-node`・`resource-detector-aws`
 3. `src/start.ts` に `startTelemetry`・`isTelemetryStarted`・`shutdownTelemetry` を書く
    1. `startTelemetry` は、`endpoint` が無いか `sdkDisabled` が true なら何もせずに返る。2 回目以降も何もしない
    2. 条件を満たすときだけ、`src/node-sdk.ts`（SDK・exporter・計装を import するファイル）を `require` で読み、`NodeSDK` を作って `start()` する。`startTelemetry` は同期で終える（`--require` で読まれ、本体より先に計装を効かせるため。`import()` は非同期なので使わない）
@@ -135,5 +135,6 @@ export class SeverityFilterLogRecordProcessor implements LogRecordProcessor {
 - api を Ctrl+C で止めると、5 秒以内に終わる。止める直前のリクエストのトレースが UI に届いている
 - cron の `cleanup:old-memos` を実行すると、終わった後に UI に `service.name=cron` のトレースが届いている
 - 負荷を測る: ローカルで api を `pnpm build` して `node` で起動し、SDK を起動したとき（`.env.local` のまま）と、`OTEL_SDK_DISABLED=true` のときに、同じ負荷（`npx autocannon` でメモの一覧の取得を 30 秒）を掛け、レイテンシの p50・p99 と CPU を比べて PR に書く。大きく増えたら、ノイズの多い計装を絞るか相談する
+- `pnpm why @opentelemetry/api` で、workspace に入っている版が 1 つだけ（PR 4・5 で `@repo/queue`・`@repo/events` に足すときも、同じ版の範囲にする）
 - api のイメージを `OTEL_EXPORTER_OTLP_ENDPOINT` 無しで起動すると、liveness の API が 200 を返し、ClickStack には何も届かない
 - api のイメージを `OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318` で起動すると、ClickStack にトレースが届く（`NODE_OPTIONS` の `--require` が効いている）
