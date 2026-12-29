@@ -271,6 +271,7 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 3. `service.pipelines` の traces・metrics・logs の exporters を `debug` から送り先に替える
 4. 送る環境の `otel_collector.enabled` を `true` にし、`traces_sampler_ratio` を送り先の課金に合わせて見直す
 5. CloudWatch Logs への stdout を残すかを決める（「やらないこと」）
+6. NAT Gateway を通る量を見積もる。NAT Gateway の課金は送る道具（OTel・dd-trace など）に依らず、通った量で決まる。今は VPC endpoint が無く、CloudWatch Logs へのログも NAT Gateway を通っている。量が多ければ、送り先が PrivateLink（VPC の interface endpoint）に対応しているかを確かめ、NAT Gateway を通さずに送るかを決める
 
 ### min（Lambda）
 
