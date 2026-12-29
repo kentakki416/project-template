@@ -135,7 +135,7 @@ producer もジョブハンドラも `@repo/queue` の interface だけを知っ
 `packages/queue/src/bullmq/` だけ。app は起動の処理で、使う実装の `type` と client の組（`QueueConnection`）を 1 つ作り、`@repo/queue` の factory に渡す
 （factory の分け方は [`packages/queue/README.md`](../../packages/queue/README.md)）。
 SQS / Cloud Tasks / pg-boss などに移るときは、package に同じ interface の実装を足して factory の `type` を増やし、
-各 app の `QueueConnection` を替えれば、ジョブハンドラは変えずに済む。
+積む側と処理する側の各 app の `QueueConnection` を同じ PR で替えれば、ジョブハンドラは変えずに済む。
 その実装でも、`jobId` による重複の防止と at-least-once の前提が同じになるかを確かめる。
 
 ## 関連ドキュメント

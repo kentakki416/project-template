@@ -14,7 +14,7 @@ Queue に積まれたジョブを取り出して処理する、常駐の worker�
 
 ### Queue の実装を差し替えられるようにする
 
-ジョブの処理（ハンドラ）は `@repo/queue` が公開する抽象だけを知り、BullMQ の型を直接使わない。SQS・Cloud Tasks などに乗り換えるときは、`@repo/queue` に同じ抽象の実装を足して factory の `type` を増やし、worker の起動の処理で作る `QueueConnection`（実装の `type` と client）を替えるだけで、ハンドラと結線は変えずに済む。
+ジョブの処理（ハンドラ）は `@repo/queue` が公開する抽象だけを知り、BullMQ の型を直接使わない。SQS・Cloud Tasks などに乗り換えるときは、`@repo/queue` に同じ抽象の実装を足して factory の `type` を増やし、worker の起動の処理で作る `QueueConnection`（実装の `type` と client）を替えるだけで、ハンドラと結線は変えずに済む。積む側（api）の `QueueConnection` も同じ PR で替える。実装が違うと、積んだジョブを誰も取り出さない。
 
 ### 同じジョブが何度届いても壊れない
 

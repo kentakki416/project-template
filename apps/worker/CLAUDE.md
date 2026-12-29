@@ -6,7 +6,7 @@ BullMQ からジョブを取り出して処理する常駐型 worker。本番は
 
 **ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq/` だけで、worker は `src/index.ts` で作った `QueueConnection`（queue の実装の `type` と、その実装がつなぐ client）を、`@repo/queue` の factory（`createJobConsumer`・`createJobCountsRecorder`）に渡して作る。
 
-SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ interface の実装を足して factory の `type` を増やし、`src/index.ts` の `QueueConnection` を替えるだけで、`src/workers/` とジョブハンドラは無変更で済む。
+SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ interface の実装を足して factory の `type` を増やし、`src/index.ts` の `QueueConnection` を替えるだけで、`src/workers/` とジョブハンドラは無変更で済む。積む側（api）の `QueueConnection` も同じ PR で替える。実装が違うと、積んだジョブを誰も取り出さない。
 
 ## 含まれる Worker
 
