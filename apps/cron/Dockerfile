@@ -3,7 +3,7 @@
 # ==============================================================================
 FROM node:26-slim AS base
 
-RUN npm install -g corepack && corepack enable && corepack prepare pnpm@9.0.0 --activate
+RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare pnpm@9.0.0 --activate
 
 # ==============================================================================
 # Stage 2: pruner - turbo prune で cron に必要な workspace だけを抽出
