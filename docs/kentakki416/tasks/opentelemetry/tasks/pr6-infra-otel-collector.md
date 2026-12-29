@@ -23,7 +23,12 @@
    3. `enabled = false` のときは、今と同じ JSON になる（差分が出ない）こと
 4. env の `dev`・`prd`・`min` の `main.tf` で、`ecs_api`・`ecs_worker`・`ecs_cron` に `otel_collector` を渡す。どれも `enabled = false`。`environment_name` は環境名、`traces_sampler_ratio` は dev `1.0`、prd `0.1`、min は渡さない（既定）
 5. module の README（無ければ `variables.tf` の description）に、`otel_collector` の意味と、送り先を決めたときにすること（設定のテンプレートの exporters を書き換える・API キーを Collector のコンテナにだけ渡す・`enabled` を true にする）を書く
-6. `terraform fmt`・`terraform validate`
+6. `docs/tech-stack/opentelemetry.md` に、AWS では Collector を ECS のサイドカーとして置くことと、その理由を書く
+   1. 理由: アプリは同じタスクの `localhost:4318` に送るだけで済む。送り先の API キーを Collector のコンテナにだけ渡せる。送り先を替えるときは Collector の設定だけを変える
+   2. 「何に使っているか」の図の Collector の箱を「ローカルは ClickStack の中、ECS はサイドカー」にする
+   3. 有効にする手順は書かず、module の README（5）を指す
+7. ルートの `CLAUDE.md` の「インフラ」に、ECS では OTel の Collector をアプリのタスクのサイドカーとして置く（今はどの環境も無効）ことを 1 行足す
+8. `terraform fmt`・`terraform validate`
 
 ## 変えるファイル
 
@@ -33,6 +38,8 @@
 | `infra/terraform/aws/modules/ecs-workload/main.tf` | 変更 | コンテナの並び、env、`dependsOn` |
 | `infra/terraform/aws/modules/ecs-workload/otel-collector.yaml.tftpl` | 新規 | Collector の設定 |
 | `infra/terraform/aws/env/{dev,prd,min}/main.tf` | 変更 | `otel_collector` を渡す（無効） |
+| `docs/tech-stack/opentelemetry.md` | 変更 | ECS ではサイドカーに置くことと理由、図の Collector の箱 |
+| `CLAUDE.md` | 変更 | 「インフラ」に Collector のサイドカーを 1 行 |
 
 <details><summary>コード例</summary>
 
