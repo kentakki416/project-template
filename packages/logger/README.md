@@ -13,7 +13,7 @@ server-side app 共通のロガー。**ILogger インターフェース + 複数
 
 ## 設計の意図
 
-**ロガーは 1 つだけ作り、最初にメソッドが呼ばれたときに作る。** logger は middleware・テスト・各層で使い回すので、1 つに固定する。`import { logger }` した時点で作ると、dev では pino-pretty の worker thread が起動するなどの副作用が、logger を使わない app（queue の producer など）にも出るので、`logger.info` などが呼ばれるまで作らない。
+**ロガーは 1 つだけ作り、最初にメソッドが呼ばれたときに作る。** logger は middleware・テスト・各層で使い回すので、1 つに固定する。`import { logger }` した時点で作ると、dev では pino-pretty の worker thread が起動するなどの副作用が、logger を使わない app（queue の producer など）にも出るので、`logger.info` などが呼ばれるまで作らない。テストが `vi.spyOn(logger, "warn")` で差し替えられるよう、`logger` は Proxy で包まず、メソッドを持つ object にしている（Proxy だとメソッドがプロパティとして無く、`vi.spyOn` が使えない）。
 
 **実装の class は export しない。** app は `logger` だけを使い、実装は環境変数 `LOGGER_TYPE` で選ぶ。
 

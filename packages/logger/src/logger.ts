@@ -34,8 +34,7 @@ const getLoggerInstance = (): ILogger => {
 }
 
 /**
- * アプリで使うロガー。メソッドを呼んだときに、環境変数 LOGGER_TYPE のロガーに渡す。最初にメソッドが呼ばれるまでロガーを作らない。
- * Proxy で包むと、メソッドがプロパティとして無く、テストが `vi.spyOn(logger, "warn")` で差し替えられないので、メソッドを持つ object にしている
+ * アプリで使うロガー。メソッドを呼んだときに、環境変数 LOGGER_TYPE のロガーに渡す。最初にメソッドが呼ばれるまでロガーを作らない
  */
 export const logger: ILogger = {
   debug: (message, metadata) => getLoggerInstance().debug(message, metadata),
