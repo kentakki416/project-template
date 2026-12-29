@@ -1,13 +1,13 @@
 import { defineConfig } from "drizzle-kit"
 
-import { databaseUrl, env } from "../migrate/env"
+import { env } from "../migrate/env"
 
 /**
  * パスは packages/db から見た相対パス（package.json の scripts は packages/db で実行される）。
  */
 export default defineConfig({
   dbCredentials: {
-    url: databaseUrl,
+    url: env.DATABASE_URL,
   },
   dialect: "postgresql",
   out: env.DRIZZLE_MIGRATIONS_DIR,
