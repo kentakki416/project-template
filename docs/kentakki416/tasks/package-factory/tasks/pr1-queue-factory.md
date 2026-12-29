@@ -81,6 +81,6 @@ export type { EnqueueOptions, JobConsumer, JobCountsRecorder, JobMessage, JobPro
   - `pnpm lint`・`pnpm build`: 通る。`grep -rn "BullMQJobQueue\|startBullMQWorker\|startJobCountsRecorder" apps/` が 0 件
 - 手で確かめること
   - docker compose の Redis・Postgres・ClickHouse を起動し、`pnpm --filter worker dev` で起動のログ `worker started` が出る
-  - `pnpm --filter api dev` を起動し、ログインしてメモを作ると、worker に `processMemo: processed` のログが出る。ClickHouse の `events` テーブルに `memo_created` の行が入る
+  - `pnpm --filter api dev` を起動し、ログインして `POST /api/events` で `memo_viewed` を送ると（メモを作っても同じく `memo_created` が送られる）、worker が取り出して ClickHouse の `events` テーブルに行が入る。process-memo の queue には積む側が無いので、`processMemo` は手では流せない
   - `OTEL_EXPORTER_OTLP_ENDPOINT` を設定して worker を起動すると、30 秒後に `bullmq.queue.jobs` のメトリクスが Collector に届く（Collector の debug の出力か、送り先の画面で見る）
   - worker を Ctrl+C で止めると、`worker shutdown completed` が出て exit 0 で終わる
