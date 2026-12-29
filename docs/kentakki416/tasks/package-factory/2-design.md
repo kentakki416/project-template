@@ -72,8 +72,8 @@ flowchart LR
 
 | ファイル | 中身 |
 |---|---|
-| `packages/queue/src/types.ts` | 実装に依らない interface と型。`JobCountsRecorder` を `bullmq/` から移す。`StartWorkerOptions<T>` は残し、index から export しない |
-| `packages/queue/src/queue-connection.ts`（新規） | `QueueConnection`。使う実装（`type`）と、その実装がつなぐ先の client（BullMQ なら `redis`） |
+| `packages/queue/src/types/`（`src/types.ts` を分ける） | 実装に依らない interface と型。積む側（`job-queue.ts`）・処理する側（`job-consumer.ts`）・ジョブの数の記録（`job-counts-recorder.ts`）でファイルを分ける。`JobCountsRecorder` を `bullmq/` から移す。`StartWorkerOptions<T>` は残し、index から export しない。`types/index.ts` は置かない（`domain/core/src/types/` と同じ） |
+| `packages/queue/src/types/queue-connection.ts`（新規） | `QueueConnection`。使う実装（`type`）と、その実装がつなぐ先の client（BullMQ なら `redis`） |
 | `packages/queue/src/create-job-queue.ts`（新規） | `JobQueueConfig` と `createJobQueue<T>`。`type: "bullmq"` なら `BullMQJobQueue` を作る |
 | `packages/queue/src/create-job-consumer.ts`（新規） | `JobConsumerConfig<T>` と `createJobConsumer<T>`。`type: "bullmq"` なら `startBullMQWorker` を呼ぶ |
 | `packages/queue/src/create-job-counts-recorder.ts`（新規） | `JobCountsRecorderConfig` と `createJobCountsRecorder`。`type: "bullmq"` なら `startJobCountsRecorder` を呼ぶ |
