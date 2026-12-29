@@ -108,7 +108,7 @@ ECS の停止の猶予（`stopTimeout`）は設定しておらず、既定の 30
 
 - 1 段目は「`localhost` に早く渡し、アプリのメモリを使いすぎない」ための設定、2 段目は「送り先に合わせて束ね、失敗したら再送する」ための設定と、役割を分ける。1 段目を送り先に合わせて変えることはない
 - 1 段目で待てる件数を超えた分は捨てる。観測のためにアプリのメモリを使い切らないため（要件 7）
-- Collector では `batch` processor を使わず、exporter の `sending_queue` の `batch` で束ねる。`batch` processor は非推奨で、v0.166 から既定の配布物に無く、使うと起動に失敗する。同じ pipeline で両方を使うと警告も出る（1-research.md の Collector のまとめて送る設定）
+- Collector では `batch` processor を使わず、exporter の `sending_queue` の `batch` で束ねる。`batch` processor は非推奨で、既定の配布物から外れる予定（contrib 0.167.0 にはまだあり、使うと警告が出る）。同じ pipeline で両方を使うと警告も出る（1-research.md の Collector のまとめて送る設定）
 - テンプレートの既定の `debug` exporter は束ねない（受けたものをその場で出す）。束ねるのは、送り先の exporter に替えたときから
 - ローカルは ClickStack の中の Collector が受けるので、2 段目は ClickStack の設定のまま
 
@@ -605,7 +605,7 @@ PR 3 の後に、ほかの OTel の作りと比べて、足すと良さそうな
 | 4 | Collector で束ねてから送り先に送る | 送り先への送信の回数が減る | なし（もとの設計の `sending_queue.batch` で足りる） |
 | 5 | `@repo/logger` で、値（email・JWT など）でも伏せる | stdout と OTLP の両方、ローカルにも効く | ログのたびに文字列を正規表現で検査する |
 
-> **推奨はすべて取り入れる。** どれも送り先に依らず、送り先を決めたときにも作り直さずに済むため。4 は、`batch` processor ではなく、もとの設計どおり送り先の exporter の `sending_queue.batch` で束ねる。回答の後に、`batch` processor が非推奨で v0.166 から既定の配布物に無い（使うと起動に失敗する）と分かったため。
+> **推奨はすべて取り入れる。** どれも送り先に依らず、送り先を決めたときにも作り直さずに済むため。4 は、`batch` processor ではなく、もとの設計どおり送り先の exporter の `sending_queue.batch` で束ねる。回答の後に、`batch` processor が非推奨で、既定の配布物から外れる予定と分かったため（contrib 0.167.0 にはまだあり、使うと警告が出る。PR 6 で確かめた）。
 
 **回答**: すべて取り入れる（2026-12-29）
 

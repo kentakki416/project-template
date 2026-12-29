@@ -22,7 +22,7 @@
       2. `tail_sampling`。`decision_wait: 30s`、`decision_wait_after_root_received: 1s`、`num_traces` は既定（50000）より小さくする（値は動作確認で決める）。policy は、ヘルスチェックのトレースを捨てる `drop`（2 の 1 で確かめた属性が `/api/health` か `/api/health/` で始まる）、`status_code`（`ERROR`）、`probabilistic`（`hash_salt` は固定の文字列、`sampling_percentage` は変数）
       3. `transform`。外への HTTP の span の URL の属性（2 の 2）から、`?` より後ろを消す
       4. `redaction`。`allow_all_keys: true`、`blocked_key_patterns` は `password`・`token`・`secret`・`authorization`・`cookie` を含むキー（大文字小文字を区別しない）、`blocked_values` は email・JWT・Bearer トークン・カード番号（主なブランドの先頭の数字と桁数、前後が数字でないこと）、`summary: info`
-   3. exporters: `debug`（`verbosity: basic`）。束ねない（`debug` は受けたものをその場で出す）。送り先の exporter に替えるときに `sending_queue.batch` を書くことを、テンプレートのコメントに書く。`batch` processor は使わない（非推奨で、v0.166 から既定の配布物に無い）
+   3. exporters: `debug`（`verbosity: basic`）。束ねない（`debug` は受けたものをその場で出す）。送り先の exporter に替えるときに `sending_queue.batch` を書くことを、テンプレートのコメントに書く。`batch` processor は使わない（非推奨で、既定の配布物から外れる予定。contrib 0.167.0 にはまだあり、使うと警告が出る）
    4. service.pipelines: traces は `memory_limiter` → `tail_sampling` → `transform` → `redaction` → `debug`。metrics・logs は `memory_limiter` → `redaction` → `debug`
 4. `main.tf` の `container_definitions` を、アプリのコンテナと、`enabled` のときだけ Collector のコンテナを並べる形にする
    1. アプリは `containerDefinitions[0]` のまま。`enabled` のときだけ、`environment` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`・`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=<environment_name>`・`OTEL_LOG_LEVEL=warn` を足し、`dependsOn = [{ containerName = "otel-collector", condition = "START" }]` を足す。`OTEL_TRACES_SAMPLER` は渡さない
