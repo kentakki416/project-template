@@ -20,21 +20,37 @@ const REDACT_KEYS_LOWER = new Set<string>(
   REDACT_KEYS.map((key) => key.toLowerCase()),
 )
 
-const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+/**
+ * local part・ドメインの長さを RFC の上限で絞る。絞らないと、`@` を含む長い文字列で、開始位置ごとに末尾まで読み直して遅くなる
+ */
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}/g
 
-const JWT_PATTERN = /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g
+/**
+ * 英数字の並びの途中からは始めない。始めると、`eyJ` を繰り返す長い文字列で、開始位置ごとに末尾まで読み直して遅くなる
+ */
+const JWT_PATTERN = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g
 
 const BEARER_TOKEN_PATTERN = /(\bbearer\s+)[A-Za-z0-9._~+/=-]+/gi
 
 /**
- * 13〜19 桁の数字（間に 1 つずつのスペース・ハイフンを許す）。前後にさらに数字が続く並びは、全体が 1 つの番号なので候補にしない
+ * 1 つずつのスペース・ハイフンを挟んで続く、数字の並び全体
  */
-const CARD_NUMBER_CANDIDATE_PATTERN = /(?<!\d[ -]?)\d(?:[ -]?\d){12,18}(?![ -]?\d)/g
+const DIGIT_RUN_PATTERN = /(?<!\d[ -]?)\d(?:[ -]?\d)*/g
+
+const DIGIT_RUN_SEPARATOR_PATTERN = /[ -]/g
+
+const LETTER_PATTERN = /[A-Za-z]/
+
+const MIN_CARD_NUMBER_DIGITS = 13
+
+const MAX_CARD_NUMBER_DIGITS = 19
 
 /**
- * 伏せる値が入りうる文字列か。ログのたびに走るので、当たらない文字列には、ほかの正規表現を当てずに返す
+ * 伏せる値が入りうる文字列か
  */
 const MAY_CONTAIN_SENSITIVE_TEXT_PATTERN = /@|eyJ|bearer|\d(?:[ -]?\d){12}/i
+
+const CIRCULAR = "[Circular]"
 
 /**
  * 数字の並びが Luhn の検査に通るかを返す
@@ -63,9 +79,55 @@ const isCardNumber = (digits: string): boolean => {
 }
 
 /**
+ * 数字の塊の並び（digitGroups）を start 番目から続けてつなぎ、13〜19 桁のカード番号になるところまでの、最後の塊の番号を返す。
+ * カード番号になるつなぎ方が複数あれば長いほうを返し、無ければ undefined を返す
+ */
+const findCardNumberEndIndex = (digitGroups: string[], start: number): number | undefined => {
+  let digits = ""
+  let cardNumberEndIndex: number | undefined
+  for (
+    let index = start;
+    index < digitGroups.length && digits.length + digitGroups[index].length <= MAX_CARD_NUMBER_DIGITS;
+    index += 1
+  ) {
+    digits += digitGroups[index]
+    if (digits.length >= MIN_CARD_NUMBER_DIGITS && isCardNumber(digits)) {
+      cardNumberEndIndex = index
+    }
+  }
+  return cardNumberEndIndex
+}
+
+/**
+ * text の offset から始まる数字の並び（digitRun）のうち、区切りで分けた塊を続けてつなぐとカード番号になる部分を `[REDACTED]` にして返す。
+ * 区切りの無い 20 桁以上の塊と、英字に接した先頭・末尾の塊は、カード番号に含めない
+ */
+const redactCardNumbersInDigitRun = (digitRun: string, offset: number, text: string): string => {
+  const digitGroups = digitRun.split(DIGIT_RUN_SEPARATOR_PATTERN)
+  const separators = digitRun.match(DIGIT_RUN_SEPARATOR_PATTERN) ?? []
+  /**
+   * 英字に接した塊は、UUID・trace ID などの英数字の ID の一部なので外す
+   */
+  const firstCardGroupIndex = LETTER_PATTERN.test(text.charAt(offset - 1)) ? 1 : 0
+  const cardGroups = LETTER_PATTERN.test(text.charAt(offset + digitRun.length)) ? digitGroups.slice(0, -1) : digitGroups
+  const outputs: string[] = []
+  let index = 0
+  while (index < digitGroups.length) {
+    const cardNumberEndIndex = index >= firstCardGroupIndex ? findCardNumberEndIndex(cardGroups, index) : undefined
+    const groupEndIndex = cardNumberEndIndex ?? index
+    outputs.push(cardNumberEndIndex === undefined ? digitGroups[index] : REDACTED, separators[groupEndIndex] ?? "")
+    index = groupEndIndex + 1
+  }
+  return outputs.join("")
+}
+
+/**
  * 文字列の中の email・JWT・Bearer トークン（`Bearer` の後の部分）・カード番号を `[REDACTED]` にした文字列を返す。ほかの部分は残す
  */
 export const redactSensitiveText = (text: string): string => {
+  /**
+   * ログのたびに走るので、当たらない文字列には、ほかの正規表現を当てずに返す
+   */
   if (!MAY_CONTAIN_SENSITIVE_TEXT_PATTERN.test(text)) {
     return text
   }
@@ -73,9 +135,7 @@ export const redactSensitiveText = (text: string): string => {
     .replace(JWT_PATTERN, REDACTED)
     .replace(BEARER_TOKEN_PATTERN, `$1${REDACTED}`)
     .replace(EMAIL_PATTERN, REDACTED)
-    .replace(CARD_NUMBER_CANDIDATE_PATTERN, (candidate) =>
-      isCardNumber(candidate.replace(/[ -]/g, "")) ? REDACTED : candidate,
-    )
+    .replace(DIGIT_RUN_PATTERN, redactCardNumbersInDigitRun)
 }
 
 /**
@@ -86,25 +146,47 @@ export const buildPinoRedactPaths = (): string[] =>
 
 /**
  * 値の中の機密キー（REDACT_KEYS。大文字小文字を区別しない）の値を `[REDACTED]` にし、ほかの文字列の中の email・JWT などを
- * redactSensitiveText で伏せた写しを、配列・オブジェクトの中までたどって返す
+ * redactSensitiveText で伏せた写しを、配列・オブジェクトの中までたどって返す。Error は message と stack だけを写す。
+ * ancestors は、たどっている途中のオブジェクトで、そこへ戻る参照は `[Circular]` にする
  */
-const redactValue = (value: unknown): unknown => {
+const redactValue = (value: unknown, ancestors: Set<object>): unknown => {
   if (typeof value === "string") {
     return redactSensitiveText(value)
   }
+  if (value === null || typeof value !== "object") {
+    return value
+  }
+  if (ancestors.has(value)) {
+    return CIRCULAR
+  }
+  /**
+   * message と stack は列挙できないプロパティなので、写さないと `{}` になる
+   */
+  if (value instanceof Error) {
+    return { message: redactSensitiveText(value.message), stack: value.stack && redactSensitiveText(value.stack) }
+  }
+  ancestors.add(value)
+  const redactedValue = redactObjectChildren(value, ancestors)
+  ancestors.delete(value)
+  return redactedValue
+}
+
+/**
+ * 配列・オブジェクトの子を redactValue で伏せた写しを返す。`toJSON` を持つ値（Date など）は、その結果を伏せる
+ */
+const redactObjectChildren = (value: object, ancestors: Set<object>): unknown => {
+  if ("toJSON" in value && typeof value.toJSON === "function") {
+    return redactValue(value.toJSON(), ancestors)
+  }
   if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item))
+    return value.map((item) => redactValue(item, ancestors))
   }
-  if (value !== null && typeof value === "object") {
-    const redactedObject: Record<string, unknown> = {}
-    for (const [key, child] of Object.entries(value)) {
-      redactedObject[key] = REDACT_KEYS_LOWER.has(key.toLowerCase())
-        ? REDACTED
-        : redactValue(child)
-    }
-    return redactedObject
-  }
-  return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key,
+      REDACT_KEYS_LOWER.has(key.toLowerCase()) ? REDACTED : redactValue(child, ancestors),
+    ]),
+  )
 }
 
 /**
@@ -116,5 +198,5 @@ export const redactMetadata = (
   if (!metadata) {
     return metadata
   }
-  return redactValue(metadata) as LogMetadata
+  return redactValue(metadata, new Set()) as LogMetadata
 }
