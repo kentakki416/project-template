@@ -4,7 +4,7 @@ import { convertErrorToMessage } from "@repo/errors"
 import { logger } from "@repo/logger"
 import type { Redis } from "@repo/redis"
 
-import type { JobCountsRecorder } from "../types"
+import type { JobCountsRecorder, JobCountsRecorderOptions } from "../types"
 
 import { createBullMQTelemetry } from "./telemetry"
 
@@ -14,7 +14,7 @@ import { createBullMQTelemetry } from "./telemetry"
  */
 export const startJobCountsRecorder = (
   redis: Redis,
-  options: { intervalMs: number, queueNames: readonly string[] },
+  options: JobCountsRecorderOptions,
 ): JobCountsRecorder => {
   const queues = options.queueNames.map((queueName) => {
     const queue = new Queue(queueName, {

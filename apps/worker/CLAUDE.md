@@ -4,9 +4,9 @@ BullMQ からジョブを取り出して処理する常駐型 worker。本番は
 
 ## 設計の核: Queue 実装を差し替え可能にする
 
-**ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq/` と `src/index.ts`（Redis 接続を作る箇所）だけ。
+**ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq/` だけで、worker は `@repo/queue` の factory（`createJobConsumer`・`createJobCountsRecorder`）に `type` を渡して作る。
 
-SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ `JobQueue<T>` を実装した別クラスを足し、`src/index.ts` の結線を差し替えるだけで、ジョブハンドラは無変更で済む。
+SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ interface の実装を足して factory の `type` を増やし、worker が factory に渡す `type` と client（`src/workers/<name>-worker.ts` と `src/index.ts`）を替えるだけで、ジョブハンドラは無変更で済む。
 
 ## 含まれる Worker
 
@@ -27,7 +27,7 @@ pnpm test   # Vitest（DB / Redis を mock するので DB / Redis 不要）
 参考実装: `src/jobs/process-memo.ts` / `src/workers/process-memo-worker.ts` / `src/index.ts`。
 
 - **`jobs/<name>.ts`**: 純粋関数（`(deps) => JobProcessor<T>` の factory）。**BullMQ や ioredis を直接 import しない**
-- **`workers/<name>-worker.ts`**: `@repo/queue` の `createJobConsumer` でジョブハンドラを結線するだけ。Queue 実装を切り替えるときの唯一の差分対象
+- **`workers/<name>-worker.ts`**: `@repo/queue` の `createJobConsumer` でジョブハンドラを結線するだけ
 - **`repository/`**: interface は `repository/<name>.ts`、DB の実装は `repository/drizzle/`。interface の引数・戻り値は、`@repo/domain` の型か、それから `Pick` / `Omit` で作った型にする。domain に無い項目だけの入力（更新の入力など）と素の値（id などの数値・文字列）は、その場で書いてよい。書き込み先が形を決めるもの（ClickHouse に入れる行など）は外部が決める形で、domain の型から作らずに書き込み先に合わせて書く（置き場所はルートの `CLAUDE.md` の「型の置き場所」）。Drizzle の型は実装クラスの内側に閉じる（`@repo/eslint-config/db-boundary` が lint で強制。限界は `packages/eslint-config/README.md`）
 - **`src/index.ts`**: 接続生成 → Repository インスタンス化 → Worker 起動 → graceful shutdown 登録。**どのデータウェアハウスを使うかを決めるのはここだけ**（`createDataWarehouse({ type: "clickhouse", ... })`）
 

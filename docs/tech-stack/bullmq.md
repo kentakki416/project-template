@@ -132,13 +132,11 @@ sequenceDiagram
 ## 差し替えられるようにしている
 
 producer もジョブハンドラも `@repo/queue` の interface だけを知っていて、BullMQ に依存するのは
-`packages/queue/src/bullmq/` と、Queue / Worker を作る各 app の生成箇所だけ（[`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)）。
-SQS / Cloud Tasks / pg-boss などに移るときは、同じ interface の実装を足して生成箇所を差し替えれば、ジョブハンドラは変えずに済む。
+`packages/queue/src/bullmq/` だけ。app は `@repo/queue` の factory に `type` と、その実装に要る client を渡して作る
+（factory の分け方は [`packages/queue/README.md`](../../packages/queue/README.md)）。
+SQS / Cloud Tasks / pg-boss などに移るときは、package に同じ interface の実装を足して factory の `type` を増やし、
+app が渡す `type` と client を替えれば、ジョブハンドラは変えずに済む。
 その実装でも、`jobId` による重複の防止と at-least-once の前提が同じになるかを確かめる。
-
-**Factory ではなく Strategy にしている。** producer（enqueue）と consumer（取り出し）で生成の仕方が違い、
-必要なクライアントも実装ごとに Redis / SQS / Cloud Tasks とばらばら。1 つの生成関数にまとめると無理が出るので、
-生成は各 app の `src/index.ts` に任せ、使う側を interface に依存させている。
 
 ## 関連ドキュメント
 

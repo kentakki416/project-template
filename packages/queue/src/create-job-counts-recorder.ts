@@ -1,11 +1,9 @@
 import type { Redis } from "@repo/redis"
 
 import { startJobCountsRecorder } from "./bullmq/job-counts-recorder"
-import type { JobCountsRecorder } from "./types"
+import type { JobCountsRecorder, JobCountsRecorderOptions } from "./types"
 
-export type JobCountsRecorderConfig = {
-  intervalMs: number
-  queueNames: readonly string[]
+export type JobCountsRecorderConfig = JobCountsRecorderOptions & {
   redis: Redis
   type: "bullmq"
 }
