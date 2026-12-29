@@ -21,9 +21,9 @@ api・worker・cron は [`@repo/otel`](../../packages/otel/README.md) で SDK �
 
 | signal | 何を |
 |---|---|
-| トレース | HTTP の受け・送り、Express のルート、Postgres・Redis の呼び出し |
+| トレース | HTTP の受け・送り、Express のルート、Postgres・Redis の呼び出し、BullMQ のジョブを積む・処理する（積んだリクエストと同じトレースにつなぐ） |
 | ログ | pino・winston のログのうち warn・error だけ。stdout には今までどおり全レベルを出す |
-| メトリクス | HTTP のリクエスト数と所要時間（ルートごと）、Postgres の接続とクエリの所要時間、Node のランタイム（イベントループの遅れ・ヒープ・GC） |
+| メトリクス | HTTP のリクエスト数と所要時間（ルートごと）、Postgres の接続とクエリの所要時間、Node のランタイム（イベントループの遅れ・ヒープ・GC）、BullMQ のジョブの数・処理時間（[`bullmq.md`](./bullmq.md#トレースとメトリクス)） |
 
 ```mermaid
 flowchart LR

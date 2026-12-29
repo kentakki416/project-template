@@ -81,5 +81,6 @@ insert がスキップされる（ジョブは成功扱いで completed にな�
 2. `src/jobs/<name>.ts` に純粋ハンドラを書く（`@repo/queue` の型だけ import）
 3. `src/workers/<name>-worker.ts` で `startBullMQWorker` と結線する
 4. `src/index.ts` の `consumers` 配列に追加する
+5. `src/index.ts` の `queueNames` に queue 名を足す。この一覧の queue だけ、状態ごとのジョブの数（滞留）をメトリクスに記録する。トレースとジョブの完了数・失敗数は `@repo/queue` が記録するので、ほかに足すものは無い
 
 enqueue 側（api 等）は `BullMQJobQueue` を作って `enqueue(data)` するだけ。

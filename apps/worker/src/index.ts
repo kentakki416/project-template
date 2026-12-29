@@ -1,7 +1,8 @@
 import { createDataWarehouse } from "@repo/data-warehouse"
 import { createDrizzleClient } from "@repo/db"
 import { logger } from "@repo/logger"
-import { PROCESS_MEMO_QUEUE_NAME, TRACK_EVENT_QUEUE_NAME } from "@repo/queue"
+import { isTelemetryStarted } from "@repo/otel"
+import { PROCESS_MEMO_QUEUE_NAME, startJobCountsRecorder, TRACK_EVENT_QUEUE_NAME } from "@repo/queue"
 import { createRedisClient } from "@repo/redis"
 
 import { env } from "./env"
@@ -11,9 +12,11 @@ import { setupGracefulShutdown } from "./runtime/graceful-shutdown"
 import { startProcessMemoWorker } from "./workers/process-memo-worker"
 import { startTrackEventWorker } from "./workers/track-event-worker"
 
+const JOB_COUNTS_RECORD_INTERVAL_MS = 30_000
+
 /**
  * DB・Redis・データウェアハウスにつなぎ、process-memo・track-event の queue の worker を起動して、
- * 終了のシグナルで閉じるように登録する
+ * OTel の SDK を起動していれば queue ごとのジョブの数の記録も始め、終了のシグナルで閉じるように登録する
  */
 const startWorkers = (): void => {
   const db = createDrizzleClient({
@@ -60,12 +63,21 @@ const startWorkers = (): void => {
     }),
   ]
 
-  setupGracefulShutdown({ consumers, dataWarehouse, db, redis })
+  const queueNames = [PROCESS_MEMO_QUEUE_NAME, TRACK_EVENT_QUEUE_NAME]
+
+  /**
+   * SDK を起動していないと、記録しても捨てられ、Redis に問い合わせるだけになる
+   */
+  const jobCountsRecorder = isTelemetryStarted()
+    ? startJobCountsRecorder(redis, { intervalMs: JOB_COUNTS_RECORD_INTERVAL_MS, queueNames })
+    : undefined
+
+  setupGracefulShutdown({ consumers, dataWarehouse, db, jobCountsRecorder, redis })
 
   logger.info("worker started", {
     concurrency: env.WORKER_CONCURRENCY,
     dataWarehouseType: env.DATA_WAREHOUSE_TYPE,
-    queues: [PROCESS_MEMO_QUEUE_NAME, TRACK_EVENT_QUEUE_NAME],
+    queues: queueNames,
   })
 }
 
