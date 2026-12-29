@@ -1,18 +1,16 @@
 import { Response } from "express"
 
 import { deleteMemoPathParamSchema, deleteMemoResponseSchema } from "@repo/api-schema"
-import type { EventTracker } from "@repo/events"
 
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
 import { AuthRequest } from "../../middleware/auth"
-import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoDeleteController {
   constructor(
-    private _memoRepository: MemoRepository,
-    private _eventTracker: EventTracker,
+    private _repo: service.memo.MemoRepo,
+    private _deps: Omit<service.memo.EventDeps, "userId">,
   ) {}
 
   /**
@@ -22,8 +20,8 @@ export class MemoDeleteController {
     const { id } = parseRequest(deleteMemoPathParamSchema, req.params)
 
     const result = await service.memo.deleteMemo(
-      id, { memoRepository: this._memoRepository },
-      { eventTracker: this._eventTracker, userId: req.userId },
+      id, this._repo,
+      { ...this._deps, userId: req.userId },
     )
 
     if (!result.ok) {

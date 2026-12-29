@@ -4,12 +4,14 @@ import { logger } from "@repo/logger"
 
 import { AdminRepository } from "../repository"
 
+export type AdminRepo = { adminRepository: AdminRepository }
+
 /**
  * ID の admin を返す。admins に居なければ 401
  */
 export const getAdminById = async (
   adminId: number,
-  repo: { adminRepository: AdminRepository },
+  repo: AdminRepo,
 ): Promise<Result<Admin>> => {
   const admin = await repo.adminRepository.findById(adminId)
   /**

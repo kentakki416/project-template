@@ -9,14 +9,10 @@ import { logger } from "@repo/logger"
 import { generateAccessToken, generateRefreshToken } from "../../lib/jwt"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
-import { RefreshTokenRepository, UserRepository } from "../../repository"
 import * as service from "../../service"
 
 export class AuthDevLoginController {
-  constructor(
-    private _userRepository: UserRepository,
-    private _refreshTokenRepository: RefreshTokenRepository,
-  ) {}
+  constructor(private _repo: service.auth.LoginAsDevUserRepo) {}
 
   /**
    * 開発用に、email で選んだユーザーとして OAuth を通さずにログインし、access token・refresh token とユーザーの情報を返す。ユーザーが居なければ 404、production では 404 を返す
@@ -35,11 +31,8 @@ export class AuthDevLoginController {
 
     const result = await service.auth.loginAsDevUser(
       { email },
-      {
-        refreshTokenRepository: this._refreshTokenRepository,
-        userRepository: this._userRepository,
-      },
-      { generateAccessToken, generateRefreshToken },
+      this._repo,
+      { tokenGenerators: { generateAccessToken, generateRefreshToken } },
     )
 
     if (!result.ok) {

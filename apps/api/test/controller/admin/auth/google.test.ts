@@ -25,7 +25,10 @@ const adminRepository = new DrizzleAdminRepository(testDb)
 const adminRefreshTokenRepository = new IoRedisRefreshTokenRepository(testRedis, "admin_refresh_token")
 
 const app = createAdminTestApp(adminRouter({
-  authGoogle: new AdminAuthGoogleController(adminRepository, adminRefreshTokenRepository, mockGoogleOAuthClient),
+  authGoogle: new AdminAuthGoogleController(
+    { adminRepository, refreshTokenRepository: adminRefreshTokenRepository },
+    { googleAuthClient: mockGoogleOAuthClient },
+  ),
 }))
 
 const REDIRECT_URI = "http://localhost:3030/api/auth/callback/google"

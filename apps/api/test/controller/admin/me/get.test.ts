@@ -11,7 +11,7 @@ import { cleanupTestData, disconnectTestDb, disconnectTestRedis, testDb } from "
 
 const adminRepository = new DrizzleAdminRepository(testDb)
 
-const app = createAdminTestApp(adminRouter({ meGet: new AdminMeGetController(adminRepository) }))
+const app = createAdminTestApp(adminRouter({ meGet: new AdminMeGetController({ adminRepository }) }))
 
 beforeEach(async () => {
   await cleanupTestData()

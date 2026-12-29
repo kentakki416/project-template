@@ -9,7 +9,7 @@ import { adminRouter } from "../../../../src/routes/admin-router"
 import { createAdminTestApp, createTestAdmin, createTestUser } from "../../helper"
 import { cleanupTestData, disconnectTestDb, disconnectTestRedis, testDb } from "../../setup"
 
-const app = createAdminTestApp(adminRouter({ userList: new AdminUserListController(new DrizzleUserRepository(testDb)) }))
+const app = createAdminTestApp(adminRouter({ userList: new AdminUserListController({ userRepository: new DrizzleUserRepository(testDb) }) }))
 
 beforeEach(async () => {
   await cleanupTestData()

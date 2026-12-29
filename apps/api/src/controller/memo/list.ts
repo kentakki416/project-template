@@ -4,17 +4,16 @@ import { getMemoListResponseSchema } from "@repo/api-schema"
 
 import { parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
-import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoListController {
-  constructor(private _memoRepository: MemoRepository) {}
+  constructor(private _repo: service.memo.MemoRepo) {}
 
   /**
    * メモをすべて返す
    */
   public async execute(req: Request, res: Response) {
-    const result = await service.memo.getAllMemos({ memoRepository: this._memoRepository })
+    const result = await service.memo.getAllMemos(this._repo)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

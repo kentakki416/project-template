@@ -4,12 +4,19 @@ import { logger } from "@repo/logger"
 
 import { AuthAccountRepository, SearchUsersResult, UserRepository } from "../repository"
 
+export type UserRepo = { userRepository: UserRepository }
+
+export type GetUserDetailRepo = {
+  authAccountRepository: AuthAccountRepository
+  userRepository: UserRepository
+}
+
 /**
  * ID のユーザーを返す。居なければ 404 の業務エラーを返す
  */
 export const getUserById = async (
   userId: number,
-  repo: { userRepository: UserRepository }
+  repo: UserRepo
 ): Promise<Result<User>> => {
   logger.debug("UserService: Fetching user by ID", {
     userId,
@@ -40,7 +47,7 @@ export const searchUsers = async (
     provider?: AuthProvider
     query?: string
   },
-  repo: { userRepository: UserRepository }
+  repo: UserRepo
 ): Promise<Result<SearchUsersResult>> => {
   const result = await repo.userRepository.search({
     createdBefore: input.createdBefore,
@@ -58,7 +65,7 @@ export const searchUsers = async (
  */
 export const getUserDetail = async (
   userId: number,
-  repo: { authAccountRepository: AuthAccountRepository; userRepository: UserRepository }
+  repo: GetUserDetailRepo
 ): Promise<Result<{ authAccounts: AuthAccount[]; user: User }>> => {
   const user = await repo.userRepository.findById(userId)
   if (!user) {

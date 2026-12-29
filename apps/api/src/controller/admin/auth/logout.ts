@@ -6,11 +6,10 @@ import { logger } from "@repo/logger"
 import { verifyAdminRefreshToken } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
-import { RefreshTokenRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminAuthLogoutController {
-  constructor(private _adminRefreshTokenRepository: RefreshTokenRepository) {}
+  constructor(private _repo: service.auth.RefreshTokenRepo) {}
 
   /**
    * admin の refresh token を失効させる（Redis から消す）。検証できない token でも 200 を返す
@@ -22,10 +21,12 @@ export class AdminAuthLogoutController {
 
     const result = await service.auth.logout(
       { refreshToken },
-      { refreshTokenRepository: this._adminRefreshTokenRepository },
-      (token) => {
-        const payload = verifyAdminRefreshToken(token)
-        return payload ? { jti: payload.jti, userId: payload.adminId } : null
+      this._repo,
+      {
+        refreshVerifier: (token) => {
+          const payload = verifyAdminRefreshToken(token)
+          return payload ? { jti: payload.jti, userId: payload.adminId } : null
+        },
       }
     )
 

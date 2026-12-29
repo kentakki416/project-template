@@ -1,18 +1,16 @@
 import { Response } from "express"
 
 import { updateMemoPathParamSchema, updateMemoRequestSchema, updateMemoResponseSchema } from "@repo/api-schema"
-import type { EventTracker } from "@repo/events"
 
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
 import { AuthRequest } from "../../middleware/auth"
-import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoUpdateController {
   constructor(
-    private _memoRepository: MemoRepository,
-    private _eventTracker: EventTracker,
+    private _repo: service.memo.MemoRepo,
+    private _deps: Omit<service.memo.EventDeps, "userId">,
   ) {}
 
   /**
@@ -23,8 +21,8 @@ export class MemoUpdateController {
     const data = parseRequest(updateMemoRequestSchema, req.body)
 
     const result = await service.memo.updateMemo(
-      id, data, { memoRepository: this._memoRepository },
-      { eventTracker: this._eventTracker, userId: req.userId },
+      id, data, this._repo,
+      { ...this._deps, userId: req.userId },
     )
 
     if (!result.ok) {

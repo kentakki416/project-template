@@ -3,18 +3,15 @@ import { Request, Response } from "express"
 import { adminAuthGoogleRequestSchema, adminAuthGoogleResponseSchema } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
-import { IGoogleOAuthClient } from "../../../client/google-oauth"
 import { generateAdminAccessToken, generateAdminRefreshToken } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
-import { AdminRepository, RefreshTokenRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminAuthGoogleController {
   constructor(
-    private _adminRepository: AdminRepository,
-    private _adminRefreshTokenRepository: RefreshTokenRepository,
-    private _googleOAuthClient: IGoogleOAuthClient,
+    private _repo: service.adminAuth.AdminAuthRepo,
+    private _deps: Omit<service.adminAuth.AuthenticateAdminWithGoogleDeps, "tokenGenerators">,
   ) {}
 
   /**
@@ -27,12 +24,11 @@ export class AdminAuthGoogleController {
 
     const result = await service.adminAuth.authenticateAdminWithGoogle(
       { code, redirectUri },
+      this._repo,
       {
-        adminRepository: this._adminRepository,
-        refreshTokenRepository: this._adminRefreshTokenRepository,
+        ...this._deps,
+        tokenGenerators: { generateAccessToken: generateAdminAccessToken, generateRefreshToken: generateAdminRefreshToken },
       },
-      this._googleOAuthClient,
-      { generateAccessToken: generateAdminAccessToken, generateRefreshToken: generateAdminRefreshToken },
     )
 
     if (!result.ok) {

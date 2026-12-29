@@ -4,14 +4,10 @@ import { getAdminUserPathParamSchema, getAdminUserResponseSchema } from "@repo/a
 
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
-import { AuthAccountRepository, UserRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminUserDetailController {
-  constructor(
-    private _userRepository: UserRepository,
-    private _authAccountRepository: AuthAccountRepository,
-  ) {}
+  constructor(private _repo: service.user.GetUserDetailRepo) {}
 
   /**
    * admin が見るユーザーの詳細（プロフィールと、紐付いたログイン方法の provider・紐付けた日時）を返す。ユーザーが居なければ 404 を返す
@@ -19,10 +15,7 @@ export class AdminUserDetailController {
   public async execute(req: Request, res: Response) {
     const { id } = parseRequest(getAdminUserPathParamSchema, req.params)
 
-    const result = await service.user.getUserDetail(id, {
-      authAccountRepository: this._authAccountRepository,
-      userRepository: this._userRepository,
-    })
+    const result = await service.user.getUserDetail(id, this._repo)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

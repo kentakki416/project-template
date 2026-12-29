@@ -6,14 +6,10 @@ import { logger } from "@repo/logger"
 import { generateAdminAccessToken, generateAdminRefreshToken } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
-import { AdminRepository, RefreshTokenRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminAuthDevLoginController {
-  constructor(
-    private _adminRepository: AdminRepository,
-    private _adminRefreshTokenRepository: RefreshTokenRepository,
-  ) {}
+  constructor(private _repo: service.adminAuth.AdminAuthRepo) {}
 
   /**
    * 開発用に、`@dev.local` の admin として Google を通さずにログインし、admin の access token・refresh token と admin の情報を返す。production では 404 を返す
@@ -32,11 +28,10 @@ export class AdminAuthDevLoginController {
 
     const result = await service.adminAuth.loginAsDevAdmin(
       { email },
+      this._repo,
       {
-        adminRepository: this._adminRepository,
-        refreshTokenRepository: this._adminRefreshTokenRepository,
+        tokenGenerators: { generateAccessToken: generateAdminAccessToken, generateRefreshToken: generateAdminRefreshToken },
       },
-      { generateAccessToken: generateAdminAccessToken, generateRefreshToken: generateAdminRefreshToken },
     )
 
     if (!result.ok) {

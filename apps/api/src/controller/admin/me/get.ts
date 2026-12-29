@@ -6,11 +6,10 @@ import { logger } from "@repo/logger"
 import { parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
 import { AdminAuthRequest } from "../../../middleware/admin-auth"
-import { AdminRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminMeGetController {
-  constructor(private _adminRepository: AdminRepository) {}
+  constructor(private _repo: service.admin.AdminRepo) {}
 
   /**
    * ログイン中の admin の情報（名前・email・アイコン・最後にログインした日時）を返す。`admins` テーブルから消されていれば 401 を返す
@@ -18,7 +17,7 @@ export class AdminMeGetController {
   public async execute(req: AdminAuthRequest, res: Response) {
     logger.info("AdminMeGetController: Fetching signed-in admin")
 
-    const result = await service.admin.getAdminById(req.adminId!, { adminRepository: this._adminRepository })
+    const result = await service.admin.getAdminById(req.adminId!, this._repo)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

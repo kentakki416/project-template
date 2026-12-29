@@ -8,8 +8,8 @@ import { AdminRepository, RefreshTokenRepository } from "../repository"
 import {
   REFRESH_TTL_SECONDS,
   refreshTokens,
+  type RefreshTokensDeps,
   type RefreshTokensSuccess,
-  type RefreshVerifier,
   type TokenGenerators,
 } from "./auth-service"
 
@@ -21,9 +21,14 @@ export type AuthenticateAdminSuccess = {
 
 const DEV_ADMIN_EMAIL_DOMAIN = "@dev.local"
 
-type Repositories = {
+export type AdminAuthRepo = {
   adminRepository: AdminRepository
   refreshTokenRepository: RefreshTokenRepository
+}
+
+export type AuthenticateAdminWithGoogleDeps = {
+  googleAuthClient: IGoogleOAuthClient
+  tokenGenerators: TokenGenerators
 }
 
 /**
@@ -32,10 +37,10 @@ type Repositories = {
 const issueAdminTokens = async (
   adminId: number,
   repo: { refreshTokenRepository: RefreshTokenRepository },
-  tokenGenerators: TokenGenerators,
+  deps: { tokenGenerators: TokenGenerators },
 ): Promise<{ accessToken: string; refreshToken: string }> => {
-  const accessToken = tokenGenerators.generateAccessToken(adminId)
-  const { jti, token: refreshToken } = tokenGenerators.generateRefreshToken(adminId)
+  const accessToken = deps.tokenGenerators.generateAccessToken(adminId)
+  const { jti, token: refreshToken } = deps.tokenGenerators.generateRefreshToken(adminId)
   await repo.refreshTokenRepository.save(jti, adminId, REFRESH_TTL_SECONDS)
   return { accessToken, refreshToken }
 }
@@ -46,13 +51,12 @@ const issueAdminTokens = async (
  */
 export const authenticateAdminWithGoogle = async (
   input: { code: string; redirectUri: string },
-  repo: Repositories,
-  googleAuthClient: IGoogleOAuthClient,
-  tokenGenerators: TokenGenerators,
+  repo: AdminAuthRepo,
+  deps: AuthenticateAdminWithGoogleDeps,
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.info("AdminAuthService: Starting Google authentication")
 
-  const googleUser = await googleAuthClient.getUserInfo(input.code, input.redirectUri)
+  const googleUser = await deps.googleAuthClient.getUserInfo(input.code, input.redirectUri)
   if (!googleUser.emailVerified) {
     /**
      * email は PII なのでログに出さず、googleId だけを出す
@@ -77,7 +81,7 @@ export const authenticateAdminWithGoogle = async (
     profile: { avatarUrl: googleUser.picture ?? null, name: googleUser.name },
     signedInAt: new Date(),
   })
-  const tokens = await issueAdminTokens(admin.id, repo, tokenGenerators)
+  const tokens = await issueAdminTokens(admin.id, repo, deps)
 
   logger.info("AdminAuthService: Admin signed in", { adminId: admin.id })
 
@@ -90,8 +94,8 @@ export const authenticateAdminWithGoogle = async (
  */
 export const loginAsDevAdmin = async (
   input: { email: string },
-  repo: Repositories,
-  tokenGenerators: TokenGenerators,
+  repo: AdminAuthRepo,
+  deps: { tokenGenerators: TokenGenerators },
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.debug("AdminAuthService: dev-login attempt")
 
@@ -109,7 +113,7 @@ export const loginAsDevAdmin = async (
   }
 
   const signedInAdmin = await repo.adminRepository.recordSignIn(admin.id, { signedInAt: new Date() })
-  const tokens = await issueAdminTokens(admin.id, repo, tokenGenerators)
+  const tokens = await issueAdminTokens(admin.id, repo, deps)
 
   logger.info("AdminAuthService: dev-login success", { adminId: admin.id })
 
@@ -122,11 +126,10 @@ export const loginAsDevAdmin = async (
  */
 export const refreshAdminTokens = async (
   input: { refreshToken: string },
-  repo: Repositories,
-  verifier: RefreshVerifier,
-  generators: TokenGenerators,
+  repo: AdminAuthRepo,
+  deps: RefreshTokensDeps,
 ): Promise<Result<RefreshTokensSuccess>> => {
-  const payload = verifier(input.refreshToken)
+  const payload = deps.refreshVerifier(input.refreshToken)
   /**
    * admins から消した admin が refresh のたびに期限を延ばして使い続けられないように、refreshTokens の前に admin が admins にいるかを確かめる
    */
@@ -135,5 +138,5 @@ export const refreshAdminTokens = async (
     await repo.refreshTokenRepository.delete(payload.jti)
     return err(unauthorizedError("Admin no longer exists"))
   }
-  return refreshTokens(input, { refreshTokenRepository: repo.refreshTokenRepository }, verifier, generators)
+  return refreshTokens(input, { refreshTokenRepository: repo.refreshTokenRepository }, deps)
 }
