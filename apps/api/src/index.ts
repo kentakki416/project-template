@@ -5,6 +5,7 @@ import helmet from "helmet"
 import { createDrizzleClient } from "@repo/db"
 import { type EventTracker, NoopEventTracker, QueueEventTracker } from "@repo/events"
 import { logger } from "@repo/logger"
+import { shutdownTelemetry } from "@repo/otel"
 import { BullMQJobQueue, TRACK_EVENT_QUEUE_NAME } from "@repo/queue"
 import { createRedisClient } from "@repo/redis"
 
@@ -229,8 +230,8 @@ const server = app.listen(env.PORT, (error) => {
 })
 
 /**
- * API サーバーを止める。新しい接続を受け付けなくし、処理中のリクエストが終わってから DB と Redis の接続を閉じて、
- * exit 0 でプロセスを終える。受けた signal はログに残す
+ * API サーバーを止める。新しい接続を受け付けなくし、処理中のリクエストが終わってから DB と Redis の接続を閉じ、
+ * 溜めたトレース・ログ・メトリクスを送り切って、exit 0 でプロセスを終える。受けた signal はログに残す
  */
 const shutdown = async (signal: string): Promise<void> => {
   logger.info("Shutdown initiated", { signal })
@@ -240,24 +241,35 @@ const shutdown = async (signal: string): Promise<void> => {
       redis.quit(),
     ])
     logger.info("Shutdown completed")
+    await shutdownTelemetry()
     process.exit(0)
   })
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"))
 process.on("SIGINT", () => void shutdown("SIGINT"))
 
+let isExitingOnFatalError = false
+
+/**
+ * どこでも catch されなかった例外・reject を error のログに出し、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
+ * 何度呼ばれても、ログを出して終えるのは 1 回目だけ
+ */
+const exitOnFatalError = (message: string, error: Error): void => {
+  /**
+   * 送り切るのを待つ間に来た例外は捨てる。ログの書き込みが例外を起こす壊れ方だと、ログを出すたびに次の例外が来て、待つ間ずっと止まらないため
+   */
+  if (isExitingOnFatalError) return
+  isExitingOnFatalError = true
+  logger.error(message, error)
+  void shutdownTelemetry().then(() => process.exit(1))
+}
+
 /**
  * setTimeout やイベントのコールバックの中など、リクエストの処理の外で投げられ、どこでも catch されなかった例外が来る（unhandledExceptionHandler には届かない）
  */
-process.on("uncaughtException", (error) => {
-  logger.error("Uncaught exception", error)
-  process.exit(1)
-})
+process.on("uncaughtException", (error) => exitOnFatalError("Uncaught exception", error))
 
 /**
  * await していない Promise など、リクエストの処理の await のつながりの外で reject され、どこでも catch されなかったものが来る（unhandledExceptionHandler には届かない）
  */
-process.on("unhandledRejection", (reason) => {
-  logger.error("Unhandled rejection", reason as Error)
-  process.exit(1)
-})
+process.on("unhandledRejection", (reason) => exitOnFatalError("Unhandled rejection", reason as Error))

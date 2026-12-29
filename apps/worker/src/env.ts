@@ -21,7 +21,13 @@ const workerEnvSchema = z
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+    OTEL_SDK_DISABLED: z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .default("false"),
     REDIS_URL: z.string().optional(),
+    TELEMETRY_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("warn"),
     /**
      * queue ごとの同時実行ジョブ数（worker 全体の上限ではない）
      */

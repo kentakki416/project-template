@@ -1,5 +1,6 @@
 import { createDrizzleClient, type DrizzleClient } from "@repo/db"
 import { logger } from "@repo/logger"
+import { shutdownTelemetry } from "@repo/otel"
 
 import { env } from "./env"
 
@@ -16,7 +17,7 @@ const SIGNAL_EXIT_CODES = {
 } as const satisfies Partial<Record<NodeJS.Signals, number>>
 
 /**
- * task を 1 回実行して exit する。
+ * task を 1 回実行して exit する。終わる前に、溜めたトレース・ログ・メトリクスを送り切る。
  *
  * シグナルを受けたら task の完了は待たずに終了する（実行中の DB クエリの完了だけ待ってから切断する）。
  * 中断はタスク未完了なので、exit 0 にするとスケジューラが成功と誤認する。よって非 0 で終了する。
@@ -49,13 +50,15 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
 
   let interrupted = false
   /**
-   * 中断の warn のログを出し、DB を切断して、シグナルに対応する終了コードで exit する。シグナルを何度受けても 1 回しか動かない
+   * 中断の warn のログを出し、DB を切断して、溜めたトレース・ログ・メトリクスを送り切ってから、シグナルに対応する終了コードで exit する。
+   * シグナルを何度受けても 1 回しか動かない
    */
   const exitOnSignal = async (signal: keyof typeof SIGNAL_EXIT_CODES): Promise<void> => {
     if (interrupted) return
     interrupted = true
     logger.warn(`${name} interrupted`, { signal })
     await disconnect()
+    await shutdownTelemetry()
     process.exit(SIGNAL_EXIT_CODES[signal])
   }
   process.on("SIGTERM", () => void exitOnSignal("SIGTERM"))
@@ -63,15 +66,22 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
 
   task({ db })
     .finally(disconnect)
-    .catch((err: unknown) => {
-      /**
-       * 中断で DB を切断したために落ちた場合は、終了コードを exitOnSignal 側に任せる
-       */
-      if (interrupted) return
-      logger.error(
-        `${name} failed`,
-        err instanceof Error ? err : new Error(String(err)),
-      )
-      process.exit(1)
-    })
+    .then(
+      shutdownTelemetry,
+      async (err: unknown) => {
+        /**
+         * 中断で DB を切断したために落ちた場合は、終了コードを exitOnSignal 側に任せる
+         */
+        if (interrupted) return
+        logger.error(
+          `${name} failed`,
+          err instanceof Error ? err : new Error(String(err)),
+        )
+        /**
+         * 失敗の error のログも送るように、ログを出した後で送り切る
+         */
+        await shutdownTelemetry()
+        process.exit(1)
+      },
+    )
 }

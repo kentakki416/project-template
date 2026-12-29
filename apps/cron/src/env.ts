@@ -11,6 +11,12 @@ const cronEnvSchema = z
       .default("pino"),
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
     CLEANUP_MEMO_OLDER_THAN_DAYS: z.coerce.number().int().positive().default(90),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+    OTEL_SDK_DISABLED: z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .default("false"),
+    TELEMETRY_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("warn"),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "test" && !env.DATABASE_URL) {
