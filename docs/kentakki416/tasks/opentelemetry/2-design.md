@@ -42,8 +42,9 @@ flowchart LR
 
 | export | すること |
 |---|---|
-| `startTelemetry({ enabled, serviceName })` | `enabled` のときだけ `NodeSDK` を起動する。2 回目以降の呼び出しは何もしない |
-| `shutdownTelemetry()` | 送り残しを送り切ってから SDK を止める。起動していなければすぐ返る。上限（5 秒）を過ぎたら待つのをやめる。reject しない |
+| `startTelemetry({ endpoint, sdkDisabled, serviceName, exportLogLevel })` | 「起動するかどうか」の条件（`endpoint` があり、`sdkDisabled` でない）を満たすときだけ `NodeSDK` を起動する。2 回目以降の呼び出しは何もしない。条件を 3 つの app に書き写さないよう、判定はここに置く |
+| `isTelemetryStarted()` | SDK を起動したかを返す。worker が、キューの滞留の記録を動かすかを決めるのに使う |
+| `shutdownTelemetry()` | 送り残しを送り切ってから SDK を止める。起動していなければすぐ返る。上限（5 秒）を過ぎたら、`diag.warn` を残して待つのをやめる。reject しない |
 
 `NodeSDK` に渡すもの:
 
@@ -66,7 +67,7 @@ flowchart LR
 | コンテナ（api・worker・cron の Dockerfile の runner） | `ENV NODE_OPTIONS="--require ./dist/instrumentation.js"`。CMD を上書きして別の task を動かしても効くように、CMD ではなく `NODE_OPTIONS` に置く |
 | ローカル（`pnpm dev` と cron の task のスクリプト） | `tsx watch --import ./src/instrumentation.ts src/index.ts`。`--require` だと `instrumentation.ts` が 2 回実行される（1-research.md の tsx の先読み） |
 
-`instrumentation.ts` は `env.ts` を読み、`startTelemetry({ enabled, serviceName: "api" })` を呼ぶだけにする（worker は `"worker"`、cron は `"cron"`）。`env.ts` は zod しか読まないので、計装より先に読み込まれても困らない。
+`instrumentation.ts` は `env.ts` を読み、`startTelemetry({ endpoint, sdkDisabled, serviceName: "api", exportLogLevel })` を呼ぶだけにする（worker は `"worker"`、cron は `"cron"`）。`env.ts` は zod しか読まないので、計装より先に読み込まれても困らない。
 
 終わり方は、今のそれぞれの終わり方の、`process.exit` の直前に `shutdownTelemetry()` を足す。
 
@@ -136,7 +137,7 @@ sequenceDiagram
 | 1 回の送信の待ち時間と再送 | SDK の既定。1 回の送信を 10 秒まで待ち、その中で一時的な失敗を 5 回まで再送する（変えられない） |
 | Collector が起動していない・落ちている | 送信が失敗し、その分は捨てる。送信はリクエスト・ジョブとは別に動くので、アプリは止まらず遅れもしない（要件 7）。`dependsOn` の `START` はコンテナの起動までしか待たないので、起動の直後の送信は失敗しうるが、再送で吸収する |
 | Collector が受け取りを断る（`memory_limiter`） | 一時的な失敗として返り、SDK が再送する。再送しきれなければ捨てる |
-| 送信の失敗に気づく方法 | D10 |
+| 送信の失敗に気づく方法 | `OTEL_LOG_LEVEL=warn` で、SDK の warn・error を stdout・stderr に出す（D10 の回答 a）。AWS では CloudWatch Logs に残る |
 | 終了時 | `shutdownTelemetry` が 5 秒まで送り切りを待つ。ECS は `dependsOn` の逆の順に止めるので、アプリが先に止まり、アプリの最後の送信を Collector が受け取ってから Collector が止まる |
 
 ### Collector → 送り先の送り方
@@ -200,7 +201,7 @@ sequenceDiagram
 | `${OTEL_HTTP_PORT:-4318}:4318` | OTLP（HTTP）。アプリはここに送る |
 | `${OTEL_GRPC_PORT:-4317}:4317` | OTLP（gRPC）。アプリは使わないが、ほかのツールから送れるように開ける |
 
-api・worker・cron の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` と `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local` を足す（dotenvx で暗号化して置く）。ClickStack を止めているときは送るのに失敗するが、OTel の exporter は失敗をアプリに伝えない（要件 7）。
+api・worker・cron の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`・`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local`・`OTEL_LOG_LEVEL=warn` を足す（dotenvx で暗号化して置く）。ClickStack を止めているときは送るのに失敗するが、OTel の exporter は失敗をアプリに伝えない（要件 7）。
 
 行動イベントの ClickHouse（`clickhouse` のサービス）とは別のコンテナにする。運用のデータを行動イベントの ClickHouse に入れない（user-behavior-events の設計）。
 
@@ -231,7 +232,7 @@ api・worker・cron の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://loc
 | 設定の中身 | receiver は OTLP の HTTP（`localhost:4318` だけで待つ）。processor は `memory_limiter`（上限 100 MiB）。exporter はテンプレートの既定では `debug`（`verbosity: basic`。件数だけを Collector のログに出す）。送り先を決めたら書き換え、その exporter の `sending_queue` で束ねる（「まとめて送る設定」） |
 | 止まったとき | Collector は `essential = false`。止まってもアプリのコンテナは動き続け、送るのに失敗するだけ（要件 7）。アプリは `dependsOn` で Collector の `START` を待つ（contrib のイメージにはシェルが無く、ヘルスチェックのコマンドが書けないため `HEALTHY` にしない） |
 | ログ | Collector のログは同じ log group に、stream の接頭辞 `otel-collector` で出す |
-| アプリに足す env | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`、`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=<環境>`、`OTEL_TRACES_SAMPLER=parentbased_traceidratio`、`OTEL_TRACES_SAMPLER_ARG=<率>`（`enabled = true` のときだけ） |
+| アプリに足す env | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`、`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=<環境>`、`OTEL_TRACES_SAMPLER=parentbased_traceidratio`、`OTEL_TRACES_SAMPLER_ARG=<率>`、`OTEL_LOG_LEVEL=warn`（`enabled = true` のときだけ） |
 | 環境ごとの値 | dev・prd・min とも `enabled = false`（D6 の回答 c）。`traces_sampler_ratio` は dev `1.0`、prd `0.1`（D7 の回答 b）、min は既定 |
 
 Fargate のタスクのメモリは今のまま（api は変数、worker・cron は 512 MB）にする。Collector は `memory_limiter` で 100 MiB に抑える。有効にしたときに足りなければ、Container Insights で見て上げる（「例外にしてよい条件」）。
@@ -256,7 +257,7 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 
 | もの | 今 | 上げた後 | 理由 |
 |---|---|---|---|
-| Node（Docker の api・worker・cron・migration、CI） | 20 | 26（D1） | 最新の OTel が `>=22.15.0` を求める。Node 20 は 2026-04-30 にサポートが終わっている |
+| Node（Docker の api・worker・cron と `packages/db/Dockerfile.migration`、CI の lint・test） | 20 | 26（D1） | 最新の OTel が `>=22.15.0` を求める。Node 20 は 2026-04-30 にサポートが終わっている |
 | ルートの `package.json` の `engines.node` | `>=18.0.0` | `>=22.15.0` | OTel が動く最低の版にする。Vercel は `engines` で Node の版を選ぶので、具体的な版にしない |
 | BullMQ | 5.78.0 | 6 の最新 | bullmq-otel の 2.x が `bullmq >=6` を求める。v6 で消えた繰り返しジョブの API はこのリポジトリで使っていない |
 
@@ -266,8 +267,8 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 |---|---|---|---|---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | api・worker・cron | なし（SDK を起動しない） | `http://localhost:4318` | Collector を有効にしたときだけ `http://localhost:4318`（module が足す） | なし |
 | `OTEL_SDK_DISABLED` | 同上 | `false` | なし | なし | なし |
-| `OTEL_LOG_LEVEL` | SDK | なし（SDK の warn・error をどこにも出さない） | `warn`（D10） | Collector を有効にしたときだけ `warn`（D10） | なし |
-| `TELEMETRY_LOG_LEVEL` | 同上（`@repo/otel` に渡す） | `warn` | なし（`warn`） | なし（`warn`） | なし |
+| `OTEL_LOG_LEVEL` | SDK | なし（SDK の warn・error をどこにも出さない） | `warn`（D10 の回答 a） | Collector を有効にしたときだけ `warn`（D10 の回答 a） | なし |
+| `TELEMETRY_LOG_LEVEL` | api・worker・cron（`@repo/otel` に渡す） | `warn` | なし（`warn`） | なし（`warn`） | なし |
 | `OTEL_RESOURCE_ATTRIBUTES` | SDK | なし | `deployment.environment.name=local` | Collector を有効にしたときだけ `deployment.environment.name=<環境>` | なし |
 | `OTEL_TRACES_SAMPLER`・`OTEL_TRACES_SAMPLER_ARG` | SDK | `parentbased_always_on`（SDK の既定） | なし（全件） | Collector を有効にしたときだけ `parentbased_traceidratio`・dev `1.0`／prd `0.1`（D7 の回答 b） | なし |
 
@@ -477,4 +478,4 @@ ClickStack のローカル用のイメージは、1 GB の RAM と 1 コアを�
 
 > **推奨は a。** 送れていないことに気づけない（b）より、ログが増える方がよい。Collector が落ちるのはまれで、落ちたらタスクを入れ替えれば止まる。
 
-**回答**:
+**回答**: a（2026-12-29）
