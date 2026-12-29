@@ -6,34 +6,18 @@ import { type IGoogleOAuthClient } from "../client/google-oauth"
 import { AdminRepository, RefreshTokenRepository } from "../repository"
 
 import {
-  REFRESH_TTL_SECONDS,
+  type IssuedTokens,
+  issueTokens,
   refreshTokens,
-  type RefreshTokensSuccess,
   type RefreshVerifier,
   type TokenGenerators,
 } from "./auth-service"
 
-export type AuthenticateAdminSuccess = {
-  accessToken: string
+export type AuthenticateAdminSuccess = IssuedTokens & {
   admin: Admin
-  refreshToken: string
 }
 
 const DEV_ADMIN_EMAIL_DOMAIN = "@dev.local"
-
-/**
- * admin の access token と refresh token を発行し、refresh token の jti を有効期限（REFRESH_TTL_SECONDS）付きで保存する
- */
-const issueAdminTokens = async (
-  adminId: number,
-  repo: { refreshTokenRepository: RefreshTokenRepository },
-  deps: { tokenGenerators: TokenGenerators },
-): Promise<{ accessToken: string; refreshToken: string }> => {
-  const accessToken = deps.tokenGenerators.generateAccessToken(adminId)
-  const { jti, token: refreshToken } = deps.tokenGenerators.generateRefreshToken(adminId)
-  await repo.refreshTokenRepository.save(jti, adminId, REFRESH_TTL_SECONDS)
-  return { accessToken, refreshToken }
-}
 
 /**
  * Google の認可の code で admin を認証し、ログインの日時と Google のプロフィール（名前・画像）を記録して、トークンと admin を返す。
@@ -48,9 +32,6 @@ export const authenticateAdminWithGoogle = async (
 
   const googleUser = await deps.googleOAuthClient.getUserInfo(input.code, input.redirectUri)
   if (!googleUser.emailVerified) {
-    /**
-     * email は PII なのでログに出さず、googleId だけを出す
-     */
     logger.info("AdminAuthService: Google email is not verified", { googleId: googleUser.id })
     return err(forbiddenError("Google email is not verified"))
   }
@@ -60,9 +41,6 @@ export const authenticateAdminWithGoogle = async (
    * admin は事前登録制（admin:create コマンドで作る）なので、ここでは admins の行を作らない
    */
   if (!admin) {
-    /**
-     * email は PII なのでログに出さない
-     */
     logger.info("AdminAuthService: Google account is not an admin", { googleId: googleUser.id })
     return err(forbiddenError("Not an admin"))
   }
@@ -71,11 +49,7 @@ export const authenticateAdminWithGoogle = async (
     profile: { avatarUrl: googleUser.picture ?? null, name: googleUser.name },
     signedInAt: new Date(),
   })
-  const tokens = await issueAdminTokens(
-    admin.id,
-    { refreshTokenRepository: repo.refreshTokenRepository },
-    { tokenGenerators: deps.tokenGenerators },
-  )
+  const tokens = await issueTokens(admin.id, { refreshTokenRepository: repo.refreshTokenRepository }, { tokenGenerators: deps.tokenGenerators })
 
   logger.info("AdminAuthService: Admin signed in", { adminId: admin.id })
 
@@ -107,11 +81,7 @@ export const loginAsDevAdmin = async (
   }
 
   const signedInAdmin = await repo.adminRepository.recordSignIn(admin.id, { signedInAt: new Date() })
-  const tokens = await issueAdminTokens(
-    admin.id,
-    { refreshTokenRepository: repo.refreshTokenRepository },
-    { tokenGenerators: deps.tokenGenerators },
-  )
+  const tokens = await issueTokens(admin.id, { refreshTokenRepository: repo.refreshTokenRepository }, { tokenGenerators: deps.tokenGenerators })
 
   logger.info("AdminAuthService: dev-login success", { adminId: admin.id })
 
@@ -126,7 +96,7 @@ export const refreshAdminTokens = async (
   input: { refreshToken: string },
   repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
   deps: { refreshVerifier: RefreshVerifier; tokenGenerators: TokenGenerators },
-): Promise<Result<RefreshTokensSuccess>> => {
+): Promise<Result<IssuedTokens>> => {
   const payload = deps.refreshVerifier(input.refreshToken)
   /**
    * admins から消した admin が refresh のたびに期限を延ばして使い続けられないように、refreshTokens の前に admin が admins にいるかを確かめる

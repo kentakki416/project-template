@@ -60,7 +60,7 @@ export const createMemo = async (
   repo: { memoRepository: MemoRepository },
   deps: { eventTracker: EventTracker }
 ): Promise<Result<Memo>> => {
-  logger.debug("MemoService: Creating memo", { title: input.data.title })
+  logger.debug("MemoService: Creating memo")
   const memo = await repo.memoRepository.create(input.data)
   logger.debug("MemoService: Memo created", { id: memo.id })
 

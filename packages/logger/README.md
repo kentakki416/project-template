@@ -8,6 +8,7 @@ server-side app 共通のロガー。**ILogger インターフェース + 複数
 - [役割](#役割)
 - [使い方](#使い方)
   - [通常のログ出力](#通常のログ出力)
+  - [ログに残さないもの](#ログに残さないもの)
   - [テスト](#テスト)
 - [実装の選び方](#実装の選び方)
 
@@ -36,6 +37,10 @@ logger.info("user created", { userId: 42 })
 logger.warn("rate limit close", { remaining: 5 })
 logger.error("payment failed", { orderId: 100, error: e })
 ```
+
+### ログに残さないもの
+
+メールアドレス・氏名・ユーザーが入力した文章（メモのタイトルなど）は、metadata にもメッセージの文字列にも入れない。ログは外部のサービスに送られて保存され、後から消しにくいため。誰の記録かは ID（`userId`・`adminId`・Google のアカウントの ID）で示す。自動でマスクするのは metadata の機密キー（`password`・`token` など）の値だけで、`email` などほかのキーの値、メッセージの文字列、渡した error の message と stack はそのまま出る。ライブラリの error は、入力された値を message に入れることがある（drizzle-orm は、失敗したクエリのバインド値を入れる）。
 
 ### テスト
 

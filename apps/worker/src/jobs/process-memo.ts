@@ -22,6 +22,5 @@ export const processMemo = (
     logger.info("processMemo: processed", {
       jobId: message.id,
       memoId: memo.id,
-      title: memo.title,
     })
   }
