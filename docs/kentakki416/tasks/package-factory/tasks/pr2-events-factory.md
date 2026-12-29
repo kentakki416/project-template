@@ -39,7 +39,7 @@
 ```ts
 const eventTracker = createEventTracker(env.EVENT_TRACKER_TYPE === "queue"
   ? {
-    queue: createJobQueue<TrackEventJobData>({ queueName: TRACK_EVENT_QUEUE_NAME, redis, type: "bullmq" }),
+    queue: createJobQueue<TrackEventJobData>({ ...queueConnection, queueName: TRACK_EVENT_QUEUE_NAME }),
     type: "queue",
   }
   : { type: "none" })
