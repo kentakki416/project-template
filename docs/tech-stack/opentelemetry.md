@@ -10,6 +10,9 @@ api・worker・cron は [`@repo/otel`](../../packages/otel/README.md) で SDK �
 - [行動イベントとの違い](#行動イベントとの違い)
 - [挙動と注意点](#挙動と注意点)
   - [2 段で送る](#2-段で送る)
+  - [AWS では Collector をサイドカーに置く](#aws-では-collector-をサイドカーに置く)
+  - [トレースは Collector で間引く](#トレースは-collector-で間引く)
+  - [送り先に出す前に Collector でも値を伏せる](#送り先に出す前に-collector-でも値を伏せる)
   - [送れなくてもアプリは止まらない](#送れなくてもアプリは止まらない)
   - [終わるときは送り切ってから exit する](#終わるときは送り切ってから-exit-する)
   - [stdout のログに trace_id が付く](#stdout-のログに-trace_id-が付く)
@@ -27,13 +30,13 @@ api・worker・cron は [`@repo/otel`](../../packages/otel/README.md) で SDK �
 
 ```mermaid
 flowchart LR
-    app["api・worker・cron<br/>（OTel の SDK）"] -- "OTLP（HTTP）" --> col["Collector<br/>（ローカルは ClickStack の中）"]
+    app["api・worker・cron<br/>（OTel の SDK）"] -- "OTLP（HTTP）" --> col["Collector<br/>（ローカルは ClickStack の中、ECS はサイドカー）"]
     col -- "送り先ごとの形式" --> dst["送り先<br/>（ClickStack・Datadog・New Relic など）"]
     app -- "全レベルのログ" --> out[("stdout<br/>（AWS では CloudWatch Logs）")]
 ```
 
 ローカルは docker compose の ClickStack が受け取り、UI（`http://localhost:8090`）で見る。
-AWS では今は送り先を設定しておらず（`OTEL_EXPORTER_OTLP_ENDPOINT` が無い）、SDK を起動しない。
+AWS（ECS）では Collector をアプリのタスクのサイドカーとして置けるが、送り先が決まるまでどの環境でも無効にしている。そのため `OTEL_EXPORTER_OTLP_ENDPOINT` が無く、SDK を起動しない。
 
 ## 採用した理由
 
@@ -65,6 +68,37 @@ AWS では今は送り先を設定しておらず（`OTEL_EXPORTER_OTLP_ENDPOINT
 | Collector → 送り先 | 送り先の受け取りの上限と課金に合わせて束ね、失敗したら再送する | Collector の設定 |
 
 アプリから見た送り先は、いつも同じホストの Collector（`http://localhost:4318`）なので、送り先を替えてもアプリの側の設定は変えない。
+
+### AWS では Collector をサイドカーに置く
+
+ECS では、Collector をアプリと同じタスクのコンテナ（サイドカー）として置く。
+
+- アプリは同じタスクの `localhost:4318` に送るだけで済み、ローカルと同じ設定になる。Collector は `localhost` だけで待つので、タスクの外からは届かない
+- 送り先の URL・API キーは Collector のコンテナにだけ渡し、アプリには渡さない。送り先を替えるときは Collector の設定だけを変える
+- `localhost` への送信はすぐ終わるので、終わるときの送り切り（5 秒まで）に収まる。送り先への再送は Collector が受け持つ
+- タスクと一緒に増え、一緒に止まるので、常に動かすサービスが増えない。Collector を 1 つのサービスとして立てる形は、固定費とアプリからの経路が増えるので採らなかった
+
+代償は、タスクごとに Collector のメモリ（上限 100 MiB）を使うこと。Collector が止まっても、アプリは送るのに失敗するだけで動き続ける。
+有効にする手順は [`ecs-workload` の `otel_collector`](../../infra/terraform/aws/modules/ecs-workload/variables.tf) にある。
+
+### トレースは Collector で間引く
+
+Collector は、エラー（`ERROR` の span）を 1 つでも含むトレースを残し、ほかのトレースを環境ごとに決めた割合だけ残す。ヘルスチェック（`/api/health`・`/api/health/ready`）のトレースは捨てる。
+ローカルの ClickStack では間引かない。
+
+SDK では間引かない。SDK はリクエストの始まりで残すかを決めるので、後でエラーになったトレースも同じ割合で捨ててしまうため。
+そのぶん、アプリはすべてのリクエストのトレースを記録して送る（負荷は「[記録する分だけ CPU とメモリを使う](#記録する分だけ-cpu-とメモリを使う)」の、全件をトレースした場合になる）。
+
+Collector は、トレースの span がそろうのを最大 30 秒待ってから決める（root の span が届いたトレースは 1 秒で決める）。
+サイドカーは自分のタスクの span しか見ないので、api → worker のトレースで worker 側だけがエラーになると、worker の span は残るが、api の span は割合でしか残らない。
+エラーでないトレースは、すべてのサービスの Collector が同じ値で trace ID をハッシュして決めるので、api と worker でそろって残るか、そろって捨てられる。
+
+### 送り先に出す前に Collector でも値を伏せる
+
+Collector は、送り先に出す前に、span・ログ・メトリクスの属性とログの本文のうち、email・JWT・Bearer トークン・カード番号に当たる部分と、キーの名前に `password`・`token`・`secret`・`authorization`・`cookie` を含む属性の値を伏せる。外への HTTP の URL からは、クエリ文字列を消す。
+計装が作る値（span のイベントに残る例外のメッセージ・外への HTTP の URL など）のように、ロガーを通らない値にも効く。Collector を通らないローカル（ClickStack に直接送る）と stdout のログには効かない。
+
+カード番号は、Collector の正規表現では Luhn の検査ができないので、主なブランドの先頭の数字と桁数で見分ける。16 桁などの数字の ID を伏せることがあるが、観測のデータが読みにくくなるだけで、何も壊れない。
 
 ### 送れなくてもアプリは止まらない
 
