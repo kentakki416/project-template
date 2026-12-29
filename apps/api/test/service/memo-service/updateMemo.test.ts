@@ -1,8 +1,8 @@
 import { Memo } from "@repo/domain"
-import { FakeEventTracker } from "@repo/events"
 
 import { MemoRepository, UpdateMemoInput } from "../../../src/repository"
 import { updateMemo } from "../../../src/service/memo-service"
+import { FakeEventTracker } from "../../fake-event-tracker"
 
 const mockFindById = vi.fn<(_0: number) => Promise<Memo | null>>()
 const mockUpdate = vi.fn<(_0: number, _1: UpdateMemoInput) => Promise<Memo>>()

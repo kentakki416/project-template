@@ -1,7 +1,6 @@
-import { FakeEventTracker } from "@repo/events"
-
 import { MemoRepository } from "../../../src/repository"
 import { createMemo, deleteMemo, updateMemo } from "../../../src/service/memo-service"
+import { FakeEventTracker } from "../../fake-event-tracker"
 
 /**
  * ID 5 のメモを作る
@@ -80,7 +79,7 @@ describe("memo-service の行動イベント送出", () => {
      * service は track() を try/catch で包まない。
      *
      * 「分析イベントの失敗でユーザーのリクエストを失敗させない」という不変条件は
-     * **EventTracker の実装側が守る**（QueueEventTracker は内部で catch する。
+     * **EventTracker の実装側が守る**（queue に入れる実装は内部で catch する。
      * 検証は packages/events のテスト）。service まで防御的に書くと全呼び出しが
      * try/catch だらけになるため、契約で担保する方針にしている。
      *

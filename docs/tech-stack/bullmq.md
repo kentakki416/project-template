@@ -28,7 +28,7 @@ flowchart LR
 
 | Queue 名 | 積む側 | 処理 |
 | --- | --- | --- |
-| `track-event` | api（`@repo/events` の `QueueEventTracker`） | 行動イベントを ClickHouse に書き込む（[`clickhouse/`](./clickhouse/README.md)） |
+| `track-event` | api（`@repo/events` の `EventTracker`） | 行動イベントを ClickHouse に書き込む（[`clickhouse/`](./clickhouse/README.md)） |
 | `process-memo` | （サンプル。今は積む側が無い） | memo を読んでログに出す。通知などの処理に差し替える起点 |
 
 キューに積むのは「何をするか」のデータ（ペイロード）だけで、処理の中身は worker の `src/jobs/` に書く。
