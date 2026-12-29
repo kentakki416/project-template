@@ -10,10 +10,10 @@ api・worker・cron は [`@repo/otel`](../../packages/otel/README.md) で SDK �
 - [行動イベントとの違い](#行動イベントとの違い)
 - [挙動と注意点](#挙動と注意点)
   - [2 段で送る](#2-段で送る)
-  - [どの app のどのデプロイのデータかを resource で見分ける](#どの-app-のどのデプロイのデータかを-resource-で見分ける)
   - [送れなくてもアプリは止まらない](#送れなくてもアプリは止まらない)
   - [終わるときは送り切ってから exit する](#終わるときは送り切ってから-exit-する)
   - [stdout のログに trace_id が付く](#stdout-のログに-trace_id-が付く)
+  - [どの app のどのデプロイのデータかを resource で見分ける](#どの-app-のどのデプロイのデータかを-resource-で見分ける)
   - [記録する分だけ CPU とメモリを使う](#記録する分だけ-cpu-とメモリを使う)
   - [ローカルで worker thread を足すとき](#ローカルで-worker-thread-を足すとき)
 - [関連ドキュメント](#関連ドキュメント)
@@ -67,19 +67,6 @@ AWS では今は送り先を設定しておらず（`OTEL_EXPORTER_OTLP_ENDPOINT
 
 アプリから見た送り先は、いつも同じホストの Collector（`http://localhost:4318`）なので、送り先を替えてもアプリの側の設定は変えない。
 
-### どの app のどのデプロイのデータかを resource で見分ける
-
-トレース・ログ・メトリクスのすべてに、送り元を表す属性（resource）が付く。
-
-| 属性 | 値 | 入れるところ |
-|---|---|---|
-| `service.name` | `api`・`worker`・`cron` | 各 app の `instrumentation.ts` |
-| `service.version` | デプロイしたイメージのタグ（コミットの SHA の先頭 12 桁）。ローカルでは付かない | deploy の workflow が build arg で入れ、`SERVICE_VERSION` として読む |
-| `deployment.environment.name` | 環境の名前 | `OTEL_RESOURCE_ATTRIBUTES` |
-| `host.*`・`process.*`・`aws.ecs.*` など | 動いているホスト・プロセス・ECS のタスク | SDK が起動時に調べる |
-
-`service.version` で、デプロイの前後でエラーや所要時間が変わったかを比べる。`OTEL_RESOURCE_ATTRIBUTES` に同じ属性を書くと、そちらが優先する。
-
 ### 送れなくてもアプリは止まらない
 
 Collector が落ちている・受け取りを断るときは、SDK が数回再送し、それでも送れなければその分を捨てる。送信はリクエスト・ジョブの処理とは別に動くので、アプリは止まらず遅れもしない。
@@ -96,6 +83,19 @@ exit の直前に出した warn・error のログ（cron の失敗など）も�
 
 SDK を起動しているときは、pino・winston が stdout に出すログに `trace_id`・`span_id` が付く。送り先のトレースから、同じリクエストのログを引ける。
 SDK を起動しない環境では付かないので、ログをリクエストごとにまとめるには、今までどおり `requestId` を使う。
+
+### どの app のどのデプロイのデータかを resource で見分ける
+
+トレース・ログ・メトリクスのすべてに、送り元を表す属性（resource）が付く。
+
+| 属性 | 値 | 入れるところ |
+|---|---|---|
+| `service.name` | `api`・`worker`・`cron` | 各 app の `instrumentation.ts` |
+| `service.version` | デプロイしたイメージのタグ（コミットの SHA の先頭 12 桁）。ローカルでは付かない | deploy の workflow が build arg で入れ、`SERVICE_VERSION` として読む |
+| `deployment.environment.name` | 環境の名前 | `OTEL_RESOURCE_ATTRIBUTES` |
+| `host.*`・`process.*`・`aws.ecs.*` など | 動いているホスト・プロセス・ECS のタスク | SDK が起動時に調べる |
+
+`service.version` で、デプロイの前後でエラーや所要時間が変わったかを比べる。`OTEL_RESOURCE_ATTRIBUTES` に同じ属性を書くと、そちらが優先する。
 
 ### 記録する分だけ CPU とメモリを使う
 
