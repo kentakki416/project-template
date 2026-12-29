@@ -78,6 +78,10 @@ const adminRefreshTokenRepository = new IoRedisRefreshTokenRepository(redis, "ad
 
 const googleOAuthClient = new GoogleOAuthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET)
 
+const eventTracker: EventTracker = env.EVENT_TRACKER_TYPE === "queue"
+  ? new QueueEventTracker(new BullMQJobQueue(redis, TRACK_EVENT_QUEUE_NAME))
+  : new NoopEventTracker()
+
 const healthLivenessController = new HealthLivenessController()
 const healthReadinessController = new HealthReadinessController(databaseHealthRepository, redisHealthRepository)
 
@@ -87,6 +91,7 @@ const authGoogleController = new AuthGoogleController(
   refreshTokenRepository,
   transactionRunner,
   googleOAuthClient,
+  eventTracker,
 )
 const authRefreshController = new AuthRefreshController(refreshTokenRepository)
 const authLogoutController = new AuthLogoutController(refreshTokenRepository)
@@ -114,9 +119,6 @@ const adminAuthDevLoginController = process.env.NODE_ENV !== "production"
 
 const memoListController = new MemoListController(memoRepository)
 const memoDetailController = new MemoDetailController(memoRepository)
-const eventTracker: EventTracker = env.EVENT_TRACKER_TYPE === "queue"
-  ? new QueueEventTracker(new BullMQJobQueue(redis, TRACK_EVENT_QUEUE_NAME))
-  : new NoopEventTracker()
 
 const eventCreateController = new EventCreateController(eventTracker)
 

@@ -1,4 +1,5 @@
 import { User } from "@repo/domain"
+import { FakeEventTracker } from "@repo/events"
 
 import { GoogleUserInfo, IGoogleOAuthClient } from "../../../src/client/google-oauth"
 import {
@@ -64,136 +65,179 @@ const mockTokenGenerators = {
   generateRefreshToken: vi.fn((_userId: number) => ({ jti: "uuid-1", token: "refresh.jwt" })),
 }
 
+const eventTracker = new FakeEventTracker()
+
 const REDIRECT_URI = "http://localhost:3000/api/auth/callback/google"
 
 describe("authenticateWithGoogle", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    eventTracker.inputs.length = 0
   })
 
-  it("既存ユーザーの場合、isNewUser=false で Access/Refresh Token を発行する", async () => {
-    const mockGoogleUser: GoogleUserInfo = {
-      email: "test@example.com",
-      emailVerified: true,
-      id: "google-123",
-      name: "Test User",
-      picture: "https://example.com/avatar.jpg",
-    }
+  describe("正常系", () => {
+    it("既存ユーザーの場合、isNewUser=false で Access/Refresh Token を発行し、user_logged_in を 1 回送出する", async () => {
+      const mockGoogleUser: GoogleUserInfo = {
+        email: "test@example.com",
+        emailVerified: true,
+        id: "google-123",
+        name: "Test User",
+        picture: "https://example.com/avatar.jpg",
+      }
 
-    const mockExistingUser: User = {
-      avatarUrl: "https://example.com/avatar.jpg",
-      createdAt: new Date(),
-      email: "test@example.com",
-      id: 1,
-      name: "Test User",
-      updatedAt: new Date(),
-    }
+      const mockExistingUser: User = {
+        avatarUrl: "https://example.com/avatar.jpg",
+        createdAt: new Date(),
+        email: "test@example.com",
+        id: 1,
+        name: "Test User",
+        updatedAt: new Date(),
+      }
 
-    const mockExistingAccount: AuthAccountWithUser = {
-      createdAt: new Date(),
-      id: 1,
-      provider: "google",
-      providerAccountId: "google-123",
-      updatedAt: new Date(),
-      user: mockExistingUser,
-      userId: 1,
-    }
-
-    mockGetUserInfo.mockResolvedValue(mockGoogleUser)
-    mockFindByProvider.mockResolvedValue(mockExistingAccount)
-
-    const result = await authenticateWithGoogle(
-      { code: "auth-code", redirectUri: REDIRECT_URI },
-      mockRepository,
-      mockGoogleOAuthClient,
-      mockTokenGenerators
-    )
-
-    expect(result.ok).toBe(true)
-    if (result.ok) {
-      expect(result.value).toEqual({
-        accessToken: "access.jwt",
-        isNewUser: false,
-        refreshToken: "refresh.jwt",
-        user: mockExistingUser,
-      })
-    }
-    expect(mockGetUserInfo).toHaveBeenCalledWith("auth-code", REDIRECT_URI)
-    expect(mockTransactionRunner.run).not.toHaveBeenCalled()
-    expect(mockUserCreate).not.toHaveBeenCalled()
-    expect(mockAuthAccountCreate).not.toHaveBeenCalled()
-    expect(mockRefreshTokenSave).toHaveBeenCalledWith("uuid-1", 1, expect.any(Number))
-  })
-
-  it("新規ユーザーの場合、tx 内で User + AuthAccount を作成し Access/Refresh Token を発行する", async () => {
-    const mockGoogleUser: GoogleUserInfo = {
-      email: "newuser@example.com",
-      emailVerified: true,
-      id: "google-456",
-      name: "New User",
-      picture: "https://example.com/new-avatar.jpg",
-    }
-
-    const mockNewUser: User = {
-      avatarUrl: "https://example.com/new-avatar.jpg",
-      createdAt: new Date(),
-      email: "newuser@example.com",
-      id: 2,
-      name: "New User",
-      updatedAt: new Date(),
-    }
-
-    mockGetUserInfo.mockResolvedValue(mockGoogleUser)
-    mockFindByProvider.mockResolvedValue(null)
-    mockUserCreate.mockResolvedValue(mockNewUser)
-    mockAuthAccountCreate.mockResolvedValue(undefined)
-
-    const result = await authenticateWithGoogle(
-      { code: "auth-code", redirectUri: REDIRECT_URI },
-      mockRepository,
-      mockGoogleOAuthClient,
-      mockTokenGenerators
-    )
-
-    expect(result.ok).toBe(true)
-    if (result.ok) {
-      expect(result.value).toEqual({
-        accessToken: "access.jwt",
-        isNewUser: true,
-        refreshToken: "refresh.jwt",
-        user: mockNewUser,
-      })
-    }
-    expect(mockTransactionRunner.run).toHaveBeenCalledTimes(1)
-    expect(mockUserCreate).toHaveBeenCalledWith(
-      {
-        avatarUrl: "https://example.com/new-avatar.jpg",
-        email: "newuser@example.com",
-        name: "New User",
-      },
-      undefined,
-    )
-    expect(mockAuthAccountCreate).toHaveBeenCalledWith(
-      {
+      const mockExistingAccount: AuthAccountWithUser = {
+        createdAt: new Date(),
+        id: 1,
         provider: "google",
-        providerAccountId: "google-456",
-        userId: 2,
-      },
-      undefined,
-    )
-    expect(mockRefreshTokenSave).toHaveBeenCalledWith("uuid-1", 2, expect.any(Number))
+        providerAccountId: "google-123",
+        updatedAt: new Date(),
+        user: mockExistingUser,
+        userId: 1,
+      }
+
+      mockGetUserInfo.mockResolvedValue(mockGoogleUser)
+      mockFindByProvider.mockResolvedValue(mockExistingAccount)
+
+      const result = await authenticateWithGoogle(
+        { code: "auth-code", redirectUri: REDIRECT_URI },
+        mockRepository,
+        { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+      )
+
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.value).toEqual({
+          accessToken: "access.jwt",
+          isNewUser: false,
+          refreshToken: "refresh.jwt",
+          user: mockExistingUser,
+        })
+      }
+      expect(mockGetUserInfo).toHaveBeenCalledWith("auth-code", REDIRECT_URI)
+      expect(mockTransactionRunner.run).not.toHaveBeenCalled()
+      expect(mockUserCreate).not.toHaveBeenCalled()
+      expect(mockAuthAccountCreate).not.toHaveBeenCalled()
+      expect(mockRefreshTokenSave).toHaveBeenCalledWith("uuid-1", 1, expect.any(Number))
+      expect(eventTracker.inputs).toEqual([{ name: "user_logged_in", properties: {}, source: "api", userId: 1 }])
+    })
+
+    it("新規ユーザーの場合、tx 内で User + AuthAccount を作成し Access/Refresh Token を発行し、user_logged_in を 1 回送出する", async () => {
+      const mockGoogleUser: GoogleUserInfo = {
+        email: "newuser@example.com",
+        emailVerified: true,
+        id: "google-456",
+        name: "New User",
+        picture: "https://example.com/new-avatar.jpg",
+      }
+
+      const mockNewUser: User = {
+        avatarUrl: "https://example.com/new-avatar.jpg",
+        createdAt: new Date(),
+        email: "newuser@example.com",
+        id: 2,
+        name: "New User",
+        updatedAt: new Date(),
+      }
+
+      mockGetUserInfo.mockResolvedValue(mockGoogleUser)
+      mockFindByProvider.mockResolvedValue(null)
+      mockUserCreate.mockResolvedValue(mockNewUser)
+      mockAuthAccountCreate.mockResolvedValue(undefined)
+
+      const result = await authenticateWithGoogle(
+        { code: "auth-code", redirectUri: REDIRECT_URI },
+        mockRepository,
+        { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+      )
+
+      expect(result.ok).toBe(true)
+      if (result.ok) {
+        expect(result.value).toEqual({
+          accessToken: "access.jwt",
+          isNewUser: true,
+          refreshToken: "refresh.jwt",
+          user: mockNewUser,
+        })
+      }
+      expect(mockTransactionRunner.run).toHaveBeenCalledTimes(1)
+      expect(mockUserCreate).toHaveBeenCalledWith(
+        {
+          avatarUrl: "https://example.com/new-avatar.jpg",
+          email: "newuser@example.com",
+          name: "New User",
+        },
+        undefined,
+      )
+      expect(mockAuthAccountCreate).toHaveBeenCalledWith(
+        {
+          provider: "google",
+          providerAccountId: "google-456",
+          userId: 2,
+        },
+        undefined,
+      )
+      expect(mockRefreshTokenSave).toHaveBeenCalledWith("uuid-1", 2, expect.any(Number))
+      expect(eventTracker.inputs).toEqual([{ name: "user_logged_in", properties: {}, source: "api", userId: 2 }])
+    })
   })
 
-  it("Google 認証エラー時に例外が伝播する", async () => {
-    mockGetUserInfo.mockRejectedValue(new Error("network"))
+  describe("異常系", () => {
+    it("Google 認証エラー時に例外が伝播し、user_logged_in を送出しない", async () => {
+      mockGetUserInfo.mockRejectedValue(new Error("network"))
 
-    await expect(
-      authenticateWithGoogle(
-        { code: "invalid", redirectUri: REDIRECT_URI },
-        mockRepository,
-        mockGoogleOAuthClient,
-        mockTokenGenerators
-      )
-    ).rejects.toThrow()
+      await expect(
+        authenticateWithGoogle(
+          { code: "invalid", redirectUri: REDIRECT_URI },
+          mockRepository,
+          { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+        )
+      ).rejects.toThrow()
+      expect(eventTracker.inputs).toHaveLength(0)
+    })
+
+    it("refresh token の保存が失敗したとき、例外が伝播し、user_logged_in を送出しない", async () => {
+      mockGetUserInfo.mockResolvedValue({
+        email: "test@example.com",
+        emailVerified: true,
+        id: "google-123",
+        name: "Test User",
+        picture: "https://example.com/avatar.jpg",
+      })
+      mockFindByProvider.mockResolvedValue({
+        createdAt: new Date(),
+        id: 1,
+        provider: "google",
+        providerAccountId: "google-123",
+        updatedAt: new Date(),
+        user: {
+          avatarUrl: "https://example.com/avatar.jpg",
+          createdAt: new Date(),
+          email: "test@example.com",
+          id: 1,
+          name: "Test User",
+          updatedAt: new Date(),
+        },
+        userId: 1,
+      })
+      mockRefreshTokenSave.mockRejectedValueOnce(new Error("redis down"))
+
+      await expect(
+        authenticateWithGoogle(
+          { code: "auth-code", redirectUri: REDIRECT_URI },
+          mockRepository,
+          { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+        )
+      ).rejects.toThrow()
+      expect(eventTracker.inputs).toHaveLength(0)
+    })
   })
 })

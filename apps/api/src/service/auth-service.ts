@@ -1,5 +1,6 @@
 import { User } from "@repo/domain"
 import { err, notFoundError, ok, Result, unauthorizedError } from "@repo/errors"
+import type { EventTracker } from "@repo/events"
 import { logger } from "@repo/logger"
 
 import { type IGoogleOAuthClient, GoogleUserInfo } from "../client/google-oauth"
@@ -33,17 +34,17 @@ export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
 
 /**
  * Google の認可の code でユーザーを認証し、access token・refresh token を発行して返す。Google のアカウントが未登録なら、
- * ユーザーとログイン方法（`auth_accounts` テーブルの行）を 1 つのトランザクションで作り、isNewUser を true にする
+ * ユーザーとログイン方法（`auth_accounts` テーブルの行）を 1 つのトランザクションで作り、isNewUser を true にする。
+ * ログインできたら、行動イベント `user_logged_in` を送出する
  */
 export const authenticateWithGoogle = async (
   input: { code: string; redirectUri: string },
   repo: Repositories,
-  googleAuthClient: IGoogleOAuthClient,
-  tokenGenerators: TokenGenerators
+  deps: { eventTracker: EventTracker; googleAuthClient: IGoogleOAuthClient; tokenGenerators: TokenGenerators }
 ): Promise<Result<AuthenticateWithGoogleSuccess>> => {
   logger.info("AuthService: Starting Google authentication")
 
-  const googleUser: GoogleUserInfo = await googleAuthClient.getUserInfo(input.code, input.redirectUri)
+  const googleUser: GoogleUserInfo = await deps.googleAuthClient.getUserInfo(input.code, input.redirectUri)
   /**
    * email (PII) はログに残さず、突合に必要な googleId のみ出力する。
    */
@@ -87,11 +88,13 @@ export const authenticateWithGoogle = async (
     logger.info("AuthService: New user created", { userId: user.id })
   }
 
-  const accessToken = tokenGenerators.generateAccessToken(user.id)
-  const { jti, token: refreshToken } = tokenGenerators.generateRefreshToken(user.id)
+  const accessToken = deps.tokenGenerators.generateAccessToken(user.id)
+  const { jti, token: refreshToken } = deps.tokenGenerators.generateRefreshToken(user.id)
   await repo.refreshTokenRepository.save(jti, user.id, REFRESH_TTL_SECONDS)
 
   logger.debug("AuthService: Tokens issued", { userId: user.id })
+
+  deps.eventTracker.track({ name: "user_logged_in", properties: {}, source: "api", userId: user.id })
 
   return ok({
     accessToken,

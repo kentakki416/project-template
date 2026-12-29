@@ -4,4 +4,10 @@
  */
 export const CLIENT_REPORTABLE_EVENT_NAMES = ["memo_viewed"] as const
 
-export const EVENT_NAMES = [...CLIENT_REPORTABLE_EVENT_NAMES, "memo_created", "memo_deleted", "memo_updated"] as const
+export const EVENT_NAMES = [
+  ...CLIENT_REPORTABLE_EVENT_NAMES,
+  "memo_created",
+  "memo_deleted",
+  "memo_updated",
+  "user_logged_in",
+] as const

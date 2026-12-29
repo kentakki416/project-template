@@ -119,7 +119,7 @@ describe("POST /api/events", () => {
       expect(eventTracker.inputs).toHaveLength(0)
     })
 
-    it.each(["memo_created", "memo_deleted", "memo_updated"])("server が記録するイベント名（%s）の場合 400 を返す", async (name) => {
+    it.each(["memo_created", "memo_deleted", "memo_updated", "user_logged_in"])("server が記録するイベント名（%s）の場合 400 を返す", async (name) => {
       const { token } = await createTestUser()
 
       const res = await request(app)
