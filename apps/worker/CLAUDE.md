@@ -4,9 +4,9 @@ BullMQ からジョブを取り出して処理する常駐型 worker。本番は
 
 ## 設計の核: Queue 実装を差し替え可能にする
 
-**ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq/` と `src/index.ts`（Redis 接続を作る箇所）だけ。
+**ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq/` だけで、worker は `src/index.ts` で作った `QueueConnection`（queue の実装の `type` と、その実装がつなぐ client）を、`@repo/queue` の factory（`createJobConsumer`・`createJobCountsRecorder`）に渡して作る。
 
-SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ `JobQueue<T>` を実装した別クラスを足し、`src/index.ts` の結線を差し替えるだけで、ジョブハンドラは無変更で済む。
+SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ interface の実装を足して factory の `type` を増やし、`src/index.ts` の `QueueConnection` を替えるだけで、`src/workers/` とジョブハンドラは無変更で済む。積む側（api）の `QueueConnection` も同じ PR で替える。実装が違うと、積んだジョブを誰も取り出さない。
 
 ## 含まれる Worker
 
@@ -27,9 +27,9 @@ pnpm test   # Vitest（DB / Redis を mock するので DB / Redis 不要）
 参考実装: `src/jobs/process-memo.ts` / `src/workers/process-memo-worker.ts` / `src/index.ts`。
 
 - **`jobs/<name>.ts`**: 純粋関数（`(repo) => JobProcessor<T>` の factory）。**BullMQ や ioredis を直接 import しない**
-- **`workers/<name>-worker.ts`**: Queue 実装とジョブハンドラを結線するだけ。Queue 実装を切り替えるときの唯一の差分対象
+- **`workers/<name>-worker.ts`**: `src/index.ts` から受け取った `QueueConnection` を `@repo/queue` の `createJobConsumer` に渡し、ジョブハンドラを結線するだけ。どの queue の実装かは知らない
 - **`repository/`**: interface は `repository/<name>.ts`、DB の実装は `repository/drizzle/`。interface の引数・戻り値は、`@repo/domain` の型か、それから `Pick` / `Omit` で作った型にする。domain に無い項目だけの入力（更新の入力など）と素の値（id などの数値・文字列）は、その場で書いてよい。書き込み先が形を決めるもの（ClickHouse に入れる行など）は外部が決める形で、domain の型から作らずに書き込み先に合わせて書く（置き場所はルートの `CLAUDE.md` の「型の置き場所」）。Drizzle の型は実装クラスの内側に閉じる（`@repo/eslint-config/db-boundary` が lint で強制。限界は `packages/eslint-config/README.md`）
-- **`src/index.ts`**: 接続生成 → Repository インスタンス化 → Worker 起動 → graceful shutdown 登録。**どのデータウェアハウスを使うかを決めるのはここだけ**（`createDataWarehouse({ type: "clickhouse", ... })`）
+- **`src/index.ts`**: 接続生成 → Repository インスタンス化 → Worker 起動 → graceful shutdown 登録。**どのデータウェアハウスと queue の実装を使うかを決めるのはここだけ**（`createDataWarehouse({ type: "clickhouse", ... })`・`QueueConnection` の `type`）
 
 Repository の interface は api / cron と意図的に分離する（各 app が必要な操作だけを持つ。共有すると不要なメソッドが漏れる）。一方、業務が決める形の型は `@repo/domain` で共有する。
 
@@ -64,7 +64,7 @@ BullMQ の stalled 検出 / リトライ / ECS deploy 時の SIGKILL で **同�
 
 ### データウェアハウスを持たない環境
 
-`DATA_WAREHOUSE_TYPE=none` にすると `NoopDataWarehouse` が DI され、行動イベントの
+`DATA_WAREHOUSE_TYPE=none` にすると何も書き込まない実装が DI され、行動イベントの
 insert がスキップされる（ジョブは成功扱いで completed になる）。AWS では Terraform の
 `enable_data_warehouse = false` の環境（既定は dev / min）がこの設定になる。分析価値の無い環境の
 ために ClickHouse を持たないための逃げ道。
@@ -79,8 +79,8 @@ insert がスキップされる（ジョブは成功扱いで completed にな�
 
 1. `packages/queue/src/jobs/<name>.ts` に queue 名と Job 型を定義し、`jobs/index.ts` で re-export
 2. `src/jobs/<name>.ts` に純粋ハンドラを書く（`@repo/queue` の型だけ import）
-3. `src/workers/<name>-worker.ts` で `startBullMQWorker` と結線する
+3. `src/workers/<name>-worker.ts` で、受け取った `QueueConnection` を `createJobConsumer` に渡して結線する
 4. `src/index.ts` の `consumers` 配列に追加する
 5. `src/const/index.ts` の `QUEUE_NAMES` に queue 名を足す。この一覧の queue だけ、状態ごとのジョブの数（滞留）をメトリクスに記録する。トレースとジョブの完了数・失敗数は `@repo/queue` が記録するので、ほかに足すものは無い
 
-enqueue 側（api 等）は `BullMQJobQueue` を作って `enqueue(data)` するだけ。
+enqueue 側（api 等）は `createJobQueue` で作って `enqueue(data)` するだけ。

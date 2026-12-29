@@ -22,7 +22,7 @@ Redis をバックエンドにしたジョブキュー。api / cron が積んだ
 ```mermaid
 flowchart LR
     P["api / cron<br/>JobQueue.enqueue"] -->|ジョブを積む| R[(Redis)]
-    R -->|取り出す| W["worker<br/>startBullMQWorker"]
+    R -->|取り出す| W["worker<br/>createJobConsumer"]
     W --> H["ジョブハンドラ<br/>JobProcessor"]
 ```
 
@@ -125,20 +125,18 @@ sequenceDiagram
 | `bullmq.jobs.failed` | 最終的に失敗したジョブの数。リトライに回る失敗は数えない | worker |
 | `bullmq.jobs.delayed`・`bullmq.jobs.retried` | リトライに回ったジョブの数。間隔を空けるリトライ（[既定の設定](#失敗とリトライ)はこちら）は `delayed`、すぐやり直すリトライは `retried` に数える | worker |
 | `bullmq.job.duration` | 1 回の処理にかかった時間（ms） | worker |
-| `bullmq.queue.jobs` | queue の状態（waiting・active・delayed・failed など）ごとのジョブの数。滞留に気付くため | worker（`startJobCountsRecorder` が 30 秒ごとに Redis に問い合わせる） |
+| `bullmq.queue.jobs` | queue の状態（waiting・active・delayed・failed など）ごとのジョブの数。滞留に気付くため | worker（`createJobCountsRecorder` で作った記録が、30 秒ごとに Redis に問い合わせる） |
 
 どのメトリクスにも、queue の名前（`bullmq.queue.name`）が付く。
 
 ## 差し替えられるようにしている
 
 producer もジョブハンドラも `@repo/queue` の interface だけを知っていて、BullMQ に依存するのは
-`packages/queue/src/bullmq/` と、Queue / Worker を作る各 app の生成箇所だけ（[`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)）。
-SQS / Cloud Tasks / pg-boss などに移るときは、同じ interface の実装を足して生成箇所を差し替えれば、ジョブハンドラは変えずに済む。
+`packages/queue/src/bullmq/` だけ。app は起動の処理で、使う実装の `type` と client の組（`QueueConnection`）を 1 つ作り、`@repo/queue` の factory に渡す
+（factory の分け方は [`packages/queue/README.md`](../../packages/queue/README.md)）。
+SQS / Cloud Tasks / pg-boss などに移るときは、package に同じ interface の実装を足して factory の `type` を増やし、
+積む側と処理する側の各 app の `QueueConnection` を同じ PR で替えれば、ジョブハンドラは変えずに済む。
 その実装でも、`jobId` による重複の防止と at-least-once の前提が同じになるかを確かめる。
-
-**Factory ではなく Strategy にしている。** producer（enqueue）と consumer（取り出し）で生成の仕方が違い、
-必要なクライアントも実装ごとに Redis / SQS / Cloud Tasks とばらばら。1 つの生成関数にまとめると無理が出るので、
-生成は各 app の `src/index.ts` に任せ、使う側を interface に依存させている。
 
 ## 関連ドキュメント
 
