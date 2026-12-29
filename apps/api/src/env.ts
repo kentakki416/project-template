@@ -48,9 +48,21 @@ const apiEnvSchema = z.object({
 
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
+
+  OTEL_SDK_DISABLED: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .default("false"),
+
   PORT: z.coerce.number().int().positive().default(8080),
 
   REDIS_URL: z.string().url().optional(),
+
+  /**
+   * OTLP で送るアプリのログの最低のレベル。stdout に出すログと、SDK 自身のログ（`OTEL_LOG_LEVEL`）には効かない
+   */
+  TELEMETRY_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("warn"),
 })
   /**
    * JWT の鍵 4 つが 1 つでも同じ値なら起動を止める。写し間違えると、
