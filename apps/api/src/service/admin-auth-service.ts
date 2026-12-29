@@ -89,7 +89,7 @@ export const authenticateAdminWithGoogle = async (
 
 /**
  * email のドメインが @dev.local の admin に Google を通さずにログインし、ログインの日時を記録して、トークンと admin を返す。
- * email が @dev.local で終わらないか、admins に登録されていなければ 404
+ * email が @dev.local で終わらないか、`admins` テーブルに無ければ 404
  */
 export const loginAsDevAdmin = async (
   input: { email: string },
@@ -124,8 +124,8 @@ export const loginAsDevAdmin = async (
 }
 
 /**
- * admin の refresh token を、新しい access token・refresh token に取り替えて返す。token の admin が `admins` テーブルに居なければ、
- * その refresh token の記録を消して 401 を返す
+ * admin の refresh token を、新しい access token・refresh token に取り替えて返す。token を検証できないか失効していれば 401 を返す。
+ * token の admin が `admins` テーブルに居なければ、その refresh token の記録を消して 401 を返す
  */
 export const refreshAdminTokens = async (
   input: { refreshToken: string },

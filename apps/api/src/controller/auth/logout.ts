@@ -13,7 +13,7 @@ export class AuthLogoutController {
   constructor(private _repo: { refreshTokenRepository: RefreshTokenRepository }) {}
 
   /**
-   * ユーザーの refresh token を失効させる（Redis から消す）。検証できない token でも 200 を返す
+   * ユーザーの refresh token を失効させる。検証できない token でも 200 を返す
    */
   public async execute(req: Request, res: Response) {
     logger.info("AuthLogoutController: Logging out")

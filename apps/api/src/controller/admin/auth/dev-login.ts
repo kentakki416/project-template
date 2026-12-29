@@ -13,7 +13,7 @@ export class AdminAuthDevLoginController {
   constructor(private _repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository }) {}
 
   /**
-   * 開発用に、`@dev.local` の admin として Google を通さずにログインし、admin の access token・refresh token と admin の情報を返す。production では 404 を返す
+   * 開発用に、`@dev.local` の admin として Google を通さずにログインし、admin の access token・refresh token と admin の情報を返す。email が `@dev.local` で終わらないか、`admins` テーブルに無いとき、production では 404 を返す
    */
   public async execute(req: Request, res: Response) {
     /**
