@@ -63,6 +63,7 @@ context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
   - `close` の後は記録されず、Redis の接続が残らない
 - 異常系
   - tracer provider を登録しないとき（SDK が起動していないとき）も、積む・処理するが今までどおり動く
+  - deploy の入れ替わりの間を想定し、`telemetry` を渡した Queue で積んだジョブを `telemetry` を渡さない Worker で処理でき、逆の組み合わせでも処理できる
   - ジョブが失敗したとき、処理の span が error の状態になる
 
 手で確かめること（ローカルの ClickStack）

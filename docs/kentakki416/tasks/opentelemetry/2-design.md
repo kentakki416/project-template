@@ -161,6 +161,18 @@ sequenceDiagram
 | キューをディスクに置くか | 置かない。Fargate のディスクはタスクと一緒に消え、次のタスクが続きを送れないため（「やらないこと」） |
 | Collector の送信の失敗に気づく方法 | Collector の stdout（CloudWatch Logs の `otel-collector` の stream）に失敗のログが出る。Collector 自身のメトリクスはどこにも送らない（「やらないこと」） |
 
+### デプロイの順番
+
+| 場面 | 順番の依存 | 扱い |
+|---|---|---|
+| タスクの中（アプリと Collector） | Collector を先に起動し、アプリを先に止める | `dependsOn` で決まる（「AWS（ECS の Collector のサイドカー）」「アプリ → Collector の送り方」） |
+| PR 2（BullMQ 6） | deploy は worker → api の順なので、v6 の worker が v5 の api の積んだジョブを処理する。戻すときは逆に、v5 の worker が v6 の api の積んだジョブを処理する | 両方の組み合わせを PR 2 で確かめる |
+| PR 4（bullmq-otel） | 入れ替わりの間は、telemetry の無い worker が telemetry つきのジョブを処理する（逆もある） | どちらの順でも壊れない。入れ替わりの間のトレースはつながらないだけ。PR 4 で確かめる |
+| PR 5（`user_logged_in`） | api が先に新しいイベント名を積む | worker はイベント名を検証せず、ClickHouse の `event_name` カラムは `String` なので、どちらの順でもよい |
+| PR 1・3 | なし | 計装は env が無いと起動しないので、AWS では何も変わらない |
+| PR 6（Collector の module） | `enabled = false` なら task definition に差分が出ないので、順番は無い | 差分が出ないことを `terraform plan` で確かめる（差分が出ると、cron が `:latest` のイメージで動く） |
+| 送り先を決めて有効にするとき | `terraform apply` → deploy の順で、間に cron を走らせない | 「送り先を決めたときにすること」の 4 |
+
 ### 負荷
 
 - **送る回数は少ない。** トレースは 5 秒ごと（か 512 件ごと）、ログは warn・error があるときだけ 1 秒ごと、メトリクスは 60 秒ごとに、まとめて `localhost` に送る。1 プロセスから数秒に 1 回ほどの HTTP リクエストになる
@@ -269,7 +281,7 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 1. Collector の設定のテンプレートの `exporters` に、送り先の exporter を書く。OTLP を受ける送り先は `otlphttp`（URL と認証のヘッダ）、独自の受け口の送り先は contrib の専用の exporter（`datadog`・`clickhouse` など）を使う。`sending_queue` の `batch` と `retry_on_failure` を、送り先の上限と課金に合わせて決める
 2. 送り先の API キーを Secrets Manager に置き、Collector のコンテナに secret として渡す。設定の中では `${env:<変数名>}` で読む
 3. `service.pipelines` の traces・metrics・logs の exporters を `debug` から送り先に替える
-4. 送る環境の `otel_collector.enabled` を `true` にし、`traces_sampler_ratio` を送り先の課金に合わせて見直す
+4. 送る環境の `otel_collector.enabled` を `true` にし、`traces_sampler_ratio` を送り先の課金に合わせて見直す。`terraform apply` の後、cron の次の実行より前に deploy を流す。Terraform が作る cron の task definition は `:latest` のイメージを指し（deploy は `:latest` を push しない）、Scheduler は family の最新の revision で起動するため、deploy までの間に cron が正しいイメージで動かない（1-research.md の Terraform が task definition を変えたとき）。api・worker は、次の deploy から Collector つきで動く
 5. CloudWatch Logs への stdout を残すかを決める（「やらないこと」）
 6. NAT Gateway を通る量を見積もる。NAT Gateway の課金は送る道具（OTel・dd-trace など）に依らず、通った量で決まる。今は VPC endpoint が無く、CloudWatch Logs へのログも NAT Gateway を通っている。量が多ければ、送り先が PrivateLink（VPC の interface endpoint）に対応しているかを確かめ、NAT Gateway を通さずに送るかを決める
 

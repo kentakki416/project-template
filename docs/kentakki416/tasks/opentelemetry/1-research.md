@@ -114,8 +114,9 @@
 | ECS のタスクから外への通信（dev・prd） | タスクは private subnet にあり、NAT Gateway を通って外に出る。`ecs` の security group は、外向きの通信をすべて許している | C57 |
 | ECS のタスクから外への通信（min） | NAT Gateway は無い。タスクに public IP を付けて、直接外に出る。外向きの通信をすべて許している | C58 |
 | ECS の task definition の `network_mode` | `awsvpc`。同じタスクのコンテナは同じネットワークを使うので、`localhost` で互いに届く | C59 |
+| Terraform が task definition を変えたとき | Terraform の task definition のイメージは `:latest` だが、deploy はコミットの SHA のタグだけを push し、`:latest` を push しない。api・worker のサービスは task definition の変更を無視し、次の deploy が family の最新の revision（Terraform が作ったもの）を読んでイメージだけを差し替える。cron の Scheduler は family の名前で起動するので、Terraform が作った revision（`:latest`）を次の実行からそのまま使う。コードから読んだことで、動かして確かめてはいない | C60 |
 
-<details><summary>コード（28 件）</summary>
+<details><summary>コード（29 件）</summary>
 
 | # | 場所 | 何をしているか |
 |---|---|---|
@@ -147,6 +148,7 @@
 | C57 | `infra/terraform/aws/env/dev/main.tf:57`, `:153`、`infra/terraform/aws/env/prd/main.tf:60`, `:166` | NAT Gateway を作り、`ecs` の security group の外向きをすべて許す |
 | C58 | `infra/terraform/aws/env/min/main.tf:45`, `:64`, `:316` | NAT Gateway を作らず、`ecs` の外向きを許し、タスクに public IP を付ける |
 | C59 | `infra/terraform/aws/modules/ecs-workload/main.tf:24` | task definition の `network_mode = "awsvpc"` |
+| C60 | `infra/terraform/aws/env/dev/main.tf:610`, `:738`、`.github/workflows/deploy-aws-dev.yml:124`, `:308`, `:397`、`infra/terraform/aws/modules/ecs-schedule-task/main.tf:80`, `:101`、`infra/terraform/aws/modules/ecs-workload/main.tf:185` | Terraform のイメージの `:latest`、deploy の SHA のタグと family からの読み込み、Scheduler の family の指定、サービスの `ignore_changes` |
 
 </details>
 

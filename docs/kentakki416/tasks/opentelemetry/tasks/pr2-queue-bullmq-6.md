@@ -28,4 +28,5 @@
 
 - `packages/queue` のテスト（実 Redis）が通る
 - ローカルでメモを作ると、ClickHouse の `events` テーブルに `memo_created` の行が入る
+- 戻すときに備えて、v6 で積んだジョブを v5 の worker が処理できる: この PR の worker を止めた状態でこの PR の api から積み、main の worker を起動して、ClickHouse に入ることを確かめる。処理できなければ、戻すときの順番（api を先に戻す）を PR に書く
 - v5 で積んだジョブを v6 の worker が処理できる: main の worker を止めた状態で api からジョブを積み（Redis の `bull:track-event:wait` に残っていることを確かめる）、この PR の worker を起動して、ClickHouse に入ることを確かめる

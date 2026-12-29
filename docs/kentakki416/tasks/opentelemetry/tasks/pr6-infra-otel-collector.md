@@ -70,7 +70,7 @@ container_definitions = jsonencode(concat(
 
 ## 動作確認
 
-- `terraform plan`（dev・prd・min）で、ECS の task definition に差分が出ない（`enabled = false`）
+- `terraform plan`（dev・prd・min）で、ECS の task definition に差分が出ない（`enabled = false`）。差分が出ると、apply したときに Terraform の `:latest` のイメージで新しい revision ができ、cron が次の実行からそれで動くので、差分が消えるまで apply しない
 - dev で、手元だけ `ecs_api` の `otel_collector.enabled` を true にして `terraform plan` し、次を確かめてから戻す（コミットしない）
   - task definition のコンテナが 2 つで、アプリが `[0]`、Collector が `[1]`
   - アプリの `environment` に OTel の 5 つの env があり、`dependsOn` が Collector の `START`
@@ -78,4 +78,4 @@ container_definitions = jsonencode(concat(
   - `OTEL_COLLECTOR_CONFIG` の YAML を手元で `otelcol-contrib validate --config=<ファイル>`（同じ版のイメージを `docker run` する）に通すと、エラーにならない
 - `enabled = true` で `environment_name` を渡さないと、`terraform plan` が validation で止まる。`traces_sampler_ratio = 1.5` でも止まる（境界値として `0` と `1` は通る）
 - deploy の workflow は変えない。cron は `containerDefinitions[0]` の image を書き換え、api・worker はコンテナ名を指定して書き換えるので、Collector を足してもアプリの image だけが変わる（task definition を JSON にして、workflow の jq と同じ式を手元で当てて確かめる）
-- ECS のサービスは task definition の変更を無視する設定（`ignore_changes = [task_definition]`）なので、有効にしたときにサービスに反映されるのは次の deploy から、と module の README に書く
+- module の README に、有効にするときの順番を書く: `terraform apply` の後、cron の次の実行より前に deploy を流す（cron の Scheduler は family の最新の revision で起動し、Terraform の revision は `:latest` を指すため）。api・worker のサービスは task definition の変更を無視するので、Collector が動くのは次の deploy から
