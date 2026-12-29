@@ -12,6 +12,11 @@
 6. ローカルで、トレース・メトリクス・ログを画面で見られる
 7. OTel の送出に失敗しても、リクエスト・ジョブ・タスクは失敗しない
 8. 行動イベント（`@repo/events`）は OTel に載せず、今の経路（BullMQ → worker → ClickHouse）のままにする
+9. web・admin（Next.js のサーバー側）がトレースを OTLP で送り、api へのリクエストを同じトレースにつなぐ（R4 の回答）
+10. min（Lambda）の api では OTel を動かさない。Cloudflare に移すかが決まってから考える（R3 の回答）
+11. メトリクスとして、HTTP・DB・Redis の数と所要時間、Node のランタイム、ジョブの処理数・失敗数・キューの滞留、業務の数を取れる（R5 の回答）
+12. dev・prd の ECS では、アプリの横に置いた Collector を通して送り、送り先を Collector の設定だけで替えられる（R2 の回答）
+13. 送り先が決まるまで、AWS の環境から外部へは送らない（R1 の回答）
 
 <details><summary>元の文</summary>
 
@@ -20,6 +25,12 @@
 > おっけい、それで設計して
 
 > lambdaはワンチャンcloudflareに移動する可能性がありますよ
+
+> R1はa / R2はa / R3はa / R4はb / R4は一旦、a,b,c全て
+> また、バージョンは全てあげて問題ないです。コンテナの並び順も推奨でOK
+> ローカルのclickstackが被るならapiを8000とかにしても良いです。
+
+（2 つ目の「R4」は R5 への回答と読んだ）
 
 「それで」は、直前の回答で示した次の方針を指す（回答の要約）。
 
@@ -155,6 +166,15 @@ flowchart LR
 | ECS（Fargate） | — | Collector はサイドカーのコンテナとして task definition に足す（AWS Distro for OpenTelemetry の例） | C37 |
 | ClickStack | 未導入 | ローカル用の 1 コンテナ版（`clickstack-local`）に Collector・ClickHouse・UI が入る。UI は 8080、OTLP は 4317（gRPC）・4318（HTTP）。認証なし・設定は残らない。1 GB の RAM・1 コアを推奨 | C38 |
 | Cloudflare Workers | — | 基盤がトレースとログを OTel の形で、外部の OTLP の送り先に出せる（wrangler の `observability.traces`・`observability.logs` の `destinations`。`head_sampling_rate` で間引く）。メトリクスを出す設定は見当たらない（未確認） | C39 |
+| BullMQ 6 | 未導入（R の回答の後に調べた） | v5 からの破壊的な変更は、古い繰り返しジョブの API（`Queue.add` の `repeat`・`getRepeatableJobs` など）を消して Job Scheduler に寄せたこと。v6 は Redis に古い繰り返しジョブが残っているとエラーにする。このリポジトリのコードは `repeat`・`getRepeatableJobs`・`upsertJobScheduler` を使っていない（コード検索） | C40 |
+| bullmq-otel のメトリクス | 未導入 | `new BullMQOtel({ enableMetrics: true })` で、ジョブの完了数・失敗数・処理時間（`bullmq.job.duration`）を記録する。キューの状態ごとのジョブ数（`bullmq.queue.jobs`）は `queue.recordJobCountsMetric()` を呼んだときに記録する | C41 |
+| Next.js | 16.2.6 | `src/instrumentation.ts` の `register()` がサーバーの起動時に 1 回呼ばれる。`@vercel/otel` の `registerOTel` で計装する | C42 |
+| `@vercel/otel` | 未導入 | 既定で fetch を計装する。trace の情報（W3C Trace Context）を付けて送るのは、既定では Vercel のデプロイの URL だけで、ほかの URL は `propagateContextUrls` に書く必要がある。`OTEL_SDK_DISABLED` が真なら何も登録しない。送り先は `OTEL_EXPORTER_OTLP_ENDPOINT` + `/v1/traces`（http/protobuf）。Node と Edge のどちらでも動く | C43 |
+| winston | 3.19.0 | `@opentelemetry/instrumentation-winston` の対象は `>=1 <4`。pino と同じく `trace_id`・`span_id`・`trace_flags` を足す。Logs SDK に送るには `@opentelemetry/winston-transport` も要る | C44 |
+| `@opentelemetry/instrumentation-runtime-node` | 未導入 | イベントループの遅れ・利用率、GC の時間、ヒープの使用量などのメトリクスを出す | C45 |
+| OpenTelemetry Collector | 未導入 | `--config=env:<変数名>` で、設定の YAML をまるごと環境変数から読める。YAML の中の `${env:VAR}` も環境変数に置き換わる。`debug` exporter は `verbosity: basic` で件数だけを出す。contrib のイメージは Docker Hub（`otel/opentelemetry-collector-contrib`）と GHCR（`ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib`）にある | C46, C47 |
+| Node のリリースの予定 | — | 22: 2027-04-30 まで（Maintenance）、24: 2028-04-30 まで（2026-10-20 から Maintenance）、26: 2029-04-30 まで（2026-10-28 から Active LTS） | C48 |
+| tsx の先読み | 4.21.0 | テストで確認: `tsx --require ./pre.ts main.ts` と `tsx watch --require ./pre.ts main.ts` では、`pre.ts` が同じプロセスで 2 回実行された（`main.ts` より前に 1 回、もう 1 回）。`tsx --import ./pre.ts main.ts` では 1 回だけで、`main.ts` より前だった。`node --require ./pre.js main.js`（JS）では 1 回だけで、`main.js` より前だった | テストで確認 |
 
 <details><summary>ドキュメント・パッケージ（14 件）</summary>
 
@@ -174,6 +194,15 @@ flowchart LR
 | C37 | https://docs.aws.amazon.com/AmazonECS/latest/developerguide/application-metrics-cloudwatch.html | ECS の task definition に Collector のサイドカーを足す例 |
 | C38 | https://github.com/clickhouse/clickstack/blob/main/LOCAL.md、https://github.com/clickhouse/clickstack/blob/main/DEPLOY.md | ローカル用のイメージ・ポート・必要な資源 |
 | C39 | https://developers.cloudflare.com/workers/observability/opentelemetry-export | Workers のトレース・ログの OTLP への書き出し |
+| C40 | https://github.com/taskforcesh/bullmq/blob/master/docs/gitbook/guide/migrations/migrate-from-v5-to-v6.md | v5 から v6 への移行 |
+| C41 | https://github.com/taskforcesh/bullmq/blob/master/docs/gitbook/guide/telemetry/metrics.md | bullmq-otel のメトリクス |
+| C42 | https://github.com/vercel/next.js/blob/v16.4.5/docs/01-app/02-guides/instrumentation.mdx、https://github.com/vercel/next.js/blob/v16.4.5/docs/01-app/02-guides/open-telemetry.mdx | Next.js の instrumentation と OTel |
+| C43 | https://github.com/vercel/otel/blob/main/packages/otel/README.md、https://github.com/vercel/otel/blob/main/packages/otel/src/sdk.ts | `registerOTel` の設定と送り先の決め方 |
+| C44 | https://github.com/open-telemetry/opentelemetry-js-contrib/blob/main/packages/instrumentation-winston/README.md | winston の log correlation・log sending |
+| C45 | https://github.com/open-telemetry/opentelemetry-js-contrib/blob/main/packages/instrumentation-runtime-node/README.md | ランタイムのメトリクスの一覧 |
+| C46 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/confmap/provider/envprovider/README.md、https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/debugexporter/generating-example-output.md | 設定を環境変数から読む、debug exporter |
+| C47 | https://github.com/open-telemetry/opentelemetry-collector-releases/blob/main/distributions/otelcol-contrib/.goreleaser.yaml | contrib のイメージの置き場所 |
+| C48 | https://raw.githubusercontent.com/nodejs/Release/main/schedule.json | Node の各版のサポート期間 |
 
 </details>
 
@@ -183,8 +212,12 @@ flowchart LR
 - **Lambda で OTel SDK を起動したときに、コールドスタートがどれだけ延びるか。** 実際の Lambda でしか測れない
 - **`auto-instrumentations-node` で Node 20 を許す最後の版。** 0.74.0 までは確認した
 - **Cloudflare Workers がメトリクスを OTLP で出せるか。** 見たドキュメントにはトレースとログしか無かった
+- **HTTP のメトリクス（`http.server.request.duration`）に、Express のルート（`http.route`）が入るか。** 実装して ClickStack で見るまで確かめられない
+- **pino の log sending で OTel に送るログが、pino の `redact` を通った後のものか。** 実装してから、`password` を含むログを送って確かめる
 
 ## 質問
+
+Node・BullMQ などの版は、すべて上げてよい（2026-12-29 の回答）。ローカルの ClickStack と api のポートがぶつかるなら、api を 8000 などに変えてもよい（同じ回答）。
 
 ### R1. 最初に使う送り先は決まっているか
 
@@ -196,7 +229,7 @@ flowchart LR
 - d. New Relic
 - e. AWS の X-Ray・CloudWatch（AWS Distro for OpenTelemetry の Collector から送る）
 
-**回答**:
+**回答**: a（2026-12-29）
 
 ### R2. dev・prd の ECS に、今回 Collector（サイドカー）まで入れるか
 
@@ -205,7 +238,7 @@ flowchart LR
 - a. 今回入れる
 - b. 今回はアプリとローカルまで。AWS の環境は送り先が決まってから
 
-**回答**:
+**回答**: a（2026-12-29）。コンテナの並び順は推奨（アプリを先頭）でよい
 
 ### R3. min（Lambda）の api は、今回の対象にするか
 
@@ -217,7 +250,7 @@ Lambda はレスポンスを返すと実行環境が凍結されるので、ト�
 
 Cloudflare に移す時期の見込みがあれば、あわせて教えてほしい。
 
-**回答**:
+**回答**: a（2026-12-29）。移す時期の見込みは回答なし
 
 ### R4. web・admin（Next.js）は、今回の対象にするか
 
@@ -226,7 +259,7 @@ Cloudflare に移す時期の見込みがあれば、あわせて教えてほし
 - a. 今回は対象外（api・worker・cron だけ）
 - b. 今回の対象にする
 
-**回答**:
+**回答**: b（2026-12-29）
 
 ### R5. メトリクスで、最初に見たいものは何か
 
@@ -238,4 +271,4 @@ HTTP・DB・Redis の数と所要時間は、自動計装でトレースから�
 
 アラート（しきい値を超えたら通知する）は送り先の機能なので、R1 で送り先が決まるまで作らない想定でよいかも教えてほしい。
 
-**回答**:
+**回答**: a・b・c すべて（2026-12-29）。アラートについては回答なし（R1 が a なので、作らない前提で設計する）

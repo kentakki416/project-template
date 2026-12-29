@@ -1,0 +1,365 @@
+# 設計 — OpenTelemetry による計装
+
+前提: [1-research.md](1-research.md)
+
+## 設計
+
+### 全体像
+
+アプリは OTel の SDK で計装し、OTLP（HTTP）で **同じホストの 4318 番** に送る。そこに何がいるかを環境ごとに変え、アプリのコードは変えない（要件 2）。
+
+| 環境 | 4318 番にいるもの | その先 |
+|---|---|---|
+| ローカル | ClickStack（`docker-compose.yaml` のコンテナ） | ClickStack の中の ClickHouse に入り、UI で見る |
+| dev（ECS） | Collector のサイドカー | 送り先が決まるまでは `debug` exporter で件数だけを CloudWatch Logs に出す（D6） |
+| prd（ECS） | Collector のサイドカー（D6） | 送り先が決まるまでは作らない（D6） |
+| min（Lambda の api） | なし | OTel の SDK を起動しない（要件 10） |
+| web・admin（Vercel） | なし | 送り先が決まるまで SDK を起動しない（要件 13） |
+
+```mermaid
+flowchart LR
+    subgraph local["ローカル"]
+        lweb["web・admin"] -- "OTLP" --> cs["ClickStack<br/>（Collector・ClickHouse・UI）"]
+        lapi["api"] -- "OTLP" --> cs
+        lworker["worker"] -- "OTLP" --> cs
+        lcron["cron"] -- "OTLP" --> cs
+        lweb -- "fetch + traceparent" --> lapi
+        lapi -- "ジョブ + trace の情報" --> lworker
+    end
+    subgraph aws["dev・prd（ECS の 1 タスク）"]
+        app["アプリのコンテナ<br/>（containerDefinitions[0]）"] -- "OTLP<br/>localhost:4318" --> col["Collector のサイドカー"]
+        app -- "stdout（今のまま）" --> cwl[("CloudWatch Logs")]
+        col -- "送り先が決まるまでは debug" --> cwl
+        col -. "送り先が決まったら" .-> vendor["ClickStack・Datadog・New Relic など"]
+    end
+```
+
+### 起動するかどうか
+
+アプリの SDK は、**`OTEL_EXPORTER_OTLP_ENDPOINT` が設定されていて、`OTEL_SDK_DISABLED` が `true` でないときだけ** 起動する（要件 3）。起動しなければ、`@opentelemetry/api` の呼び出し（メトリクスの記録、bullmq-otel の span）は何もしない。
+
+- 起動しないときは、SDK・exporter・計装のモジュールを `require` しない。min の Lambda のコールドスタートを延ばさないため
+- `OTEL_EXPORTER_OTLP_ENDPOINT` と `OTEL_SDK_DISABLED` は各 app の `env.ts` で検証する。サンプリングなど、ほかの `OTEL_*` は SDK が `process.env` から直接読む（標準の変数なので `env.ts` には書かず、`packages/otel/README.md` に一覧を置く）
+
+### `@repo/otel`（新しく作る package）
+
+`packages/otel` に、Node の SDK の起動と終了だけを置く。OTel という技術の名前の package で、業務の判定は持たない（CLAUDE.md の「packages/ の決まり」の 1・2）。
+
+| export | すること |
+|---|---|
+| `startTelemetry({ enabled, serviceName })` | `enabled` のときだけ `NodeSDK` を起動する。2 回目以降の呼び出しは何もしない |
+| `shutdownTelemetry()` | 送り残しを送り切ってから SDK を止める。起動していなければすぐ返る。上限（5 秒）を過ぎたら待つのをやめる。reject しない |
+
+`NodeSDK` に渡すもの:
+
+| 項目 | 中身 |
+|---|---|
+| exporter | トレース・メトリクス・ログとも OTLP の http/protobuf（`@opentelemetry/exporter-{trace,metrics,logs}-otlp-proto`） |
+| 計装 | `http`・`undici`（Node の fetch）・`express`・`pg`・`ioredis`・`pino`・`winston`・`runtime-node` を個別の package で入れる。`auto-instrumentations-node` は使わない（`fs`・`dns`・`net` などの使わない計装まで入り、イメージと起動時間が増えるため） |
+| resource | `service.name` は引数、`deployment.environment.name` は `OTEL_RESOURCE_ATTRIBUTES`（Terraform・`.env.local` が渡す）。ECS のタスクの情報は `@opentelemetry/resource-detector-aws` の ECS の detector で足す |
+| メトリクスの送る間隔 | SDK の既定（60 秒。`OTEL_METRIC_EXPORT_INTERVAL` で変えられる） |
+
+`pg` の計装は SQL の文だけを記録し、パラメータの値は記録しない（`enhancedDatabaseReporting` を有効にしない）。メモの本文などが span に入らないようにするため。
+
+### 各 app での読み込み
+
+自動計装は、`express`・`pg` などより先に SDK を起動しないと効かない。各 app に `src/instrumentation.ts` を置き、本体より先に読み込む。
+
+| 場面 | 読み込み方 |
+|---|---|
+| コンテナ（api・worker・cron の Dockerfile の runner） | `ENV NODE_OPTIONS="--require ./dist/instrumentation.js"`。CMD を上書きして別の task を動かしても効くように、CMD ではなく `NODE_OPTIONS` に置く |
+| ローカル（`pnpm dev` と cron の task のスクリプト） | `tsx watch --import ./src/instrumentation.ts src/index.ts`。`--require` だと `instrumentation.ts` が 2 回実行される（1-research.md の tsx の先読み） |
+
+`instrumentation.ts` は `env.ts` を読み、`startTelemetry({ enabled, serviceName: "api" })` を呼ぶだけにする（worker は `"worker"`、cron は `"cron"`）。`env.ts` は zod しか読まないので、計装より先に読み込まれても困らない。
+
+終わり方は、今のそれぞれの終わり方の、`process.exit` の直前に `shutdownTelemetry()` を足す。
+
+| app | 足す場所 |
+|---|---|
+| api | `shutdown`（SIGTERM・SIGINT）、`uncaughtException`、`unhandledRejection` |
+| worker | `setupGracefulShutdown` の、接続を閉じた後 |
+| cron | `runTask` の、task が終わって DB を閉じた後（成功・失敗とも）と、`exitOnSignal`。cron は 1 回で終わるので、ここで送り切らないと最後のバッチが失われる |
+
+### 送るもの
+
+| signal | 何を | どう取るか |
+|---|---|---|
+| トレース | HTTP の受け・送り、Express のルート、Postgres・Redis・ClickHouse（HTTP）の呼び出し、ジョブの積み・処理 | 自動計装と bullmq-otel |
+| ログ | 今のログ（pino・winston）に `trace_id`・`span_id` を足し、同じものを OTLP でも送る | pino・winston の計装（log correlation と log sending）。console・silent のロガーは対象外 |
+| メトリクス（自動） | HTTP の数・所要時間、Node のランタイム（イベントループの遅れ・ヒープ・GC） | `http`・`runtime-node` の計装 |
+| メトリクス（ジョブ） | ジョブの完了数・失敗数・処理時間、キューの状態ごとのジョブ数 | bullmq-otel の `enableMetrics` と `recordJobCountsMetric()` |
+| メトリクス（業務） | 行動イベントの名前ごとの数（メモの作成数など）とログイン数（D2・D3） | `EventTracker` を包んで数える（D2） |
+
+**stdout のログは今のまま残す。** 送り先が決まるまで（R1 が a）、AWS でログが残るのは CloudWatch Logs だけだから。送り先が決まったときに、CloudWatch Logs をやめるかを決める（「やらないこと」）。
+
+`requestId` も今のまま残す。SDK を起動しない環境（既定）では `trace_id` が無いので、ログをリクエストごとにまとめるのは `requestId` だけになるため。
+
+### api → worker のトレース（BullMQ）
+
+`@repo/queue` の `BullMQJobQueue`（Queue）と `startBullMQWorker`（Worker）に、bullmq-otel の `BullMQOtel` を `telemetry` として渡す。
+
+- `enableMetrics: true` にし、ジョブの完了数・失敗数・処理時間も記録する
+- SDK が起動していなければ何もしないので、`telemetry` は常に渡す（起動しているかで分けない）
+- キューの滞留は、worker が queue ごとの `Queue` を持ち、30 秒ごとに `recordJobCountsMetric()` を呼んで記録する。SDK が起動しているときだけ動かす（起動していなければ Redis への問い合わせが無駄になるため）。worker の shutdown で止める
+- worker のタスクが複数あると、同じキューの滞留を台数分記録する。値は同じなので、送り先で max か最後の値を見ればよい
+
+```mermaid
+sequenceDiagram
+    participant web as web（Next.js）
+    participant api as api
+    participant redis as Redis（BullMQ）
+    participant worker as worker
+    participant ch as ClickHouse
+    web->>api: fetch + traceparent
+    Note over api: HTTP・Express の span（web の span の子）
+    api->>redis: Queue.add（ジョブに trace の情報を入れる）
+    api-->>web: レスポンス
+    redis->>worker: ジョブを渡す
+    Note over worker: ジョブの trace の情報を親にして span を作る
+    worker->>ch: INSERT（HTTP の span）
+```
+
+### 業務の数
+
+`@repo/events` に、ほかの `EventTracker` を包む `MeteredEventTracker` を足す（D2 の案 a）。`track`・`trackAll` を中の tracker に渡し、イベント 1 件ごとに、OTel のカウンタ `app.events.tracked` を属性 `event.name`・`event.source` で 1 増やす。api の `src/index.ts` で、今の tracker（`QueueEventTracker` か `NoopEventTracker`）を包む。
+
+- service は変えない。業務の数は「送出した行動イベントの数」で、イベント名の正本も今と同じ `EVENT_NAMES` になる
+- イベントそのものは OTel に載せない（要件 8）。OTel に出すのは名前ごとの数だけ
+- 匿名ユーザーの操作はイベントを送出しないので、数にも入らない（今の行動イベントと同じ）
+- ログインは今、行動イベントに無い。`user_logged_in` を `EVENT_NAMES` に足し、一般ユーザーの Google ログインが成功したときに送出する（D3）
+
+### web・admin
+
+`apps/web/src/instrumentation.ts`・`apps/admin/src/instrumentation.ts` に `register()` を置き、`@vercel/otel` の `registerOTel` を呼ぶ。
+
+- 起動の条件は server と同じ（`OTEL_EXPORTER_OTLP_ENDPOINT` があり、`OTEL_SDK_DISABLED` が `true` でない）
+- `serviceName` は `"web"`・`"admin"`
+- `instrumentationConfig.fetch.propagateContextUrls` に `API_URL` を入れる。入れないと、api への fetch に trace の情報が付かず、web と api が別のトレースになる（1-research.md の `@vercel/otel`）
+- 出すのはトレースだけ。web・admin は `@repo/logger` を使えず（import の境界）、Next.js が出すのもトレースだけのため
+- web・admin が import してよい `@repo/*` は `@repo/api-schema` だけなので、`@repo/otel` は使わない。`@vercel/otel` は外部の package なので境界の lint に当たらない
+
+### ローカル（ClickStack）
+
+`docker-compose.yaml` に ClickStack のローカル用のイメージ（`docker.clickhouse.com/clickhouse/clickstack-local`、版を固定）を足す（D5）。
+
+| ポート（ホスト:コンテナ） | 用途 |
+|---|---|
+| `${CLICKSTACK_UI_PORT:-8090}:8080` | UI。api の 8080 とぶつかるので、ホスト側を 8090 にする（D4） |
+| `${OTEL_HTTP_PORT:-4318}:4318` | OTLP（HTTP）。アプリはここに送る |
+| `${OTEL_GRPC_PORT:-4317}:4317` | OTLP（gRPC）。アプリは使わないが、ほかのツールから送れるように開ける |
+
+api・worker・cron・web・admin の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` と `OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local` を足す（dotenvx で暗号化して置く）。ClickStack を止めているときは送るのに失敗するが、OTel の exporter は失敗をアプリに伝えない（要件 7）。
+
+行動イベントの ClickHouse（`clickhouse` のサービス）とは別のコンテナにする。運用のデータを行動イベントの ClickHouse に入れない（user-behavior-events の設計）。
+
+### AWS（ECS の Collector のサイドカー）
+
+`infra/terraform/aws/modules/ecs-workload` に、Collector のサイドカーを足せる変数 `otel_collector` を足す。
+
+| 項目 | 中身 |
+|---|---|
+| 変数 | `otel_collector = { enabled, environment_name, traces_sampler_ratio }`。`enabled = false`（既定）なら今と同じ task definition になる |
+| コンテナの並び | アプリが `containerDefinitions[0]`、Collector が `[1]`（R2 の回答）。cron の deploy が `[0]` の image を書き換えているため |
+| イメージ | GHCR の contrib（`ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib`、版を固定）。Docker Hub の取得回数の制限を避けるため GHCR にする。contrib にしたのは、ClickHouse・Datadog など、送り先ごとの exporter がそろっているため |
+| 設定 | module に置く YAML のテンプレートを `templatefile` で埋め、環境変数 `OTEL_COLLECTOR_CONFIG` で渡し、`command = ["--config=env:OTEL_COLLECTOR_CONFIG"]` で読ませる。イメージを自前で作らずに済む |
+| 設定の中身 | receiver は OTLP の HTTP（`localhost:4318` だけで待つ）。processor は `memory_limiter`（上限 100 MiB）と `batch`。exporter は送り先が決まるまで `debug`（`verbosity: basic`） |
+| 止まったとき | Collector は `essential = false`。止まってもアプリのコンテナは動き続け、送るのに失敗するだけ（要件 7）。アプリは `dependsOn` で Collector の `START` を待つ（contrib のイメージにはシェルが無く、ヘルスチェックのコマンドが書けないため `HEALTHY` にしない） |
+| ログ | Collector のログは同じ log group に、stream の接頭辞 `otel-collector` で出す |
+| アプリに足す env | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`、`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=<環境>`、`OTEL_TRACES_SAMPLER=parentbased_traceidratio`、`OTEL_TRACES_SAMPLER_ARG=<率>`（D7） |
+| 有効にする環境 | dev は `true`、prd と min は `false`（D6） |
+
+Fargate のタスクのメモリは今のまま（api は変数、worker・cron は 512 MB）にする。Collector は `memory_limiter` で 100 MiB に抑える。足りなければ Container Insights で見て上げる（「例外にしてよい条件」）。
+
+### min（Lambda）
+
+何も足さない。min の Lambda の env には `OTEL_EXPORTER_OTLP_ENDPOINT` を入れないので、`instrumentation.js` は読み込まれても SDK を起動しない（要件 10）。min の worker・cron（ECS）も `otel_collector.enabled = false` のままにする。
+
+### 依存を上げる
+
+| もの | 今 | 上げた後 | 理由 |
+|---|---|---|---|
+| Node（Docker の api・worker・cron・migration、CI） | 20 | 26（D1） | 最新の OTel が `>=22.15.0` を求める。Node 20 は 2026-04-30 にサポートが終わっている |
+| ルートの `package.json` の `engines.node` | `>=18.0.0` | `>=22.15.0` | OTel が動く最低の版にする。Vercel は `engines` で Node の版を選ぶので、具体的な版にしない |
+| BullMQ | 5.78.0 | 6 の最新 | bullmq-otel の 2.x が `bullmq >=6` を求める。v6 で消えた繰り返しジョブの API はこのリポジトリで使っていない |
+
+### 設定（env）
+
+| 変数 | 読む app | 既定 | ローカル | dev（ECS） | prd・min |
+|---|---|---|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | api・worker・cron・web・admin | なし（SDK を起動しない） | `http://localhost:4318` | `http://localhost:4318`（module が足す） | なし |
+| `OTEL_SDK_DISABLED` | 同上 | `false` | なし | なし | なし |
+| `OTEL_RESOURCE_ATTRIBUTES` | SDK | なし | `deployment.environment.name=local` | `deployment.environment.name=dev` | なし |
+| `OTEL_TRACES_SAMPLER`・`OTEL_TRACES_SAMPLER_ARG` | SDK | `parentbased_always_on`（SDK の既定） | なし（全件） | `parentbased_traceidratio`・`1.0`（D7） | なし |
+
+secret は足さない。送り先の API キーは、送り先が決まったときに Secrets Manager に置き、Collector の設定から `${env:...}` で読む。
+
+### 観点
+
+| 観点 | 設計 |
+|---|---|
+| 画面 | 対象外（アプリの画面は変えない。ClickStack の UI は外部のツール） |
+| API | 対象外（パス・入出力は変えない）。api は受けたリクエストの `traceparent` ヘッダを親にして span を作るようになる |
+| テーブル | 対象外（DB・ClickHouse の行動イベントのテーブルは変えない） |
+| 処理の流れ | 「api → worker のトレース」の図。ジョブの処理の中身は変えない |
+| 自動リトライ | OTLP の exporter が送り直す（SDK の既定）。BullMQ のジョブのリトライは今のまま。リトライのたびに、同じトレースの下に処理の span が増える |
+| 冪等性 | 対象外（送る観測のデータは重複・欠落してもよい。行動イベントの重複排除は今のまま） |
+| 同時実行 | キューの滞留は worker のタスクの台数分記録される（値は同じ） |
+| 権限 | Collector は `localhost` だけで待ち、外から受けない。api は外部から来た `traceparent` も受け入れるので、クライアントがサンプリングを強制できる。送り先の課金が問題になったら、Collector でのサンプリング（tail sampling）で抑える（「やらないこと」）。`pg` のパラメータの値・HTTP のヘッダは記録しない |
+| 失敗したとき | 送り先・Collector に送れなくても、リクエスト・ジョブ・タスクは失敗しない（OTel の exporter は失敗を呼び出し元に伝えない）。終了時の送り切りは 5 秒で打ち切り、ECS の停止の猶予を超えない |
+| 既存データの移行 | BullMQ 6: Redis に古い繰り返しジョブは無い（使っていない）ので移行しない。待っているジョブはそのまま v6 の worker が処理する |
+| ログと監視 | このタスクそのもの。stdout のログは今のまま CloudWatch Logs に出す |
+| リリースと戻し方 | 依存の更新（Node・BullMQ）は単独の PR にし、問題があればその PR を戻す。計装は env で切り替わる（`OTEL_EXPORTER_OTLP_ENDPOINT` を消すか `OTEL_SDK_DISABLED=true` で止まる）。Collector は `otel_collector.enabled = false` で外れる |
+| テスト | `@repo/otel` は起動の条件と、起動していないときの `shutdownTelemetry` を確かめる。`@repo/queue` は実際の Redis で、積んだときの trace が処理の span の親になることを確かめる。`@repo/events` は `MeteredEventTracker` が中の tracker に渡し、名前ごとに数えることを確かめる。全体はローカルの ClickStack で、web → api → worker が 1 本のトレースになることを手で確かめる |
+
+### 例外にしてよい条件
+
+- Collector の `memory_limiter` の上限と Fargate のタスクのメモリは、dev で動かして足りなければ上げてよい
+- 計装の一覧は、実装で動かしてみて、ノイズが多い span を出すもの（Express の middleware ごとの span など）の設定を絞ってよい。計装そのものを外すときは聞く
+- tsx・Next.js の版の都合で、`instrumentation.ts` の読み込み方が上の表どおりに動かないときは、本体より先に 1 回だけ読み込まれる別の方法に替えてよい（替えた方法と確かめた結果を PR に書く）
+
+### やらないこと
+
+| やらないこと | 理由 | 着手するきっかけ |
+|---|---|---|
+| 送り先（ClickStack・Datadog・New Relic など）の exporter の設定と API キー | 送り先が決まっていない（R1） | 送り先を決めたとき |
+| アラート・ダッシュボード | 送り先の機能のため（R5 の補足に回答が無かったので、R1 が a であることから作らない前提にした） | 送り先を決めたとき |
+| CloudWatch Logs への stdout をやめる | 送り先が決まるまで、AWS でログが残るのは CloudWatch Logs だけ | 送り先を決めたとき（二重の費用になるため） |
+| min（Lambda）の api の計装 | Cloudflare に移すかが決まっていない（R3） | Lambda に残すか、Cloudflare に移すかを決めたとき |
+| Cloudflare Workers の observability の設定（web・admin） | cloudflare-frontend の移行がまだ。移ると Node の SDK ではなく Workers の機能で出す | web・admin を Workers に移すとき |
+| Collector での tail sampling | 送り先が無く、課金も無い | 送り先を決めたとき |
+| `service.version`（イメージのタグ）を resource に入れる | deploy の workflow は image だけを差し替えていて、env を書き換えていない | どの版で起きたかを見分けたくなったとき |
+| ブラウザ・mobile の計装（RUM） | OTel のブラウザ・React Native の対応が server ほど揃っていない | フロントの遅さ・エラーを追いたくなったとき |
+| console・silent のロガーへの `trace_id` | console はローカル用、silent はテスト用 | なし |
+
+<details><summary>真似る既存の実装（6 件）</summary>
+
+| # | 場所 | 何を真似るか |
+|---|---|---|
+| C1 | `packages/logger/src/logger-factory.ts:14` | 1 回だけ作って使い回す（`startTelemetry` の 2 回目以降は何もしない） |
+| C2 | `apps/api/src/middleware/flush-events.ts:16` | 待つ時間に上限を置き、超えたら warn を残して返る（`shutdownTelemetry` の 5 秒） |
+| C3 | `packages/events/src/queue-tracker.ts:9` | `EventTracker` の実装の形（`MeteredEventTracker`） |
+| C4 | `apps/api/src/index.ts:116` | tracker を env で選んで組み立てる場所（ここで `MeteredEventTracker` で包む） |
+| C5 | `infra/terraform/aws/modules/ecs-workload/main.tf:31` | `merge` で条件つきの項目を足すコンテナ定義の書き方 |
+| C6 | `docker-compose.yaml` の `postgres` の `ports` | `${POSTGRES_PORT:-5433}:5432` のように、ホスト側のポートを env で変えられる書き方 |
+
+</details>
+
+## PR の分け方
+
+| PR | 作るもの | 前提の PR |
+|---|---|---|
+| 1 | chore: Node を 26 に上げる（Dockerfile の api・worker・cron・migration、CI、ルートの `engines`） | なし |
+| 2 | queue: BullMQ を 6 に上げる | なし |
+| 3 | otel: `@repo/otel` を作り、api・worker・cron で起動・終了する（トレース・ログの相関と送出・HTTP とランタイムのメトリクス）。ローカルの ClickStack と `.env.local`。`packages/otel/README.md`・`docs/tech-stack/opentelemetry.md`・ルートの CLAUDE.md のアーキテクチャ戦略 | 1 |
+| 4 | queue・worker: bullmq-otel（api → worker のトレース、ジョブのメトリクス、キューの滞留） | 2, 3 |
+| 5 | events・api: `MeteredEventTracker`（業務の数）と `user_logged_in` の送出 | 3 |
+| 6 | web・admin: `instrumentation.ts`（`@vercel/otel`） | 3 |
+| 7 | infra: ECS の Collector のサイドカー（module と dev の有効化） | 3 |
+
+## 質問
+
+### D1 — Node をどの版に上げるか
+
+最新の OTel は `node >=22.15.0` が必要。今の Docker と CI は Node 20（2026-04-30 にサポート終了）。web・admin を動かす Vercel の Node は `engines` で選ばれるので、ここで決める版とは別に決まる。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | 26 **（推奨）** | 2026-10-28 から Active LTS で、2029-04-30 までサポートされる。OTel の README が対応を明記している | Active LTS になって 2 か月で、周りのツール（Expo・Vercel のビルドなど）が 26 で試されている数は 24 より少ない |
+| b | 24 | 1 年以上使われていて、周りのツールの対応が確実 | 2026-10-20 から Maintenance で、2028-04-30 に終わる。1 年早く次の更新が要る |
+
+> **推奨は a。** 「版はすべて上げてよい」という回答に沿い、次に上げるまでの期間が長い方を選ぶ。
+
+**回答**:
+
+### D2 — 業務の数（R5 の c）をどう数えるか
+
+業務の数は、今の行動イベント（`memo_created` など）と同じものを数えれば足りる。行動イベントは service が成功したときだけ、ログイン中のユーザーについてだけ送出している。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | `EventTracker` を包み、送出したイベントを名前ごとに数える **（推奨）** | service を変えない。数える名前の正本が `EVENT_NAMES` 1 か所になり、行動イベントと数がずれない | 行動イベントにしていない数（匿名ユーザーの操作など）は数えられない。数えたいものは行動イベントとして足すことになる |
+| b | service が `deps` で受け取る、数えるための interface を作る | 行動イベントと関係なく、何でも数えられる | service の呼び出しが 2 つ（イベントと数）に増え、名前の一覧も 2 つになる |
+| c | コードを書かず、HTTP のメトリクス（ルートとステータス）から送り先で数える | 実装が要らない | ルートが HTTP のメトリクスに入るかが未確認（1-research.md の未確認のこと）。業務の言葉で数えられず、API を変えると数え方も変わる |
+
+> **推奨は a。** 要件 8（行動イベントと別系統）を保ちつつ、数え方の正本を増やさないため。
+
+**回答**:
+
+### D3 — ログインを行動イベント（`user_logged_in`）として足すか
+
+R5 の c の例の「ログイン数」は、今は行動イベントに無い。D2 が a なら、行動イベントに足さないと数えられない。admin のログインは、`TrackEventInput` の `userId` が一般ユーザーの ID なので、行動イベントにできない。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | `user_logged_in` を足し、一般ユーザーの Google ログインの成功で送出する（dev-login は送出しない） **（推奨）** | ログイン数が業務の数として取れ、ClickHouse でも分析できる | 行動イベントの種類が 1 つ増える（`EVENT_NAMES` と送出のコード） |
+| b | 足さない（ログイン数は今回は取らない） | 変更が少ない | R5 の c の例のログイン数が取れない |
+
+> **推奨は a。** R5 の回答（c まで）に沿うため。dev-login は開発用なので数に入れない。
+
+**回答**:
+
+### D4 — ローカルの ClickStack の UI と api の 8080 番のぶつかりを、どちらで避けるか
+
+api の 8080 は、ローカルのほかに Lambda Web Adapter（`AWS_LWA_PORT`）・ECS の `container_port`・ALB のターゲット・web と admin の `API_URL` の既定値・ドキュメントに書いてある。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | ClickStack の UI をホストの 8090 で公開する（`${CLICKSTACK_UI_PORT:-8090}:8080`） **（推奨）** | `docker-compose.yaml` の 1 行で済み、api のポートに関わる設定を変えない | ClickStack のドキュメントの `localhost:8080` と違う URL で開くことになる |
+| b | api を 8000 に変える | ClickStack のドキュメントどおりの URL で開ける | api のポートは AWS の設定・deploy・web と admin の env にも出てくるので、変える場所が多い。ローカルだけ変えると、環境で番号が違う |
+
+> **推奨は a。** 変える場所が 1 か所で済むため。
+
+**回答**:
+
+### D5 — ローカルで ClickStack を常に起動するか
+
+ClickStack のローカル用のイメージは、1 GB の RAM と 1 コアを推奨している。今の `docker-compose.yaml` には Postgres・Redis・ClickHouse がある。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | `docker compose up` で常に起動し、`.env.local` でも常に送る **（推奨）** | 何もしなくても見られる。手順が増えない | Docker のメモリを 1 GB ほど多く使う |
+| b | compose の profile で、使うときだけ起動する（`.env.local` には送り先を書かず、使うときに足す） | 使わない人はメモリを使わない | 見るたびに起動と env の追加が要る |
+
+> **推奨は a。** ローカルの設定は手順を増やさない方を優先する（今の `docker-compose.yaml` もすべてのサービスを常に起動している）。
+
+**回答**:
+
+### D6 — ECS の Collector を、どの環境で有効にするか
+
+送り先が無いので、有効にしても `debug` exporter が件数を CloudWatch Logs に出すだけになる。有効にすると、アプリの SDK も動き始める（CPU・メモリを少し使う）。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | dev だけ有効、prd・min は無効 **（推奨）** | dev で、サイドカー・deploy・送り出しまで通ることを確かめられる。prd は送り先が無いのに SDK を動かさずに済む | prd で初めて有効にするとき、prd の Blue/Green の deploy とサイドカーの組み合わせを、そのときに確かめる必要がある |
+| b | dev・prd とも有効 | prd の deploy との組み合わせも今確かめられる | 送り先が無いのに、prd でサイドカーと SDK を動かし続ける |
+| c | どちらも無効（module で作れるようにだけしておく） | 今の AWS の環境は何も変わらない | サイドカーが動くことを、どの環境でも確かめないまま残る |
+
+> **推奨は a。** R2 の回答（今回入れる）に沿って dev で動くことを確かめ、prd は要件 13（送り先が決まるまで外へ送らない）に合わせて、送り先と一緒に有効にする。
+
+**回答**:
+
+### D7 — トレースのサンプリングの既定をどうするか
+
+サンプリングは送り先の費用に効く。今は送り先が無いので、費用はかからない。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | ローカル・dev は全件。prd の率は、送り先を決めるときに決める（module の変数の既定を `1.0` にしておく） **（推奨）** | 今は全件を見て、送り方を確かめられる。率を費用の分かる送り先と一緒に決められる | prd を有効にするときに、率を決め忘れると全件を送る |
+| b | 今から prd の既定を 10%（`parentbased_traceidratio`・`0.1`）にする | 決め忘れても、費用が膨らみにくい | 送り先の課金の仕方を知らないまま決める数字になる |
+
+> **推奨は a。** prd は D6 で無効にするので、率は送り先と一緒に決めればよい。「やらないこと」の送り先の設定のときに、率も決める。
+
+**回答**:
+
+### D8 — PR の分け方はこれでよいか
+
+「PR の分け方」の 7 つ。依存の更新（PR 1・2）は、問題が起きたときに戻しやすいよう計装と分けた。PR 4〜7 は PR 3 の後なら、どの順でもよい。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | 表のとおり 7 つ **（推奨）** | 1 つの PR が 1 つの関心ごとで、レビューと戻しが楽 | PR の数が多い |
+| b | PR 1・2（依存の更新）を 1 つにまとめる | PR が 1 つ減る | Node と BullMQ のどちらで壊れたかを分けにくい |
+
+> **推奨は a。**
+
+**回答**:
