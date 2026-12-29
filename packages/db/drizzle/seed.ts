@@ -1,8 +1,9 @@
 /* eslint-disable no-console */
+import { env } from "../migrate/env"
 import { createDrizzleClient } from "../src/drizzle/client"
 import { admins, authAccounts, users } from "../src/drizzle/schema"
 
-const db = createDrizzleClient()
+const db = createDrizzleClient({ url: env.DATABASE_URL })
 
 type DevUserSeed = {
   email: string
@@ -63,7 +64,7 @@ const seedDevAdmin = async () => {
  * NODE_ENV が production なら何もせず、それ以外は開発用ユーザーと admin を投入する
  */
 const seedDevData = async () => {
-  if (process.env.NODE_ENV === "production") {
+  if (env.NODE_ENV === "production") {
     console.log("Skip seeding: NODE_ENV=production")
     return
   }

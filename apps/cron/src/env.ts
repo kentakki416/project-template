@@ -5,7 +5,8 @@ const cronEnvSchema = z
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
-    DATABASE_URL: z.string().url().optional(),
+    DATABASE_REPLICA_URL: z.string().url().optional(),
+    DATABASE_URL: z.string().url(),
     LOGGER_TYPE: z
       .enum(["pino", "winston", "console", "silent"])
       .default("pino"),
@@ -20,15 +21,6 @@ const cronEnvSchema = z
      * OTLP で送るアプリのログの最低のレベル。stdout に出すログと、SDK 自身のログ（`OTEL_LOG_LEVEL`）には効かない
      */
     TELEMETRY_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("warn"),
-  })
-  .superRefine((env, ctx) => {
-    if (env.NODE_ENV !== "test" && !env.DATABASE_URL) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "DATABASE_URL is required when NODE_ENV is not 'test'",
-        path: ["DATABASE_URL"],
-      })
-    }
   })
 
 const result = cronEnvSchema.safeParse(process.env)

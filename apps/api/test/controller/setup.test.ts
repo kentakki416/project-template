@@ -1,5 +1,7 @@
 import { sql } from "@repo/db"
 
+import { env } from "../../src/env"
+
 import { cleanupTestData, disconnectTestDb, disconnectTestRedis, testDb } from "./setup"
 
 /**
@@ -23,14 +25,15 @@ const dropGuardCheckDatabase = async (): Promise<void> => {
 }
 
 /**
- * DB_NAME を守りを確かめるための DB にして setup.ts を読み直し、その DB に繋いだ setup.ts のモジュールを返す。読み直した後は env を戻す
+ * DATABASE_URL の DB 名を守りを確かめるための DB に替えて setup.ts を読み直し、その DB に繋いだ setup.ts のモジュールを返す。読み直した後は env を戻す
  */
 const importSetupConnectedToGuardCheckDatabase = async () => {
+  const guardCheckDatabaseUrl = new URL(env.DATABASE_URL)
+  guardCheckDatabaseUrl.pathname = `/${GUARD_CHECK_DATABASE_NAME}`
+  vi.stubEnv("DATABASE_URL", guardCheckDatabaseUrl.toString())
   /**
-   * setup.ts は読み込んだときの env で client を作る。DATABASE_URL は未設定のこともある（packages/db の既定の URL に繋ぐ）ので、
-   * URL は組み立てずに DB_NAME で DB 名だけを差し替える
+   * setup.ts は読み込んだときの env で client を作るので、モジュールを読み直す
    */
-  vi.stubEnv("DB_NAME", GUARD_CHECK_DATABASE_NAME)
   vi.resetModules()
   try {
     return await import("./setup.js")
