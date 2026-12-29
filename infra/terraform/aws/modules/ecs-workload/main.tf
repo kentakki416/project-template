@@ -18,6 +18,91 @@ resource "aws_cloudwatch_log_group" "this" {
 # - command は与えられたら Dockerfile の CMD を上書き
 # - deploy(CD) は describe-task-definition で latest を取って image を SHA に差し替えて
 #   別リビジョンとして再 register する設計。
+# - アプリのコンテナは containerDefinitions[0] に置く。cron の deploy が [0] の image を書き換えるため
+
+locals {
+  otel_collector_container_name = "otel-collector"
+  otel_collector_image          = "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0"
+
+  /** OTEL_TRACES_SAMPLER は渡さず、SDK では間引かない。エラーのトレースを残すため、間引くのは Collector の tail_sampling */
+  otel_app_environment = var.otel_collector.enabled ? {
+    OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318"
+    OTEL_LOG_LEVEL              = "warn"
+    OTEL_RESOURCE_ATTRIBUTES    = "deployment.environment.name=${var.otel_collector.environment_name}"
+  } : {}
+
+  app_container = merge(
+    {
+      name      = var.name
+      image     = var.image
+      essential = true
+
+      environment = [
+        for k, v in merge(var.environment, local.otel_app_environment) : { name = k, value = v }
+      ]
+
+      secrets = concat(
+        var.secrets_arn != null ? [
+          for k in var.secret_keys : {
+            name      = k
+            valueFrom = "${var.secrets_arn}:${k}::"
+          }
+        ] : [],
+        [for k, v in var.additional_secrets : { name = k, valueFrom = v }],
+      )
+
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.this.name
+          awslogs-region        = data.aws_region.current.id
+          awslogs-stream-prefix = "ecs"
+        }
+      }
+    },
+    var.container_port != null ? {
+      portMappings = [{
+        containerPort = var.container_port
+        protocol      = "tcp"
+      }]
+    } : {},
+    var.command != null ? { command = var.command } : {},
+    /**
+     * HEALTHY ではなく START を待つのは、contrib のイメージにシェルが無く、ヘルスチェックのコマンドを書けないため。
+     * ECS は起動と逆の順に止めるので、アプリが先に止まり、アプリが最後に送った分を受け取ってから Collector が止まる
+     */
+    var.otel_collector.enabled ? {
+      dependsOn = [{
+        containerName = local.otel_collector_container_name
+        condition     = "START"
+      }]
+    } : {},
+  )
+
+  /** Collector が止まっても、アプリは送るのに失敗するだけで動き続ける（essential = false） */
+  otel_collector_container = {
+    name      = local.otel_collector_container_name
+    image     = local.otel_collector_image
+    essential = false
+    command   = ["--config=env:OTEL_COLLECTOR_CONFIG"]
+
+    environment = [{
+      name = "OTEL_COLLECTOR_CONFIG"
+      value = templatefile("${path.module}/otel-collector.yaml.tftpl", {
+        traces_sampling_percentage = var.otel_collector.traces_sampling_percentage
+      })
+    }]
+
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.this.name
+        awslogs-region        = data.aws_region.current.id
+        awslogs-stream-prefix = local.otel_collector_container_name
+      }
+    }
+  }
+}
 
 resource "aws_ecs_task_definition" "this" {
   family                   = var.name
@@ -28,45 +113,10 @@ resource "aws_ecs_task_definition" "this" {
   execution_role_arn       = var.execution_role_arn
   task_role_arn            = var.task_role_arn != null ? var.task_role_arn : var.execution_role_arn
 
-  container_definitions = jsonencode([
-    merge(
-      {
-        name      = var.name
-        image     = var.image
-        essential = true
-
-        environment = [
-          for k, v in var.environment : { name = k, value = v }
-        ]
-
-        secrets = concat(
-          var.secrets_arn != null ? [
-            for k in var.secret_keys : {
-              name      = k
-              valueFrom = "${var.secrets_arn}:${k}::"
-            }
-          ] : [],
-          [for k, v in var.additional_secrets : { name = k, valueFrom = v }],
-        )
-
-        logConfiguration = {
-          logDriver = "awslogs"
-          options = {
-            awslogs-group         = aws_cloudwatch_log_group.this.name
-            awslogs-region        = data.aws_region.current.id
-            awslogs-stream-prefix = "ecs"
-          }
-        }
-      },
-      var.container_port != null ? {
-        portMappings = [{
-          containerPort = var.container_port
-          protocol      = "tcp"
-        }]
-      } : {},
-      var.command != null ? { command = var.command } : {},
-    ),
-  ])
+  container_definitions = jsonencode(concat(
+    [local.app_container],
+    var.otel_collector.enabled ? [local.otel_collector_container] : [],
+  ))
 
   tags = var.tags
 }

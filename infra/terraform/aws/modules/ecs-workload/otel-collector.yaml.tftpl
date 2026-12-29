@@ -1,0 +1,85 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        # 同じタスクのアプリだけが送れるよう、タスクの外からは届かない localhost で待つ
+        endpoint: localhost:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 100
+
+  tail_sampling:
+    decision_wait: 30s
+    # root の span（api の HTTP の受け）が届いたトレースは、30 秒待たずに決めてメモリから外す
+    decision_wait_after_root_received: 1s
+    # 12 span のトレースを持たせて、memory_limiter の上限（100 MiB）を超えずに受け取り続けられた数。
+    # 超えると、古いトレースを決める前に捨てる
+    num_traces: 1000
+    policies:
+      - name: drop-health-check
+        type: drop
+        drop:
+          drop_sub_policy:
+            - name: health-check
+              type: ottl_condition
+              ottl_condition:
+                error_mode: ignore
+                span:
+                  - span.kind == SPAN_KIND_SERVER and IsMatch(span.attributes["url.path"], "^/api/health(/|$)")
+      - name: keep-errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: keep-percentage
+        type: probabilistic
+        probabilistic:
+          # api と worker のサイドカーが同じトレースを残すよう、すべてのサービスで同じ値にする
+          hash_salt: project-template
+          sampling_percentage: ${traces_sampling_percentage}
+
+  # 外への HTTP の URL のクエリ文字列には、トークンが入りうる
+  transform/strip-url-query:
+    error_mode: ignore
+    trace_statements:
+      - replace_pattern(span.attributes["url.full"], "\\?.*$", "")
+      - delete_key(span.attributes, "url.query") where span.kind == SPAN_KIND_CLIENT
+
+  redaction:
+    allow_all_keys: true
+    blocked_key_patterns:
+      - (?i)password|token|secret|authorization|cookie
+    blocked_values:
+      # email
+      - '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
+      # JWT
+      - 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*'
+      # Bearer トークン
+      - '(?i)bearer\s+[A-Za-z0-9._~+/=-]+'
+      # カード番号（Visa・Mastercard・Amex・JCB・Diners・Discover）。RE2 では Luhn の検査ができないので、先頭の数字と桁数で絞る
+      - '\b(?:4[0-9]{15}(?:[0-9]{3})?|5[1-5][0-9]{14}|2(?:22[1-9]|2[3-9][0-9]|[3-6][0-9]{2}|7[01][0-9]|720)[0-9]{12}|3[47][0-9]{13}|35(?:2[89]|[3-8][0-9])[0-9]{12}|3(?:0[0-5]|[68][0-9])[0-9]{11}|6(?:011|5[0-9]{2}|4[4-9][0-9])[0-9]{12})\b'
+    summary: info
+
+exporters:
+  # 送り先を決めたら、debug を送り先の exporter（otlphttp など）に替え、その exporter の sending_queue の batch（束ね方）と
+  # retry_on_failure を、送り先の受け取りの上限と課金に合わせて書く。batch processor は非推奨（使うと警告が出て、
+  # 既定の配布物から外れる予定）なので使わない。debug は束ねず、受けたものをその場で出す
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      # 間引いてから伏せ、検査する span を減らす
+      processors: [memory_limiter, tail_sampling, transform/strip-url-query, redaction]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, redaction]
+      exporters: [debug]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, redaction]
+      exporters: [debug]
