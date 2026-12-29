@@ -14,6 +14,10 @@ describe("redactSensitiveText", () => {
       expect(redactSensitiveText(`token=${JWT}`)).toBe("token=[REDACTED]")
     })
 
+    it.each([`token%3D${JWT}`, `Bearer%20${JWT}`, `%22${JWT}%22`])("URL エンコードした文字列の中の JWT を伏せる（%s）", (text) => {
+      expect(redactSensitiveText(text)).not.toContain("eyJ")
+    })
+
     it("Bearer の後のトークンを伏せ、Bearer は残す", () => {
       expect(redactSensitiveText("Authorization: Bearer abc.def")).toBe("Authorization: Bearer [REDACTED]")
     })

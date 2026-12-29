@@ -26,29 +26,36 @@ const REDACT_KEYS_LOWER = new Set<string>(
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}/g
 
 /**
- * 英数字の並びの途中からは始めない。始めると、`eyJ` を繰り返す長い文字列で、開始位置ごとに末尾まで読み直して遅くなる
+ * 英数字の並びの途中からは始めない。始めると、`eyJ` を繰り返す長い文字列で、開始位置ごとに末尾まで読み直して遅くなる。
+ * URL エンコードした文字列（`token%3DeyJ…`）の JWT も伏せるため、`%` と 16 進 2 桁の後からは始める
  */
-const JWT_PATTERN = /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g
+const JWT_PATTERN = /(?:(?<![A-Za-z0-9_-])|(?<=%[0-9A-Fa-f]{2}))eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g
 
 const BEARER_TOKEN_PATTERN = /(\bbearer\s+)[A-Za-z0-9._~+/=-]+/gi
-
-/**
- * 1 つずつのスペース・ハイフンを挟んで続く、数字の並び全体
- */
-const DIGIT_RUN_PATTERN = /(?<!\d[ -]?)\d(?:[ -]?\d)*/g
-
-const DIGIT_RUN_SEPARATOR_PATTERN = /[ -]/g
-
-const LETTER_PATTERN = /[A-Za-z]/
 
 const MIN_CARD_NUMBER_DIGITS = 13
 
 const MAX_CARD_NUMBER_DIGITS = 19
 
 /**
+ * カード番号の数字の間に、1 つずつ挟んでよい区切り
+ */
+const CARD_NUMBER_SEPARATOR = "[ -]"
+
+/**
+ * 区切りを 1 つずつ挟んで続く、数字の並び全体
+ */
+const DIGIT_RUN_PATTERN = new RegExp(`(?<!\\d${CARD_NUMBER_SEPARATOR}?)\\d(?:${CARD_NUMBER_SEPARATOR}?\\d)*`, "g")
+
+const LETTER_PATTERN = /[A-Za-z]/
+
+/**
  * 伏せる値が入りうる文字列か
  */
-const MAY_CONTAIN_SENSITIVE_TEXT_PATTERN = /@|eyJ|bearer|\d(?:[ -]?\d){12}/i
+const MAY_CONTAIN_SENSITIVE_TEXT_PATTERN = new RegExp(
+  `@|eyJ|bearer|\\d(?:${CARD_NUMBER_SEPARATOR}?\\d){${MIN_CARD_NUMBER_DIGITS - 1}}`,
+  "i",
+)
 
 const CIRCULAR = "[Circular]"
 
@@ -103,8 +110,11 @@ const findCardNumberEndIndex = (digitGroups: string[], start: number): number | 
  * 区切りの無い 20 桁以上の塊と、英字に接した先頭・末尾の塊は、カード番号に含めない
  */
 const redactCardNumbersInDigitRun = (digitRun: string, offset: number, text: string): string => {
-  const digitGroups = digitRun.split(DIGIT_RUN_SEPARATOR_PATTERN)
-  const separators = digitRun.match(DIGIT_RUN_SEPARATOR_PATTERN) ?? []
+  /**
+   * 数字の並びは数字と区切りだけでできているので、数字でない文字が区切り
+   */
+  const digitGroups = digitRun.split(/\D/)
+  const separators = digitRun.match(/\D/g) ?? []
   /**
    * 英字に接した塊は、UUID・trace ID などの英数字の ID の一部なので外す
    */
