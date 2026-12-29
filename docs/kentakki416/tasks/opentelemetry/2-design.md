@@ -157,6 +157,25 @@ sequenceDiagram
 | キューをディスクに置くか | 置かない。Fargate のディスクはタスクと一緒に消え、次のタスクが続きを送れないため（「やらないこと」） |
 | Collector の送信の失敗に気づく方法 | Collector の stdout（CloudWatch Logs の `otel-collector` の stream）に失敗のログが出る。Collector 自身のメトリクスはどこにも送らない（「やらないこと」） |
 
+### 負荷
+
+- **送る回数は少ない。** トレースは 5 秒ごと（か 512 件ごと）、ログは warn・error があるときだけ 1 秒ごと、メトリクスは 60 秒ごとに、まとめて `localhost` に送る。1 プロセスから数秒に 1 回ほどの HTTP リクエストになる
+- **負荷のほとんどは、送ることではなく記録すること。** リクエストごとに span を作る処理（計装の差し込み・属性・context の受け渡し）と、送る前の protobuf への変換が主になる。prd はトレースを 10% にサンプリングするので、残りの 90% のリクエストでは span の中身を記録しない。メトリクスはすべてのリクエストで数えるが、メモリの上の足し算だけ
+- **メモリは上限で抑える。** 送り待ちは 2048 件まで（「まとめて送る設定」）。メトリクスの属性には、値の種類が多いもの（`userId`・URL の生のパスなど）を入れない。値の組み合わせごとにメモリに集計を持つため
+- **Collector はアプリとタスクの CPU・メモリを分け合う。** Fargate はタスク単位で割り当てるため
+- **どれだけ増えるかは測っていない。** PR 3 で、ローカルで SDK を起動したときとしないときに同じ負荷を掛け、レイテンシ（p50・p99）と CPU を比べる。大きく増えたら、ノイズの多い計装を絞る（「例外にしてよい条件」）か、相談する
+
+### サービスが増えたときに変えるところ
+
+| 増えるもの | 変えるところ |
+|---|---|
+| API・service・DB や Redis のクエリ・外部 API の呼び出し | なし。自動計装が拾う |
+| 行動イベント | なし。`EVENT_NAMES` に足せば、業務の数にも入る |
+| Queue とジョブ | `@repo/queue` で作れば、トレースとジョブのメトリクスは自動。キューの滞留だけ、worker の `src/index.ts` の一覧にキュー名を足す |
+| 新しいライブラリ（別の DB・メッセージングなど） | `@repo/otel` の計装の一覧に、そのライブラリの計装を足す（1 か所） |
+| 新しい Node の app | `src/instrumentation.ts`・`env.ts` の 3 つの env・Dockerfile の `NODE_OPTIONS`・終わり方の `shutdownTelemetry`・Terraform の `otel_collector`。手順は `packages/otel/README.md` に書く |
+| 送り先 | アプリは変えない（「送り先を決めたときにすること」） |
+
 ### api → worker のトレース（BullMQ）
 
 `@repo/queue` の `BullMQJobQueue`（Queue）と `startBullMQWorker`（Worker）に、bullmq-otel の `BullMQOtel` を `telemetry` として渡す。

@@ -37,7 +37,7 @@
     1. `docker-compose.yaml` に `clickstack` のサービスを足す（`docker.clickhouse.com/clickhouse/clickstack-local` の 2.x のタグを固定。ポートは `${CLICKSTACK_UI_PORT:-8090}:8080`・`${OTEL_HTTP_PORT:-4318}:4318`・`${OTEL_GRPC_PORT:-4317}:4317`）
     2. ルートで `npx dotenvx set` を使い、api・worker・cron の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`・`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local`・`OTEL_LOG_LEVEL=warn` を足す
 12. ドキュメント
-    1. `packages/otel/README.md`: 何の package か、起動の条件、SDK が直接読む `OTEL_*` の一覧と既定値、送り先を変えるときにアプリを変えない理由
+    1. `packages/otel/README.md`: 何の package か、起動の条件、SDK が直接読む `OTEL_*` の一覧と既定値、送り先を変えるときにアプリを変えない理由、Node の app を足すときに要るもの（2-design.md の「サービスが増えたときに変えるところ」の新しい Node の app の行）
     2. `docs/tech-stack/opentelemetry.md`（`docs/tech-stack/README.md` の一覧にも足す）: 採用理由、行動イベント（`@repo/events`）との違い、2 段の送り方
     3. ルートの CLAUDE.md: 「ディレクトリと責務」の `packages/` の行に `otel`、アーキテクチャ戦略に観測（OTel）の短い節。ルートの README のローカルの環境構築に ClickStack の UI の URL（`http://localhost:8090`）
 13. `pnpm lint:fix`、coding-style skill で見直す
@@ -134,5 +134,6 @@ export class SeverityFilterLogRecordProcessor implements LogRecordProcessor {
 - `.env.local` から `OTEL_EXPORTER_OTLP_ENDPOINT` を外すと、SDK が起動しない（UI に何も来ない）。`OTEL_SDK_DISABLED=true` でも同じ
 - api を Ctrl+C で止めると、5 秒以内に終わる。止める直前のリクエストのトレースが UI に届いている
 - cron の `cleanup:old-memos` を実行すると、終わった後に UI に `service.name=cron` のトレースが届いている
+- 負荷を測る: ローカルで api を `pnpm build` して `node` で起動し、SDK を起動したとき（`.env.local` のまま）と、`OTEL_SDK_DISABLED=true` のときに、同じ負荷（`npx autocannon` でメモの一覧の取得を 30 秒）を掛け、レイテンシの p50・p99 と CPU を比べて PR に書く。大きく増えたら、ノイズの多い計装を絞るか相談する
 - api のイメージを `OTEL_EXPORTER_OTLP_ENDPOINT` 無しで起動すると、liveness の API が 200 を返し、ClickStack には何も届かない
 - api のイメージを `OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318` で起動すると、ClickStack にトレースが届く（`NODE_OPTIONS` の `--require` が効いている）

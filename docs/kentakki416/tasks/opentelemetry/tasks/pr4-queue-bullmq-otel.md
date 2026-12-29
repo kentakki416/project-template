@@ -20,6 +20,7 @@
 5. worker の `src/index.ts` で、`isTelemetryStarted()` が true のときだけ、`process-memo`・`track-event` の 2 つで `startJobCountsRecorder({ intervalMs: 30_000, ... })` を起動する
 6. `src/runtime/graceful-shutdown.ts` の `ShutdownDeps` に、止めるもの（recorder）を足し、consumer を閉じた後、Redis を切る前に `close` する
 7. `docs/tech-stack/bullmq.md` に、telemetry を渡していることと、記録するメトリクスの名前を足す
+8. `apps/worker/CLAUDE.md` の「新 Queue の追加」の手順に、キューの滞留を記録する一覧にキュー名を足すことを書く
 
 ## 変えるファイル
 
@@ -33,6 +34,7 @@
 | `apps/worker/src/index.ts` | 変更 | recorder の起動 |
 | `apps/worker/src/runtime/graceful-shutdown.ts` | 変更 | recorder を止める |
 | `docs/tech-stack/bullmq.md` | 変更 | — |
+| `apps/worker/CLAUDE.md` | 変更 | 「新 Queue の追加」の手順 |
 
 <details><summary>コード例</summary>
 
