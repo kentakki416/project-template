@@ -14,7 +14,7 @@
 
 ## 1. 前提ツール
 
-- Node.js >= 18.0.0
+- Node.js >= 22.15.0
 - pnpm >= 9.0.0
 - Docker (Postgres / Redis をローカル起動するため)
 

@@ -187,7 +187,7 @@ pnpm lint:fix     # ESLint 自動修正
 pnpm test         # テスト
 ```
 
-各アプリ固有のコマンドは対応サブディレクトリの `CLAUDE.md` を参照。前提は Node.js >=18 / pnpm >=9（インフラ作業時は Terraform + AWS CLI）。
+各アプリ固有のコマンドは対応サブディレクトリの `CLAUDE.md` を参照。前提は Node.js >=22.15.0 / pnpm >=9（インフラ作業時は Terraform + AWS CLI）。
 
 ### 作業時に参照するドキュメント
 
