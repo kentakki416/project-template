@@ -85,6 +85,10 @@ describe("redactMetadata", () => {
     expect(redactMetadata(metadata)).toEqual({ emails: ["[REDACTED]"], user: { id: 1, contact: "[REDACTED]" } })
   })
 
+  it("オブジェクトのキーの中の email も伏せる", () => {
+    expect(redactMetadata({ failedByEmail: { "taro@example.com": 1 } })).toEqual({ failedByEmail: { "[REDACTED]": 1 } })
+  })
+
   it("機密キーの値は、値の形によらず伏せる", () => {
     expect(redactMetadata({ password: "plain-password", userId: 1 })).toEqual({ password: "[REDACTED]", userId: 1 })
   })

@@ -182,7 +182,7 @@ const redactValue = (value: unknown, ancestors: Set<object>): unknown => {
 }
 
 /**
- * 配列・オブジェクトの子を redactValue で伏せた写しを返す。`toJSON` を持つ値（Date など）は、その結果を伏せる
+ * 配列・オブジェクトの子を redactValue で伏せた写しを返す。オブジェクトのキーの中の email なども伏せる。`toJSON` を持つ値（Date など）は、その結果を伏せる
  */
 const redactObjectChildren = (value: object, ancestors: Set<object>): unknown => {
   if ("toJSON" in value && typeof value.toJSON === "function") {
@@ -193,7 +193,7 @@ const redactObjectChildren = (value: object, ancestors: Set<object>): unknown =>
   }
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => [
-      key,
+      redactSensitiveText(key),
       REDACT_KEYS_LOWER.has(key.toLowerCase()) ? REDACTED : redactValue(child, ancestors),
     ]),
   )
