@@ -99,6 +99,16 @@ const collectQueueDataPoints = async (metricName: string) => {
 }
 
 /**
+ * 今までに記録した処理時間の histogram のうち、テストの queue で完了したジョブの記録の数を返す
+ */
+const countCompletedJobDurations = async (): Promise<number> => {
+  const { dataPoints } = await collectQueueDataPoints("bullmq.job.duration")
+  return dataPoints
+    .filter((dataPoint) => dataPoint.attributes["bullmq.job.state"] === "completed")
+    .reduce((sum, dataPoint) => sum + (typeof dataPoint.value === "object" ? dataPoint.value.count : 0), 0)
+}
+
+/**
  * Redis サーバーにつながっている接続のうち、名前が connectionName のものの数を返す
  */
 const countNamedRedisConnections = async (client: Redis, connectionName: string): Promise<number> => {
@@ -168,6 +178,7 @@ describe("BullMQ の OTel の計装", () => {
       const queue = new BullMQJobQueue<TestJobData>(redis, QUEUE_NAME)
       const { dataPoints: completedBefore } = await collectQueueDataPoints("bullmq.jobs.completed")
       const completedCountBefore = completedBefore.reduce((sum, dataPoint) => sum + Number(dataPoint.value), 0)
+      const completedDurationCountBefore = await countCompletedJobDurations()
 
       await queue.enqueue({ value: "hello" })
       await queue.close()
@@ -177,9 +188,9 @@ describe("BullMQ の OTel の計装", () => {
         const { dataPoints } = await collectQueueDataPoints("bullmq.jobs.completed")
         return dataPoints.reduce((sum, dataPoint) => sum + Number(dataPoint.value), 0) === completedCountBefore + 1
       })
-      const { dataPointType: durationType, dataPoints: durations } = await collectQueueDataPoints("bullmq.job.duration")
+      const { dataPointType: durationType } = await collectQueueDataPoints("bullmq.job.duration")
       expect(durationType).toBe(DataPointType.HISTOGRAM)
-      expect(durations.length).toBeGreaterThan(0)
+      expect(await countCompletedJobDurations()).toBe(completedDurationCountBefore + 1)
     })
 
     it("startJobCountsRecorder は、queue のジョブの数を状態ごとに記録する", async () => {
