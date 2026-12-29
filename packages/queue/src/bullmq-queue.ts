@@ -2,6 +2,7 @@ import { SpanStatusCode, trace } from "@opentelemetry/api"
 import { Queue, UnrecoverableError, Worker } from "bullmq"
 import { BullMQOtel } from "bullmq-otel"
 
+import { convertErrorToMessage } from "@repo/errors"
 import { logger } from "@repo/logger"
 import type { Redis } from "@repo/redis"
 
@@ -248,7 +249,7 @@ export const startJobCountsRecorder = (
       } catch (err) {
         logger.warn("[queue] failed to record job counts", {
           queueName: queue.name,
-          reason: err instanceof Error ? err.message : String(err),
+          reason: convertErrorToMessage(err),
         })
       }
     }))

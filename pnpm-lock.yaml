@@ -854,6 +854,9 @@ importers:
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
+      '@repo/errors':
+        specifier: workspace:^
+        version: link:../errors
       '@repo/logger':
         specifier: workspace:^
         version: link:../logger

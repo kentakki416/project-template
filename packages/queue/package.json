@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
+    "@repo/errors": "workspace:^",
     "@repo/logger": "workspace:^",
     "@repo/redis": "workspace:^",
     "bullmq": "^6.9.3",
