@@ -19,7 +19,7 @@ export type StartTelemetryOptions = {
   /**
    * resource の `service.version` に入れる値。無いか空文字なら付けない
    */
-  serviceVersion?: string
+  serviceVersion: string | undefined
 }
 
 const SHUTDOWN_TIMEOUT_MS = 5000

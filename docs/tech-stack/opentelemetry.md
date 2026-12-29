@@ -95,7 +95,7 @@ SDK を起動しない環境では付かないので、ログをリクエスト�
 | `deployment.environment.name` | 環境の名前 | `OTEL_RESOURCE_ATTRIBUTES` |
 | `host.*`・`process.*`・`aws.ecs.*` など | 動いているホスト・プロセス・ECS のタスク | SDK が起動時に調べる |
 
-`service.version` で、デプロイの前後でエラーや所要時間が変わったかを比べる。`OTEL_RESOURCE_ATTRIBUTES` に同じ属性を書くと、そちらが優先する。
+`service.version` で、デプロイの前後でエラーや所要時間が変わったかを比べる。`OTEL_RESOURCE_ATTRIBUTES` に `service.name` 以外の同じ属性を書くと、そちらが優先する（`service.name` は `instrumentation.ts` で渡した値のまま）。
 
 ### 記録する分だけ CPU とメモリを使う
 

@@ -54,7 +54,7 @@ startTelemetry({
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | なし（SDK を起動しない） | 送り先。SDK が signal ごとに `/v1/traces`・`/v1/metrics`・`/v1/logs` を足す |
 | `OTEL_SDK_DISABLED` | `false` | `true` なら、endpoint があっても起動しない |
 | `TELEMETRY_LOG_LEVEL` | `warn` | OTLP で送るログの最低のレベル（`debug`・`info`・`warn`・`error`）。stdout に出すログには効かない |
-| `SERVICE_VERSION` | なし（`service.version` を付けない） | すべての signal の `service.version` に入れる値。デプロイしたイメージには、deploy の workflow がイメージのタグ（コミットの SHA の先頭 12 桁）を build arg で入れる。空文字は無いものとして扱う |
+| `SERVICE_VERSION` | なし（`service.version` を付けない） | すべての signal の `service.version` に入れる値。デプロイしたイメージには、deploy の workflow がイメージのタグを build arg で入れる。空文字は無いものとして扱う |
 
 SDK が `process.env` から直接読むもの（OTel の標準の変数なので `env.ts` には書かない）のうち、変えることがありそうなもの:
 

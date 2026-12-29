@@ -11,6 +11,7 @@ describe("startTelemetry（worker thread）", () => {
       exportLogLevel: "warn",
       sdkDisabled: false,
       serviceName: "test",
+      serviceVersion: undefined,
     })
 
     expect(isTelemetryStarted()).toBe(false)
