@@ -10,6 +10,7 @@ api・worker・cron は [`@repo/otel`](../../packages/otel/README.md) で SDK �
 - [行動イベントとの違い](#行動イベントとの違い)
 - [挙動と注意点](#挙動と注意点)
   - [2 段で送る](#2-段で送る)
+  - [どの app のどのデプロイのデータかを resource で見分ける](#どの-app-のどのデプロイのデータかを-resource-で見分ける)
   - [送れなくてもアプリは止まらない](#送れなくてもアプリは止まらない)
   - [終わるときは送り切ってから exit する](#終わるときは送り切ってから-exit-する)
   - [stdout のログに trace_id が付く](#stdout-のログに-trace_id-が付く)
@@ -65,6 +66,19 @@ AWS では今は送り先を設定しておらず（`OTEL_EXPORTER_OTLP_ENDPOINT
 | Collector → 送り先 | 送り先の受け取りの上限と課金に合わせて束ね、失敗したら再送する | Collector の設定 |
 
 アプリから見た送り先は、いつも同じホストの Collector（`http://localhost:4318`）なので、送り先を替えてもアプリの側の設定は変えない。
+
+### どの app のどのデプロイのデータかを resource で見分ける
+
+トレース・ログ・メトリクスのすべてに、送り元を表す属性（resource）が付く。
+
+| 属性 | 値 | 入れるところ |
+|---|---|---|
+| `service.name` | `api`・`worker`・`cron` | 各 app の `instrumentation.ts` |
+| `service.version` | デプロイしたイメージのタグ（コミットの SHA の先頭 12 桁）。ローカルでは付かない | deploy の workflow が build arg で入れ、`SERVICE_VERSION` として読む |
+| `deployment.environment.name` | 環境の名前 | `OTEL_RESOURCE_ATTRIBUTES` |
+| `host.*`・`process.*`・`aws.ecs.*` など | 動いているホスト・プロセス・ECS のタスク | SDK が起動時に調べる |
+
+`service.version` で、デプロイの前後でエラーや所要時間が変わったかを比べる。`OTEL_RESOURCE_ATTRIBUTES` に同じ属性を書くと、そちらが優先する。
 
 ### 送れなくてもアプリは止まらない
 

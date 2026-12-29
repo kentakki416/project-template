@@ -60,6 +60,10 @@ ENTRYPOINT ["/usr/bin/tini", "--"]
 
 USER node
 
+# デプロイごとに値が変わるので、ほかの層のキャッシュを外さないよう最後に置く
+ARG SERVICE_VERSION
+ENV SERVICE_VERSION=${SERVICE_VERSION}
+
 # デフォルトは cleanup:old-memos。ECS Task Definition の command で
 # 別の task に差し替える想定 (例: ["node", "dist/task/heartbeat.js"])。
 CMD ["node", "dist/task/cleanup-old-memos.js"]
