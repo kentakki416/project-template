@@ -35,7 +35,7 @@ D1〜D7 の回答（どれも a。D1 は一度 b にした後、a に変えた�
 
 | package | factory | config の型 | export をやめるもの |
 |---|---|---|---|
-| queue | `createJobQueue<T>`・`createJobConsumer<T>`・`createJobCountsRecorder`（D1・D2） | `JobQueueConfig`・`JobConsumerConfig<T>`・`JobCountsRecorderConfig`。どれも今は `type: "bullmq"` だけ | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`StartWorkerOptions`（`JobConsumerConfig<T>` の中で使うので、型は消さずに export だけやめる） |
+| queue | `createJobQueue<T>`・`createJobConsumer<T>`・`createJobCountsRecorder`（D1・D2） | `JobQueueConfig`・`JobConsumerConfig<T>`・`JobCountsRecorderConfig`。どれも、使う実装と client をまとめた `QueueConnection`（今は `type: "bullmq"` と `redis` だけ）に、実装に依らない値を足す | `BullMQJobQueue`・`startBullMQWorker`・`startJobCountsRecorder`・`StartWorkerOptions`（`JobConsumerConfig<T>` の中で使うので、型は消さずに export だけやめる） |
 | events | `createEventTracker`（新規） | `EventTrackerConfig`（`{ type: "queue", queue }` か `{ type: "none" }`） | `QueueEventTracker`・`NoopEventTracker`・`FakeEventTracker`（D3） |
 | data-warehouse | 変えない | 変えない | `ClickHouseDataWarehouse`・`NoopDataWarehouse`・`ClickHouseConfig` |
 | storage | 変えない | 変えない | `S3Storage`・`LocalStorage` |
@@ -59,12 +59,12 @@ flowchart LR
     end
     aidx -- "url" --> redis["createRedisClient"]
     aidx -- "url・replicaUrl" --> db["createDrizzleClient"]
-    aidx -- "type: bullmq・redis・queueName" --> jq["createJobQueue"]
+    aidx -- "QueueConnection・queueName" --> jq["createJobQueue"]
     aidx -- "type: queue（JobQueue）か none" --> et["createEventTracker"]
     widx -- "url" --> redis
     widx -- "url・replicaUrl" --> db
-    widx -- "type: bullmq・redis・queueName・processor" --> jc["createJobConsumer"]
-    widx -- "type: bullmq・redis・queueNames（OTel の SDK を起動しているときだけ）" --> jr["createJobCountsRecorder"]
+    widx -- "QueueConnection・queueName・processor" --> jc["createJobConsumer"]
+    widx -- "QueueConnection・queueNames（OTel の SDK を起動しているときだけ）" --> jr["createJobCountsRecorder"]
     widx -- "type: clickhouse か none" --> dwh["createDataWarehouse"]
 ```
 
@@ -73,15 +73,17 @@ flowchart LR
 | ファイル | 中身 |
 |---|---|
 | `packages/queue/src/types.ts` | 実装に依らない interface と型。`JobCountsRecorder` を `bullmq/` から移す。`StartWorkerOptions<T>` は残し、index から export しない |
+| `packages/queue/src/queue-connection.ts`（新規） | `QueueConnection`。使う実装（`type`）と、その実装がつなぐ先の client（BullMQ なら `redis`） |
 | `packages/queue/src/create-job-queue.ts`（新規） | `JobQueueConfig` と `createJobQueue<T>`。`type: "bullmq"` なら `BullMQJobQueue` を作る |
 | `packages/queue/src/create-job-consumer.ts`（新規） | `JobConsumerConfig<T>` と `createJobConsumer<T>`。`type: "bullmq"` なら `startBullMQWorker` を呼ぶ |
 | `packages/queue/src/create-job-counts-recorder.ts`（新規） | `JobCountsRecorderConfig` と `createJobCountsRecorder`。`type: "bullmq"` なら `startJobCountsRecorder` を呼ぶ |
 | `packages/queue/src/bullmq/` | 実装。名前も中身も変えない。index から export しない |
-| `packages/queue/src/index.ts` | `export *` をやめ、factory・config の型・interface の型・ジョブの定義を名前で並べる（`bullmq/queue.ts` の `forTesting` を漏らさないため、`export *` を残さない） |
+| `packages/queue/src/index.ts` | `export *` をやめ、factory・config の型・`QueueConnection`・interface の型・ジョブの定義を名前で並べる（`bullmq/queue.ts` の `forTesting` を漏らさないため、`export *` を残さない） |
 
-- config は data-warehouse と同じく、実装に依らない値（consumer なら `queueName`・`processor`・`concurrency`、記録なら `queueNames`・`intervalMs`）に、`type` ごとに要る client（BullMQ なら `redis`）を `&` で足した union にする
+- config は、実装に依らない値（consumer なら `queueName`・`processor`・`concurrency`、記録なら `queueNames`・`intervalMs`）に、`QueueConnection`（BullMQ なら `{ redis, type: "bullmq" }`）を `&` で足す。実装を足すときは `QueueConnection` を union にする
+- `QueueConnection` は各 app の `src/index.ts` で 1 回だけ作り、その app のすべての factory に渡す（[judge-yourself.md](judge-yourself.md) の Q1）。積む側（api）と処理する側（worker）は同じ実装でないと、積んだジョブを誰も取り出さない。factory を呼ぶところごとに `type` を書くと、api と worker で 4 か所になり、替えるときに直し漏れが起きる
 - ジョブを処理する consumer と、ジョブの数を数える記録は、別の factory のままにする（D1）。今の `bullmq/` で Worker とジョブの数の記録のファイルを分けているのと同じ理由で、処理と観測は役割が違うため
-- worker の `startProcessMemoWorker`・`startTrackEventWorker` は `createJobConsumer({ type: "bullmq", … })` を呼ぶ。ジョブの数の記録は今と同じく、OTel の SDK を起動しているときだけ worker の `src/index.ts` で、`QUEUE_NAMES` の queue の分を 1 つ作る。graceful shutdown の止める順も変えない
+- worker の `startProcessMemoWorker`・`startTrackEventWorker` は、受け取った `QueueConnection` を `createJobConsumer({ ...queueConnection, … })` に渡し、どの実装かを知らない。ジョブの数の記録は今と同じく、OTel の SDK を起動しているときだけ worker の `src/index.ts` で、`QUEUE_NAMES` の queue の分を 1 つ作る。graceful shutdown の止める順も変えない
 - README の設計思想の「組み立ては各 app に任せる」を、「積む側・処理する側・ジョブの数の記録で factory を分け、`type` ごとに要る client を config で受け取る」に書き直す（issue のやることの 2）。分け方・使い方の例も直す
 - `apps/worker/CLAUDE.md`（新 Queue の追加の手順・enqueue 側の説明）と `docs/tech-stack/bullmq.md`（app がどこで何を呼ぶか）を factory の名前に直す。bullmq.md のうち、実装の中の挙動を説明しているところ（span を ERROR にする関数など）は、実装の名前のままにする
 
@@ -135,7 +137,7 @@ flowchart LR
 | やらないこと | 理由 | 着手するきっかけ |
 |---|---|---|
 | dev・min・prd に `DATABASE_REPLICA_URL` を渡す（Terraform の `secret_keys`・deploy の workflow） | replica の DB をまだ作っていない。app は値があれば使い、無ければ primary だけで動く | replica を作るとき |
-| queue の実装を選ぶ env（`QUEUE_TYPE` など）を足す | 実装が BullMQ だけで、環境ごとに替えない。app は `type: "bullmq"` を書く | 2 つ目の実装を足すとき |
+| queue の実装を選ぶ env（`QUEUE_TYPE` など）を足す | 実装が BullMQ だけで、環境ごとに替えない。app は `src/index.ts` の `QueueConnection` に `type: "bullmq"` を 1 回だけ書く | 2 つ目の実装を足すとき |
 | `@repo/redis` の `Redis` 型を `RedisClient` に改名し、factory の名前と揃える | ioredis の型の名前をそのまま使っていて、9 か所の import が変わるだけで使い方は変わらない | ioredis 以外の client に替えるとき |
 | app の `env.ts` の `LOGGER_TYPE` を logger に渡す | logger は例外（env を直接読む）。`LOGGER_TYPE` の検証は起動時に値の誤りを知らせるために残す | — |
 | storage を app で使う | 使う app が無い | 画像などを保存する機能を足すとき |
