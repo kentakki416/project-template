@@ -23,6 +23,20 @@ resource "aws_cloudwatch_log_group" "this" {
 locals {
   otel_collector_container_name = "otel-collector"
   otel_collector_image          = "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0"
+  /** memory_limiter の上限。Collector のプロセスは、これより約 50 MiB 多く使う */
+  otel_collector_memory_limit_mib = 100
+
+  /** 送り先に出す前に Collector で伏せる値の正規表現（RE2） */
+  otel_collector_blocked_value_patterns = [
+    /** email。HTTP の計装は url.query の @ を %40 にする */
+    "[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+    /** JWT */
+    "eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*",
+    /** Bearer トークン */
+    "(?i)bearer\\s+[A-Za-z0-9._~+/=-]+",
+    /** カード番号（Visa・Mastercard・Amex・JCB・Diners・Discover）。RE2 では Luhn の検査ができないので、先頭の数字と桁数で絞る */
+    "\\b(?:4[0-9]{15}(?:[0-9]{3})?|5[1-5][0-9]{14}|2(?:22[1-9]|2[3-9][0-9]|[3-6][0-9]{2}|7[01][0-9]|720)[0-9]{12}|3[47][0-9]{13}|35(?:2[89]|[3-8][0-9])[0-9]{12}|3(?:0[0-5]|[68][0-9])[0-9]{11}|6(?:011|5[0-9]{2}|4[4-9][0-9])[0-9]{12})\\b",
+  ]
 
   /** OTEL_TRACES_SAMPLER は渡さず、SDK では間引かない。エラーのトレースを残すため、間引くのは Collector の tail_sampling */
   otel_app_environment = var.otel_collector.enabled ? {
@@ -86,12 +100,27 @@ locals {
     essential = false
     command   = ["--config=env:OTEL_COLLECTOR_CONFIG"]
 
-    environment = [{
-      name = "OTEL_COLLECTOR_CONFIG"
-      value = templatefile("${path.module}/otel-collector.yaml.tftpl", {
-        traces_sampling_percentage = var.otel_collector.traces_sampling_percentage
-      })
-    }]
+    environment = [
+      /** memory_limiter の README が勧める、memory_limiter の上限の 80% */
+      {
+        name  = "GOMEMLIMIT"
+        value = "${floor(local.otel_collector_memory_limit_mib * 0.8)}MiB"
+      },
+      {
+        name = "OTEL_COLLECTOR_CONFIG"
+        value = templatefile("${path.module}/otel-collector.yaml.tftpl", {
+          blocked_value_patterns     = local.otel_collector_blocked_value_patterns
+          memory_limit_mib           = local.otel_collector_memory_limit_mib
+          traces_sampling_percentage = var.otel_collector.traces_sampling_percentage
+        })
+      },
+    ]
+
+    /** 落ちたら、タスクを入れ替えずにこのコンテナだけを起こし直す。タスクを止めたとき（SIGTERM）の終了コード 0 では起こし直さない */
+    restartPolicy = {
+      enabled          = true
+      ignoredExitCodes = [0]
+    }
 
     logConfiguration = {
       logDriver = "awslogs"

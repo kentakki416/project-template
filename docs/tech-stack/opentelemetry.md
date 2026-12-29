@@ -78,7 +78,7 @@ ECS では、Collector をアプリと同じタスクのコンテナ（サイド
 - `localhost` への送信はすぐ終わるので、終わるときの送り切り（5 秒まで）に収まる。送り先への再送は Collector が受け持つ
 - タスクと一緒に増え、一緒に止まるので、常に動かすサービスが増えない。Collector を 1 つのサービスとして立てる形は、固定費とアプリからの経路が増えるので採らなかった
 
-代償は、タスクごとに Collector のメモリ（上限 100 MiB）を使うこと。Collector が止まっても、アプリは送るのに失敗するだけで動き続ける。
+代償は、タスクごとに Collector のメモリ（約 150 MiB。memory_limiter の上限の 100 MiB に、その外でプロセスが使う約 50 MiB を足したもの）を使うこと。Collector が止まっても、アプリは送るのに失敗するだけで動き続け、ECS が Collector のコンテナだけを起こし直す。
 有効にする手順は [`ecs-workload` の `otel_collector`](../../infra/terraform/aws/modules/ecs-workload/variables.tf) にある。
 
 ### トレースは Collector で間引く
@@ -95,7 +95,7 @@ Collector は、トレースの span がそろうのを最大 30 秒待ってか
 
 ### 送り先に出す前に Collector でも値を伏せる
 
-Collector は、送り先に出す前に、span・ログ・メトリクスの属性とログの本文のうち、email・JWT・Bearer トークン・カード番号に当たる部分と、キーの名前に `password`・`token`・`secret`・`authorization`・`cookie` を含む属性の値を伏せる。外への HTTP の URL からは、クエリ文字列を消す。
+Collector は、送り先に出す前に、span・ログ・メトリクスの属性とログの本文、span の status の message のうち、email・JWT・Bearer トークン・カード番号に当たる部分と、キーの名前に `password`・`token`・`secret`・`authorization`・`cookie` を含む属性の値を伏せる。URL のクエリ文字列で `@` が `%40` になった email も伏せる。外への HTTP の URL からは、クエリ文字列を消す。
 計装が作る値（span のイベントに残る例外のメッセージ・外への HTTP の URL など）のように、ロガーを通らない値にも効く。Collector を通らないローカル（ClickStack に直接送る）と stdout のログには効かない。
 
 カード番号は、Collector の正規表現では Luhn の検査ができないので、主なブランドの先頭の数字と桁数で見分ける。16 桁などの数字の ID を伏せることがあるが、観測のデータが読みにくくなるだけで、何も壊れない。

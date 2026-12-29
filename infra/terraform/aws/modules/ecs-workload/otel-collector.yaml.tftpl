@@ -8,13 +8,13 @@ receivers:
 processors:
   memory_limiter:
     check_interval: 1s
-    limit_mib: 100
+    limit_mib: ${memory_limit_mib}
 
   tail_sampling:
     decision_wait: 30s
     # root の span（api の HTTP の受け）が届いたトレースは、30 秒待たずに決めてメモリから外す
     decision_wait_after_root_received: 1s
-    # 12 span のトレースを持たせて、memory_limiter の上限（100 MiB）を超えずに受け取り続けられた数。
+    # 12 span のトレースを持たせて、memory_limiter の上限（limit_mib の 100 MiB）を超えずに受け取り続けられた数。
     # 超えると、古いトレースを決める前に捨てる
     num_traces: 1000
     policies:
@@ -46,19 +46,23 @@ processors:
       - replace_pattern(span.attributes["url.full"], "\\?.*$", "")
       - delete_key(span.attributes, "url.query") where span.kind == SPAN_KIND_CLIENT
 
+  # span の status の message は redaction が見ないので、redaction の blocked_values と同じ正規表現で伏せる。
+  # DB のエラーでは、失敗したクエリに渡した値が入る
+  transform/redact-status-message:
+    error_mode: ignore
+    trace_statements:
+%{ for pattern in blocked_value_patterns ~}
+      - 'replace_pattern(span.status.message, ${jsonencode(pattern)}, "****")'
+%{ endfor ~}
+
   redaction:
     allow_all_keys: true
     blocked_key_patterns:
       - (?i)password|token|secret|authorization|cookie
     blocked_values:
-      # email
-      - '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
-      # JWT
-      - 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*'
-      # Bearer トークン
-      - '(?i)bearer\s+[A-Za-z0-9._~+/=-]+'
-      # カード番号（Visa・Mastercard・Amex・JCB・Diners・Discover）。RE2 では Luhn の検査ができないので、先頭の数字と桁数で絞る
-      - '\b(?:4[0-9]{15}(?:[0-9]{3})?|5[1-5][0-9]{14}|2(?:22[1-9]|2[3-9][0-9]|[3-6][0-9]{2}|7[01][0-9]|720)[0-9]{12}|3[47][0-9]{13}|35(?:2[89]|[3-8][0-9])[0-9]{12}|3(?:0[0-5]|[68][0-9])[0-9]{11}|6(?:011|5[0-9]{2}|4[4-9][0-9])[0-9]{12})\b'
+%{ for pattern in blocked_value_patterns ~}
+      - ${jsonencode(pattern)}
+%{ endfor ~}
     summary: info
 
 exporters:
@@ -73,7 +77,7 @@ service:
     traces:
       receivers: [otlp]
       # 間引いてから伏せ、検査する span を減らす
-      processors: [memory_limiter, tail_sampling, transform/strip-url-query, redaction]
+      processors: [memory_limiter, tail_sampling, transform/strip-url-query, transform/redact-status-message, redaction]
       exporters: [debug]
     metrics:
       receivers: [otlp]
