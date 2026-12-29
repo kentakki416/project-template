@@ -17,6 +17,7 @@
 11. メトリクスとして、HTTP・DB・Redis の数と所要時間、Node のランタイム、ジョブの処理数・失敗数・キューの滞留、業務の数を取れる（R5 の回答）
 12. dev・prd の ECS では、アプリの横に置いた Collector を通して送り、送り先を Collector の設定だけで替えられる（R2 の回答）
 13. 送り先が決まるまで、AWS の環境から外部へは送らない（R1 の回答）
+14. OTLP で送るログは warn と error だけにする。info・debug は今のまま stdout にだけ出す（2026-12-29 の回答）
 
 <details><summary>元の文</summary>
 
@@ -33,6 +34,9 @@
 （2 つ目の「R4」は R5 への回答と読んだ）
 
 > webとadminはvercelではない可能性もあります一旦、webとadminはスコープから外そうか
+
+> D2はイメージがついていないので一旦推奨案でOKだけど、clickstackにはログはエラーログとwarnログだけ送ろうと思っている
+> また、サイドカーにすることで切り替えを簡単にできるのはわかったけど、アプリにメトリクスを送る際に、一件ずつメトリクスを送るのか、それともある程度まとめて送るのかは誰が調整するの、アプリからサイドカー、サイドカーからclickstackと２つで考える必要があるよね？
 
 「それで」は、直前の回答で示した次の方針を指す（回答の要約）。
 
@@ -176,9 +180,12 @@ flowchart LR
 | `@opentelemetry/instrumentation-runtime-node` | 未導入 | イベントループの遅れ・利用率、GC の時間、ヒープの使用量などのメトリクスを出す | C45 |
 | OpenTelemetry Collector | 未導入 | `--config=env:<変数名>` で、設定の YAML をまるごと環境変数から読める。YAML の中の `${env:VAR}` も環境変数に置き換わる。`debug` exporter は `verbosity: basic` で件数だけを出す。contrib のイメージは Docker Hub（`otel/opentelemetry-collector-contrib`）と GHCR（`ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib`）にある | C46, C47 |
 | Node のリリースの予定 | — | 22: 2027-04-30 まで（Maintenance）、24: 2028-04-30 まで（2026-10-20 から Maintenance）、26: 2029-04-30 まで（2026-10-28 から Active LTS） | C48 |
+| SDK のまとめて送る設定 | — | トレースは `OTEL_BSP_SCHEDULE_DELAY`（既定 5000 ms）ごとか `OTEL_BSP_MAX_EXPORT_BATCH_SIZE`（既定 512）件で送り、待てるのは `OTEL_BSP_MAX_QUEUE_SIZE`（既定 2048）件まで。メトリクスは `OTEL_METRIC_EXPORT_INTERVAL`（既定 60000 ms）ごとに、集計した値を送る | C49 |
+| Collector のまとめて送る設定 | — | `batch` processor は既定で 8192 件か 200 ms で送る。exporter 側の `sending_queue` にも `batch` があり（既定は無効。`batch: {}` で 200 ms・8192 件）、同じ pipeline で両方を使うと起動時に警告が出る。`retry_on_failure` は既定で有効（5 秒から 30 秒の間隔、300 秒まで） | C50 |
+| ログの送るレベルの絞り方 | — | `instrumentation-winston` は `logSeverity` で OTel に送るレベルを絞れる。`instrumentation-pino` のドキュメントには、送るレベルを絞る設定が無い（`disableLogSending` だけ）。SDK 側では、`LogRecordProcessor` の `onEmit` が `severityNumber` を読めるので、自作の processor で捨てられる。`LoggerProvider` の `LoggerConfigurator`（`minimumSeverity`）でも絞れるが experimental で、severity が無いログは絞られない | C29, C44, C51 |
 | tsx の先読み | 4.21.0 | テストで確認: `tsx --require ./pre.ts main.ts` と `tsx watch --require ./pre.ts main.ts` では、`pre.ts` が同じプロセスで 2 回実行された（`main.ts` より前に 1 回、もう 1 回）。`tsx --import ./pre.ts main.ts` では 1 回だけで、`main.ts` より前だった。`node --require ./pre.js main.js`（JS）では 1 回だけで、`main.js` より前だった | テストで確認 |
 
-<details><summary>ドキュメント・パッケージ（14 件）</summary>
+<details><summary>ドキュメント・パッケージ（26 件）</summary>
 
 | # | 場所 | 何が書いてあるか |
 |---|---|---|
@@ -205,6 +212,9 @@ flowchart LR
 | C46 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/confmap/provider/envprovider/README.md、https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/debugexporter/generating-example-output.md | 設定を環境変数から読む、debug exporter |
 | C47 | https://github.com/open-telemetry/opentelemetry-collector-releases/blob/main/distributions/otelcol-contrib/.goreleaser.yaml | contrib のイメージの置き場所 |
 | C48 | https://raw.githubusercontent.com/nodejs/Release/main/schedule.json | Node の各版のサポート期間 |
+| C49 | https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/ | SDK のまとめて送る設定の環境変数と既定値 |
+| C50 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md、https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md | Collector の batch processor、exporter の sending_queue・retry_on_failure |
+| C51 | https://github.com/open-telemetry/opentelemetry-js/blob/main/packages/sdk-logs/README.md、https://github.com/open-telemetry/opentelemetry-js/blob/main/packages/sdk-logs/src/LogRecordProcessor.ts | `LogRecordProcessor` の interface、`LoggerConfigurator` の `minimumSeverity`、`BatchLogRecordProcessor` の既定値（1000 ms・512 件・2048 件） |
 
 </details>
 

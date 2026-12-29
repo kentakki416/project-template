@@ -34,7 +34,7 @@ flowchart LR
 アプリの SDK は、**`OTEL_EXPORTER_OTLP_ENDPOINT` が設定されていて、`OTEL_SDK_DISABLED` が `true` でないときだけ** 起動する（要件 3）。起動しなければ、`@opentelemetry/api` の呼び出し（メトリクスの記録、bullmq-otel の span）は何もしない。
 
 - 起動しないときは、SDK・exporter・計装のモジュールを `require` しない。min の Lambda のコールドスタートを延ばさないため
-- `OTEL_EXPORTER_OTLP_ENDPOINT` と `OTEL_SDK_DISABLED` は各 app の `env.ts` で検証する。サンプリングなど、ほかの `OTEL_*` は SDK が `process.env` から直接読む（標準の変数なので `env.ts` には書かず、`packages/otel/README.md` に一覧を置く）
+- `OTEL_EXPORTER_OTLP_ENDPOINT`・`OTEL_SDK_DISABLED`・`TELEMETRY_LOG_LEVEL` は各 app の `env.ts` で検証する。サンプリングなど、ほかの `OTEL_*` は SDK が `process.env` から直接読む（標準の変数なので `env.ts` には書かず、`packages/otel/README.md` に一覧を置く）
 
 ### `@repo/otel`（新しく作る package）
 
@@ -52,7 +52,8 @@ flowchart LR
 | exporter | トレース・メトリクス・ログとも OTLP の http/protobuf（`@opentelemetry/exporter-{trace,metrics,logs}-otlp-proto`） |
 | 計装 | `http`・`undici`（Node の fetch）・`express`・`pg`・`ioredis`・`pino`・`winston`・`runtime-node` を個別の package で入れる。`auto-instrumentations-node` は使わない（`fs`・`dns`・`net` などの使わない計装まで入り、イメージと起動時間が増えるため） |
 | resource | `service.name` は引数、`deployment.environment.name` は `OTEL_RESOURCE_ATTRIBUTES`（Terraform・`.env.local` が渡す）。ECS のタスクの情報は `@opentelemetry/resource-detector-aws` の ECS の detector で足す |
-| メトリクスの送る間隔 | SDK の既定（60 秒。`OTEL_METRIC_EXPORT_INTERVAL` で変えられる） |
+| まとめて送る設定 | SDK の既定のまま（「まとめて送る設定」の節） |
+| ログの絞り込み | ログの processor を自作し、`NodeSDK` の `logRecordProcessors` に渡す。`onEmit` で `severityNumber` を見て、`TELEMETRY_LOG_LEVEL`（既定 `warn`）以上のものだけを `BatchLogRecordProcessor` に渡し、ほかは捨てる（D9）。SDK の `LoggerConfigurator` の `minimumSeverity` は experimental なので使わない |
 
 `pg` の計装は SQL の文だけを記録し、パラメータの値は記録しない（`enhancedDatabaseReporting` を有効にしない）。メモの本文などが span に入らないようにするため。
 
@@ -80,7 +81,7 @@ flowchart LR
 | signal | 何を | どう取るか |
 |---|---|---|
 | トレース | HTTP の受け・送り、Express のルート、Postgres・Redis・ClickHouse（HTTP）の呼び出し、ジョブの積み・処理 | 自動計装と bullmq-otel |
-| ログ | 今のログ（pino・winston）に `trace_id`・`span_id` を足し、同じものを OTLP でも送る | pino・winston の計装（log correlation と log sending）。console・silent のロガーは対象外 |
+| ログ | 今のログ（pino・winston）に `trace_id`・`span_id` を足す。OTLP で送るのは warn・error だけ（要件 14） | pino・winston の計装（log correlation と log sending）と、`@repo/otel` のレベルの絞り込み（D9）。console・silent のロガーは対象外 |
 | メトリクス（自動） | HTTP の数・所要時間、Node のランタイム（イベントループの遅れ・ヒープ・GC） | `http`・`runtime-node` の計装 |
 | メトリクス（ジョブ） | ジョブの完了数・失敗数・処理時間、キューの状態ごとのジョブ数 | bullmq-otel の `enableMetrics` と `recordJobCountsMetric()` |
 | メトリクス（業務） | 行動イベントの名前ごとの数（メモの作成数など）とログイン数（D2・D3） | `EventTracker` を包んで数える（D2） |
@@ -88,6 +89,22 @@ flowchart LR
 **stdout のログは今のまま残す。** 送り先が決まるまで（R1 が a）、AWS でログが残るのは CloudWatch Logs だけだから。送り先が決まったときに、CloudWatch Logs をやめるかを決める（「やらないこと」）。
 
 `requestId` も今のまま残す。SDK を起動しない環境（既定）では `trace_id` が無いので、ログをリクエストごとにまとめるのは `requestId` だけになるため。
+
+### まとめて送る設定
+
+送るのは「アプリ → Collector（ローカルは ClickStack）」と「Collector → 送り先」の 2 段で、段ごとに別の設定で束ねる。どちらもアプリのコードには書かず、env と Collector の設定で変える。
+
+| 段 | signal | 束ね方と、決める設定 | 今回の値 |
+|---|---|---|---|
+| アプリ → Collector | トレース | SDK の BatchSpanProcessor。`OTEL_BSP_SCHEDULE_DELAY`（既定 5000 ms）ごとか、`OTEL_BSP_MAX_EXPORT_BATCH_SIZE`（既定 512）件たまったら送る。待てるのは `OTEL_BSP_MAX_QUEUE_SIZE`（既定 2048）件までで、超えた分は捨てる | SDK の既定 |
+| アプリ → Collector | ログ | SDK の BatchLogRecordProcessor。`OTEL_BLRP_SCHEDULE_DELAY`（既定 1000 ms）ごとか、`OTEL_BLRP_MAX_EXPORT_BATCH_SIZE`（既定 512）件たまったら送る。待てるのは `OTEL_BLRP_MAX_QUEUE_SIZE`（既定 2048）件まで。束ねる前に、warn より下のログを捨てる（D9） | SDK の既定 |
+| アプリ → Collector | メトリクス | 1 件ずつは送らない。カウンタは足し算、ヒストグラムは区間ごとの数として、アプリのメモリで集計する。`OTEL_METRIC_EXPORT_INTERVAL`（既定 60000 ms）ごとに、その時点の集計を送る | SDK の既定 |
+| Collector → 送り先 | 3 つとも | 送り先の exporter の `sending_queue`。`batch: {}` で 200 ms か 8192 件で束ね、`retry_on_failure`（既定で有効。5 秒から 30 秒の間隔で 300 秒まで）で再送する | 送り先を決めたときに、送り先の受け取りの上限と課金に合わせて決める |
+
+- 1 段目は「`localhost` に早く渡し、アプリのメモリを使いすぎない」ための設定、2 段目は「送り先に合わせて束ね、失敗したら再送する」ための設定と、役割を分ける。1 段目を送り先に合わせて変えることはない
+- 1 段目で待てる件数を超えた分は捨てる。観測のためにアプリのメモリを使い切らないため（要件 7）
+- Collector では `batch` processor を使わず、exporter の `sending_queue` の `batch` で束ねる。同じ pipeline で両方を使うと Collector が警告を出す（1-research.md の Collector のまとめて送る設定）
+- ローカルは ClickStack の中の Collector が受けるので、2 段目は ClickStack の設定のまま
 
 ### api → worker のトレース（BullMQ）
 
@@ -161,7 +178,7 @@ api・worker・cron の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://loc
 | コンテナの並び | アプリが `containerDefinitions[0]`、Collector が `[1]`（R2 の回答）。cron の deploy が `[0]` の image を書き換えているため |
 | イメージ | GHCR の contrib（`ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib`、版を固定）。Docker Hub の取得回数の制限を避けるため GHCR にする。contrib にしたのは、ClickHouse・Datadog など、送り先ごとの exporter がそろっているため |
 | 設定 | module に置く YAML のテンプレートを `templatefile` で埋め、環境変数 `OTEL_COLLECTOR_CONFIG` で渡し、`command = ["--config=env:OTEL_COLLECTOR_CONFIG"]` で読ませる。イメージを自前で作らずに済む |
-| 設定の中身 | receiver は OTLP の HTTP（`localhost:4318` だけで待つ）。processor は `memory_limiter`（上限 100 MiB）と `batch`。exporter はテンプレートの既定では `debug`（`verbosity: basic`。件数だけを Collector のログに出す）。送り先を決めたら書き換える |
+| 設定の中身 | receiver は OTLP の HTTP（`localhost:4318` だけで待つ）。processor は `memory_limiter`（上限 100 MiB）。exporter はテンプレートの既定では `debug`（`verbosity: basic`。件数だけを Collector のログに出す）。送り先を決めたら書き換え、その exporter の `sending_queue` で束ねる（「まとめて送る設定」） |
 | 止まったとき | Collector は `essential = false`。止まってもアプリのコンテナは動き続け、送るのに失敗するだけ（要件 7）。アプリは `dependsOn` で Collector の `START` を待つ（contrib のイメージにはシェルが無く、ヘルスチェックのコマンドが書けないため `HEALTHY` にしない） |
 | ログ | Collector のログは同じ log group に、stream の接頭辞 `otel-collector` で出す |
 | アプリに足す env | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`、`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=<環境>`、`OTEL_TRACES_SAMPLER=parentbased_traceidratio`、`OTEL_TRACES_SAMPLER_ARG=<率>`（`enabled = true` のときだけ） |
@@ -175,7 +192,7 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 
 アプリのコードは変えない。変えるのは Collector の設定と env だけ（要件 2）。
 
-1. Collector の設定のテンプレートの `exporters` に、送り先の exporter を書く。OTLP を受ける送り先は `otlphttp`（URL と認証のヘッダ）、独自の受け口の送り先は contrib の専用の exporter（`datadog`・`clickhouse` など）を使う
+1. Collector の設定のテンプレートの `exporters` に、送り先の exporter を書く。OTLP を受ける送り先は `otlphttp`（URL と認証のヘッダ）、独自の受け口の送り先は contrib の専用の exporter（`datadog`・`clickhouse` など）を使う。`sending_queue` の `batch` と `retry_on_failure` を、送り先の上限と課金に合わせて決める
 2. 送り先の API キーを Secrets Manager に置き、Collector のコンテナに secret として渡す。設定の中では `${env:<変数名>}` で読む
 3. `service.pipelines` の traces・metrics・logs の exporters を `debug` から送り先に替える
 4. 送る環境の `otel_collector.enabled` を `true` にし、`traces_sampler_ratio` を送り先の課金に合わせて見直す
@@ -199,6 +216,7 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 |---|---|---|---|---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | api・worker・cron | なし（SDK を起動しない） | `http://localhost:4318` | Collector を有効にしたときだけ `http://localhost:4318`（module が足す） | なし |
 | `OTEL_SDK_DISABLED` | 同上 | `false` | なし | なし | なし |
+| `TELEMETRY_LOG_LEVEL` | 同上（`@repo/otel` に渡す） | `warn` | なし（`warn`） | なし（`warn`） | なし |
 | `OTEL_RESOURCE_ATTRIBUTES` | SDK | なし | `deployment.environment.name=local` | Collector を有効にしたときだけ `deployment.environment.name=<環境>` | なし |
 | `OTEL_TRACES_SAMPLER`・`OTEL_TRACES_SAMPLER_ARG` | SDK | `parentbased_always_on`（SDK の既定） | なし（全件） | Collector を有効にしたときだけ `parentbased_traceidratio`・dev `1.0`／prd `0.1`（D7 の回答 b） | なし |
 
@@ -220,7 +238,7 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | 既存データの移行 | BullMQ 6: Redis に古い繰り返しジョブは無い（使っていない）ので移行しない。待っているジョブはそのまま v6 の worker が処理する |
 | ログと監視 | このタスクそのもの。stdout のログは今のまま CloudWatch Logs に出す |
 | リリースと戻し方 | 依存の更新（Node・BullMQ）は単独の PR にし、問題があればその PR を戻す。計装は env で切り替わる（`OTEL_EXPORTER_OTLP_ENDPOINT` を消すか `OTEL_SDK_DISABLED=true` で止まる）。Collector は `otel_collector.enabled = false` で外れる |
-| テスト | `@repo/otel` は起動の条件と、起動していないときの `shutdownTelemetry` を確かめる。`@repo/queue` は実際の Redis で、積んだときの trace が処理の span の親になることを確かめる。`@repo/events` は `MeteredEventTracker` が中の tracker に渡し、名前ごとに数えることを確かめる。全体はローカルの ClickStack で、api → worker が 1 本のトレースになることを手で確かめる。Collector は `terraform plan` で task definition を確かめる |
+| テスト | `@repo/otel` は起動の条件と、起動していないときの `shutdownTelemetry`、warn より下のログを捨てて warn・error を渡すことを確かめる。`@repo/queue` は実際の Redis で、積んだときの trace が処理の span の親になることを確かめる。`@repo/events` は `MeteredEventTracker` が中の tracker に渡し、名前ごとに数えることを確かめる。全体はローカルの ClickStack で、api → worker が 1 本のトレースになることを手で確かめる。Collector は `terraform plan` で task definition を確かめる |
 
 ### 例外にしてよい条件
 
@@ -300,7 +318,7 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 - 業務の数は、R5 の c「業務の数（ログイン数・メモの作成数など）」のこと。1 分ごとのメモの作成数・ログイン数のような、業務の操作の回数を、メトリクス（時刻ごとの数）として監視ツールに出す
 - 同じ回数は、ClickHouse の行動イベント（1 件ずつの記録）を集計しても出せる。違いは使い道で、行動イベントは「誰が・いつ・何をしたか」を後から分析するためのもの、メトリクスは監視ツールでエラー率・レイテンシと並べて見て、アラートを掛けるためのもの（例: デプロイの直後からメモの作成数が 0 になったことに気づく）
 
-**回答**:
+**回答**: a（2026-12-29。「イメージがついていないので一旦推奨案で」）
 
 ### D3 — ログインを行動イベント（`user_logged_in`）として足すか
 
@@ -380,3 +398,16 @@ ClickStack のローカル用のイメージは、1 GB の RAM と 1 コアを�
 > **推奨は a。**
 
 **回答**: a（2026-12-29）。web・admin を外したので、PR は 6 つになった
+
+### D9 — warn・error だけを OTLP に送るために、どこでログを絞るか
+
+要件 14 のため。pino の計装には OTel に送るレベルを絞る設定が無く、winston の計装にはある（1-research.md のログの送るレベルの絞り方）。どちらの案でも、info・debug のログは今のまま stdout（CloudWatch Logs）に出る。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | アプリの SDK で絞る。`@repo/otel` が、`TELEMETRY_LOG_LEVEL`（既定 `warn`）より下のログを OTLP に送る前に捨てる **（推奨）** | ローカルと AWS で同じ挙動になる（ローカルの ClickStack にも warn・error だけが入る）。pino・winston のどちらでも効く。Collector に info を送らないので、Collector の CPU・メモリを使わない | しきい値を変えるには env を変えてアプリを再デプロイする（コードは変えない） |
+| b | Collector で絞る（contrib の `filter` processor で severity が warn より下のものを捨てる） | Collector の設定だけで変えられる。送り先ごとに変えられる（例: ClickStack には warn 以上、別の送り先には全部） | ローカルはアプリから ClickStack に直接送るので絞られず、info も ClickStack に入る。アプリは全部のログを Collector に送る |
+
+> **推奨は a。** ローカルと AWS で ClickStack に入るログが同じになり、送る量も入口で減らせるため。送り先ごとに分けたくなったら、b を足せる。
+
+**回答**:
