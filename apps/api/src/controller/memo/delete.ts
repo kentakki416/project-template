@@ -11,8 +11,8 @@ import * as service from "../../service"
 
 export class MemoDeleteController {
   constructor(
-    private _memoRepository: MemoRepository,
-    private _eventTracker: EventTracker,
+    private _repo: { memoRepository: MemoRepository },
+    private _deps: { eventTracker: EventTracker },
   ) {}
 
   /**
@@ -21,10 +21,7 @@ export class MemoDeleteController {
   public async execute(req: AuthRequest, res: Response) {
     const { id } = parseRequest(deleteMemoPathParamSchema, req.params)
 
-    const result = await service.memo.deleteMemo(
-      id, { memoRepository: this._memoRepository },
-      { eventTracker: this._eventTracker, userId: req.userId },
-    )
+    const result = await service.memo.deleteMemo({ id, userId: req.userId }, this._repo, this._deps)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

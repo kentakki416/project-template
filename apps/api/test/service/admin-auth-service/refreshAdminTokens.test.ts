@@ -49,8 +49,7 @@ describe("refreshAdminTokens", () => {
       const result = await refreshAdminTokens(
         { refreshToken: "valid.token" },
         repo,
-        () => ({ jti: "old-jti", userId: 3 }),
-        mockGenerators,
+        { refreshVerifier: () => ({ jti: "old-jti", userId: 3 }), tokenGenerators: mockGenerators },
       )
 
       expect(result).toEqual({ ok: true, value: { accessToken: "new.access", refreshToken: "new.refresh" } })
@@ -66,8 +65,7 @@ describe("refreshAdminTokens", () => {
       const result = await refreshAdminTokens(
         { refreshToken: "valid.token" },
         repo,
-        () => ({ jti: "old-jti", userId: 3 }),
-        mockGenerators,
+        { refreshVerifier: () => ({ jti: "old-jti", userId: 3 }), tokenGenerators: mockGenerators },
       )
 
       expect(result.ok).toBe(false)
@@ -77,7 +75,11 @@ describe("refreshAdminTokens", () => {
     })
 
     it("検証に失敗したトークンは 401（admins を引かない）", async () => {
-      const result = await refreshAdminTokens({ refreshToken: "invalid" }, repo, () => null, mockGenerators)
+      const result = await refreshAdminTokens(
+        { refreshToken: "invalid" },
+        repo,
+        { refreshVerifier: () => null, tokenGenerators: mockGenerators },
+      )
 
       expect(result.ok).toBe(false)
       if (!result.ok) expect(result.error.statusCode).toBe(401)

@@ -12,7 +12,7 @@ const memoRepository = new DrizzleMemoRepository(testDb)
 
 const app = createTestApp()
 
-app.use("/api/memo", memoRouter({ detail: new MemoDetailController(memoRepository) }))
+app.use("/api/memo", memoRouter({ detail: new MemoDetailController({ memoRepository }) }))
 attachUnhandledExceptionHandler(app)
 
 beforeEach(async () => {

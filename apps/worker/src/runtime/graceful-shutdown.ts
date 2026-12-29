@@ -5,19 +5,19 @@ import { shutdownTelemetry } from "@repo/otel"
 import type { JobConsumer, JobCountsRecorder } from "@repo/queue"
 import type { Redis } from "@repo/redis"
 
-export type ShutdownDeps = {
-  consumers: JobConsumer[]
-  dataWarehouse: DataWarehouse
-  db: DrizzleClient
-  jobCountsRecorder: JobCountsRecorder | undefined
-  redis: Redis
-}
-
 /**
  * SIGTERM・SIGINT を受けたら、全 queue の consumer を閉じて（処理中のジョブの完了を待つ）ジョブの数の記録を止め、データウェアハウス・DB・Redis を切断し、
  * 溜めたトレース・ログ・メトリクスを送り切って exit 0 で終えるように登録する。閉じる・切断するのに失敗したら、送り切ってから exit 1
  */
-export const setupGracefulShutdown = (deps: ShutdownDeps): void => {
+export const setupGracefulShutdown = (
+  deps: {
+    consumers: JobConsumer[]
+    dataWarehouse: DataWarehouse
+    db: DrizzleClient
+    jobCountsRecorder: JobCountsRecorder | undefined
+    redis: Redis
+  },
+): void => {
   let shuttingDown = false
   /**
    * consumer を閉じ、ジョブの数の記録を止めて接続を切り、溜めたトレース・ログ・メトリクスを送り切って exit する。シグナルを何度受けても 1 回しか動かない

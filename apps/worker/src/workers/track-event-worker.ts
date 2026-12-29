@@ -3,21 +3,17 @@ import { createJobConsumer, type JobConsumer, type QueueConnection, TRACK_EVENT_
 import { trackEvent } from "../jobs/track-event"
 import type { EventRepository } from "../repository"
 
-export type StartTrackEventWorkerArgs = {
-  concurrency: number
-  eventRepository: EventRepository
-  queueConnection: QueueConnection
-}
-
 /**
  * track-event の queue のジョブを、concurrency 件まで同時に処理する worker を、queueConnection の実装で起動し、consumer を返す
  */
 export const startTrackEventWorker = (
-  args: StartTrackEventWorkerArgs,
+  repo: { eventRepository: EventRepository },
+  deps: { queueConnection: QueueConnection },
+  options: { concurrency: number },
 ): JobConsumer =>
   createJobConsumer({
-    ...args.queueConnection,
-    concurrency: args.concurrency,
-    processor: trackEvent({ eventRepository: args.eventRepository }),
+    ...deps.queueConnection,
+    concurrency: options.concurrency,
+    processor: trackEvent(repo),
     queueName: TRACK_EVENT_QUEUE_NAME,
   })

@@ -35,12 +35,8 @@ const eventTracker = new FakeEventTracker()
 const app = createTestApp()
 
 const authGoogleController = new AuthGoogleController(
-  authAccountRepository,
-  userRepository,
-  refreshTokenRepository,
-  transactionRunner,
-  mockGoogleOAuthClient,
-  eventTracker,
+  { authAccountRepository, refreshTokenRepository, transactionRunner, userRepository },
+  { eventTracker, googleOAuthClient: mockGoogleOAuthClient },
 )
 
 app.use("/api/auth", authRouter({ google: authGoogleController }))

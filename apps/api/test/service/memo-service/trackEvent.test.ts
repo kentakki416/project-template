@@ -31,10 +31,7 @@ describe("memo-service の行動イベント送出", () => {
     it("createMemo 成功時に memo_created を memo_id 付きで記録する", async () => {
       const eventTracker = new FakeEventTracker()
 
-      await createMemo({ body: "b", title: "t" }, { memoRepository: buildRepo() }, {
-        eventTracker,
-        userId: 42,
-      })
+      await createMemo({ data: { body: "b", title: "t" }, userId: 42 }, { memoRepository: buildRepo() }, { eventTracker })
 
       expect(eventTracker.inputs).toEqual([
         { name: "memo_created", properties: { memo_id: 5 }, source: "api", userId: 42 },
@@ -44,10 +41,7 @@ describe("memo-service の行動イベント送出", () => {
     it("updateMemo 成功時に memo_updated を記録する", async () => {
       const eventTracker = new FakeEventTracker()
 
-      await updateMemo(5, { body: "b", title: "t" }, { memoRepository: buildRepo() }, {
-        eventTracker,
-        userId: 42,
-      })
+      await updateMemo({ data: { body: "b", title: "t" }, id: 5, userId: 42 }, { memoRepository: buildRepo() }, { eventTracker })
 
       expect(eventTracker.inputs.map((i) => i.name)).toEqual(["memo_updated"])
     })
@@ -55,7 +49,7 @@ describe("memo-service の行動イベント送出", () => {
     it("deleteMemo 成功時に memo_deleted を記録する", async () => {
       const eventTracker = new FakeEventTracker()
 
-      await deleteMemo(5, { memoRepository: buildRepo() }, { eventTracker, userId: 42 })
+      await deleteMemo({ id: 5, userId: 42 }, { memoRepository: buildRepo() }, { eventTracker })
 
       expect(eventTracker.inputs).toEqual([
         { name: "memo_deleted", properties: { memo_id: 5 }, source: "api", userId: 42 },
@@ -67,7 +61,7 @@ describe("memo-service の行動イベント送出", () => {
     it("未ログイン（userId が undefined）のときイベントを記録しない", async () => {
       const eventTracker = new FakeEventTracker()
 
-      await deleteMemo(5, { memoRepository: buildRepo() }, { eventTracker, userId: undefined })
+      await deleteMemo({ id: 5, userId: undefined }, { memoRepository: buildRepo() }, { eventTracker })
 
       expect(eventTracker.inputs).toHaveLength(0)
     })
@@ -76,7 +70,7 @@ describe("memo-service の行動イベント送出", () => {
       const eventTracker = new FakeEventTracker()
       const repo = buildRepo({ findById: vi.fn(async () => null) })
 
-      const result = await deleteMemo(999, { memoRepository: repo }, { eventTracker, userId: 42 })
+      const result = await deleteMemo({ id: 999, userId: 42 }, { memoRepository: repo }, { eventTracker })
 
       expect(result.ok).toBe(false)
       expect(eventTracker.inputs).toHaveLength(0)
@@ -103,10 +97,7 @@ describe("memo-service の行動イベント送出", () => {
       }
 
       await expect(
-        deleteMemo(5, { memoRepository: buildRepo() }, {
-          eventTracker: contractViolatingTracker,
-          userId: 42,
-        }),
+        deleteMemo({ id: 5, userId: 42 }, { memoRepository: buildRepo() }, { eventTracker: contractViolatingTracker }),
       ).rejects.toThrow("tracker exploded")
     })
   })

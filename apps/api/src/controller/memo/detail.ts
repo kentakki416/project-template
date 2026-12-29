@@ -8,7 +8,7 @@ import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoDetailController {
-  constructor(private _memoRepository: MemoRepository) {}
+  constructor(private _repo: { memoRepository: MemoRepository }) {}
 
   /**
    * メモを 1 件返す。メモが無ければ 404 を返す
@@ -16,7 +16,7 @@ export class MemoDetailController {
   public async execute(req: Request, res: Response) {
     const { id } = parseRequest(getMemoPathParamSchema, req.params)
 
-    const result = await service.memo.getMemoById(id, { memoRepository: this._memoRepository })
+    const result = await service.memo.getMemoById(id, this._repo)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

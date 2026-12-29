@@ -8,7 +8,7 @@ import { UserRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminUserListController {
-  constructor(private _userRepository: UserRepository) {}
+  constructor(private _repo: { userRepository: UserRepository }) {}
 
   /**
    * admin が見るユーザーの一覧を、名前・email の部分一致・ログイン方法・登録日の範囲で絞り、ページに区切って全体の件数と合わせて返す。ユーザーごとにログイン方法も載せる
@@ -25,7 +25,7 @@ export class AdminUserListController {
         provider: query.provider,
         query: query.q,
       },
-      { userRepository: this._userRepository },
+      this._repo,
     )
 
     if (!result.ok) {
