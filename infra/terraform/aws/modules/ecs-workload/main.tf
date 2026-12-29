@@ -23,8 +23,11 @@ resource "aws_cloudwatch_log_group" "this" {
 locals {
   otel_collector_container_name = "otel-collector"
   otel_collector_image          = "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0"
-  /** memory_limiter の上限。Collector のプロセスは、これより約 50 MiB 多く使う */
-  otel_collector_memory_limit_mib = 100
+  /**
+   * tail_sampling が持てるトレースの数。12 span のトレースを 1000 持たせても memory_limiter の上限 100 MiB を超えずに
+   * 受け取り続けられたので、上限に比例させる
+   */
+  otel_collector_num_traces = var.otel_collector.memory_limit_mib * 10
 
   /** 送り先に出す前に Collector で伏せる値の正規表現（RE2） */
   otel_collector_blocked_value_patterns = [
@@ -104,13 +107,14 @@ locals {
       /** memory_limiter の README が勧める、memory_limiter の上限の 80% */
       {
         name  = "GOMEMLIMIT"
-        value = "${floor(local.otel_collector_memory_limit_mib * 0.8)}MiB"
+        value = "${floor(var.otel_collector.memory_limit_mib * 0.8)}MiB"
       },
       {
         name = "OTEL_COLLECTOR_CONFIG"
         value = templatefile("${path.module}/otel-collector.yaml.tftpl", {
           blocked_value_patterns     = local.otel_collector_blocked_value_patterns
-          memory_limit_mib           = local.otel_collector_memory_limit_mib
+          memory_limit_mib           = var.otel_collector.memory_limit_mib
+          num_traces                 = local.otel_collector_num_traces
           traces_sampling_percentage = var.otel_collector.traces_sampling_percentage
         })
       },

@@ -575,6 +575,7 @@ locals {
       enabled                    = false
       environment_name           = var.environment
       traces_sampling_percentage = 100
+      memory_limit_mib           = 100
     }
   }
 
