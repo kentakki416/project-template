@@ -42,7 +42,7 @@ flowchart LR
 
 | export | すること |
 |---|---|
-| `startTelemetry({ endpoint, sdkDisabled, serviceName, exportLogLevel })` | 「起動するかどうか」の条件（`endpoint` があり、`sdkDisabled` でない）を満たすときだけ `NodeSDK` を起動する。2 回目以降の呼び出しは何もしない。条件を 3 つの app に書き写さないよう、判定はここに置く |
+| `startTelemetry({ endpoint, sdkDisabled, serviceName, serviceVersion, exportLogLevel })` | 「起動するかどうか」の条件（`endpoint` があり、`sdkDisabled` でない）を満たすときだけ `NodeSDK` を起動する。2 回目以降の呼び出しは何もしない。条件を 3 つの app に書き写さないよう、判定はここに置く |
 | `isTelemetryStarted()` | SDK を起動したかを返す。worker が、キューの滞留の記録を動かすかを決めるのに使う |
 | `shutdownTelemetry()` | 送り残しを送り切ってから SDK を止める。起動していなければすぐ返る。上限（5 秒）を過ぎたら、`diag.warn` を残して待つのをやめる。reject しない |
 
@@ -52,7 +52,7 @@ flowchart LR
 |---|---|
 | exporter | トレース・メトリクス・ログとも OTLP の http/protobuf（`@opentelemetry/exporter-{trace,metrics,logs}-otlp-proto`） |
 | 計装 | `http`・`undici`（Node の fetch）・`express`・`pg`・`ioredis`・`pino`・`winston`・`runtime-node` を個別の package で入れる。`auto-instrumentations-node` は使わない（`fs`・`dns`・`net` などの使わない計装まで入り、イメージと起動時間が増えるため） |
-| resource | `service.name` は引数、`deployment.environment.name` は `OTEL_RESOURCE_ATTRIBUTES`（Terraform・`.env.local` が渡す）。ECS のタスクの情報は `@opentelemetry/resource-detector-aws` の ECS の detector で足す |
+| resource | `service.name` は引数、`service.version` は引数（値があるときだけ。「`service.version`」の節）、`deployment.environment.name` は `OTEL_RESOURCE_ATTRIBUTES`（Terraform・`.env.local` が渡す）。ECS のタスクの情報は `@opentelemetry/resource-detector-aws` の ECS の detector で足す |
 | まとめて送る設定 | SDK の既定のまま（「まとめて送る設定」の節） |
 | ログの絞り込み | ログの processor を自作し、`NodeSDK` の `logRecordProcessors` に渡す。`onEmit` で `severityNumber` を見て、`TELEMETRY_LOG_LEVEL`（既定 `warn`）以上のものだけを `BatchLogRecordProcessor` に渡し、ほかは捨てる（D9）。SDK の `LoggerConfigurator` の `minimumSeverity` は experimental なので使わない |
 
@@ -104,11 +104,12 @@ ECS の停止の猶予（`stopTimeout`）は設定しておらず、既定の 30
 | アプリ → Collector | トレース | SDK の BatchSpanProcessor。`OTEL_BSP_SCHEDULE_DELAY`（既定 5000 ms）ごとか、`OTEL_BSP_MAX_EXPORT_BATCH_SIZE`（既定 512）件たまったら送る。待てるのは `OTEL_BSP_MAX_QUEUE_SIZE`（既定 2048）件までで、超えた分は捨てる | SDK の既定 |
 | アプリ → Collector | ログ | SDK の BatchLogRecordProcessor。`OTEL_BLRP_SCHEDULE_DELAY`（既定 1000 ms）ごとか、`OTEL_BLRP_MAX_EXPORT_BATCH_SIZE`（既定 512）件たまったら送る。待てるのは `OTEL_BLRP_MAX_QUEUE_SIZE`（既定 2048）件まで。束ねる前に、warn より下のログを捨てる（D9） | SDK の既定 |
 | アプリ → Collector | メトリクス | 1 件ずつは送らない。カウンタは足し算、ヒストグラムは区間ごとの数として、アプリのメモリで集計する。`OTEL_METRIC_EXPORT_INTERVAL`（既定 60000 ms）ごとに、その時点の集計を送る | SDK の既定 |
-| Collector → 送り先 | 3 つとも | 送り先の exporter の `sending_queue`。`batch: {}` で 200 ms か 8192 件で束ね、`retry_on_failure`（既定で有効。5 秒から 30 秒の間隔で 300 秒まで）で再送する | 送り先を決めたときに、送り先の受け取りの上限と課金に合わせて決める |
+| Collector → 送り先 | 3 つとも | 送り先の exporter の `sending_queue`。`batch: {}` で 200 ms か 8192 件で束ね、`retry_on_failure`（既定で有効。5 秒から 30 秒の間隔で 300 秒まで）で再送する。v0.166 から `batch` は既定で有効だが、版で既定が変わらないよう設定に書く | 送り先を決めたときに、送り先の受け取りの上限と課金に合わせて決める |
 
 - 1 段目は「`localhost` に早く渡し、アプリのメモリを使いすぎない」ための設定、2 段目は「送り先に合わせて束ね、失敗したら再送する」ための設定と、役割を分ける。1 段目を送り先に合わせて変えることはない
 - 1 段目で待てる件数を超えた分は捨てる。観測のためにアプリのメモリを使い切らないため（要件 7）
-- Collector では `batch` processor を使わず、exporter の `sending_queue` の `batch` で束ねる。同じ pipeline で両方を使うと Collector が警告を出す（1-research.md の Collector のまとめて送る設定）
+- Collector では `batch` processor を使わず、exporter の `sending_queue` の `batch` で束ねる。`batch` processor は非推奨で、v0.166 から既定の配布物に無く、使うと起動に失敗する。同じ pipeline で両方を使うと警告も出る（1-research.md の Collector のまとめて送る設定）
+- テンプレートの既定の `debug` exporter は束ねない（受けたものをその場で出す）。束ねるのは、送り先の exporter に替えたときから
 - ローカルは ClickStack の中の Collector が受けるので、2 段目は ClickStack の設定のまま
 
 ### アプリ → Collector の送り方
@@ -155,11 +156,63 @@ sequenceDiagram
 | 圧縮 | gzip（`otlphttp` の既定）。NAT Gateway は通った量で課金されるので、量を減らす |
 | 認証 | API キーを Secrets Manager に置き、ECS の `secrets` で Collector のコンテナの env にだけ渡し、設定の中で `${env:<変数名>}` で読む。アプリのコンテナには渡さない |
 | 束ね方 | exporter の `sending_queue` の `batch`（「まとめて送る設定」） |
+| 間引き | トレースは `tail_sampling` で、エラーを含むものを残し、ほかを割合で間引く（「トレースの間引き」）。ログ・メトリクスは間引かない |
+| 送り先に出す値 | `redaction`・`transform` で、個人情報と秘密を伏せてから送る（「送り先に個人情報を出さない」） |
 | 送り先が失敗したとき | `retry_on_failure` の既定（5 秒から 30 秒の間隔で、300 秒まで）で再送する。その間はメモリのキュー（既定 1000 リクエスト）に溜め、溢れた分は捨てる（`block_on_overflow: false`。アプリからの受け取りを止めない） |
 | メモリ | `memory_limiter` は `check_interval: 1s`、`limit_mib: 100`、`spike_limit_mib` は既定（20%）。超えそうなら受け取りを断る |
-| 終了時 | アプリが止まった後に SIGTERM を受け、ECS の `stopTimeout`（既定 30 秒）の中で止まる。キューに残った分を送り切ってから止まるかは未確認（1-research.md の未確認のこと）。送り先を有効にするときに確かめる |
+| 終了時 | アプリが止まった後に SIGTERM を受け、ECS の `stopTimeout`（既定 30 秒）の中で止まる。`tail_sampling` が決め終わっていないトレースは、届いた分で決めてから止まる（v0.141 からの既定）。キューに残った分を送り切ってから止まるかは未確認（1-research.md の未確認のこと）。送り先を有効にするときに確かめる |
 | キューをディスクに置くか | 置かない。Fargate のディスクはタスクと一緒に消え、次のタスクが続きを送れないため（「やらないこと」） |
 | Collector の送信の失敗に気づく方法 | Collector の stdout（CloudWatch Logs の `otel-collector` の stream）に失敗のログが出る。Collector 自身のメトリクスはどこにも送らない（「やらないこと」） |
+
+### トレースの間引き（Collector の tail sampling）
+
+ECS では、アプリの SDK は間引かずに全部のトレースを Collector に送り、Collector の `tail_sampling` で間引く（D11）。SDK で間引くと、リクエストの始まりで残すかを決めるので、エラーになったトレースも同じ割合で捨ててしまうため。ローカルは間引かない（ClickStack に全部入る）。
+
+| policy | 中身 |
+|---|---|
+| ヘルスチェックを捨てる（`drop`） | HTTP の受けの path が `/api/health` か `/api/health/` で始まるトレースを、ほかの policy に当たっても捨てる（D13）。ALB は `/api/health` を定期的に呼び、`/api/health/ready` は DB・Redis の span も作るので、span ではなくトレースごと捨てる。属性の名前（`url.path` か `http.target` か）は PR 6 で ClickStack のデータを見て決める |
+| エラーを残す（`status_code`） | `ERROR` の span を 1 つでも含むトレースを残す。HTTP の受けの 5xx、pg・ioredis・外への HTTP の失敗、ジョブの失敗が `ERROR` になる |
+| 割合で残す（`probabilistic`） | ほかのトレースを `traces_sampling_percentage`（dev 100、prd 10）% 残す。`hash_salt` を全サービスで同じ値にし、api と worker のサイドカーが同じトレースを残すようにする |
+
+| 項目 | 決めたこと |
+|---|---|
+| 待つ時間 | `decision_wait` は既定の 30 秒。worker の 1 ジョブは 25 秒以内に収める決まりなので、ジョブの最後でエラーになっても間に合う。`decision_wait_after_root_received` を短く（1 秒）し、root の span（api の HTTP の受け）が届いたトレースはすぐ決める。api のトレースをメモリに 30 秒持たないため |
+| メモリ | `num_traces` を既定（50000）より小さくし、`memory_limiter` の 100 MiB に収める。値は PR 6 で動かして決める。超えると古いトレースを決める前に捨てる |
+| 止まるとき | 決め終わっていないトレースも、届いた分で決めてから止まる（Collector の既定）。cron のように短いタスクのトレースも失われない |
+| タスクをまたぐトレース | サイドカーは自分のタスクの span しか見ない。api → worker のトレースで worker 側だけがエラーになると、worker の span は残るが、api の span は割合（prd 10%）でしか残らない。エラーでないトレースは、両方のサイドカーで同じ `hash_salt` を使うので、そろって残るか、そろって捨てられる |
+| エラーのログだけのとき | `logger.error` を出しても、span が `ERROR` でなければ（例外を受け止めて 200 を返すなど）、トレースは割合でしか残らない。ログは間引かずに送るので、ログの `trace_id` からトレースを探すと見つからないことがある |
+| アプリの負荷 | SDK で間引かないので、アプリは全部のトレースを作って送る。手元の負荷試験（PR 3）では、軽いエンドポイントで 1 割に間引いたときの約 8.9k req/s が、全部送ると約 7k req/s になった |
+
+### 送り先に個人情報を出さない
+
+アプリと Collector の 2 段で伏せる（D11・D12）。
+
+| 段 | どこで | 何を伏せるか | PR |
+|---|---|---|---|
+| 1 | `@repo/logger` | ログの message・metadata・エラーの message と stack の文字列のうち、email・JWT・Bearer トークン・カード番号（Luhn の検査に通るもの）に当たる部分を `[REDACTED]` にする。キーの名前で伏せる今の仕組み（`REDACT_KEYS`）はそのまま残す。stdout と OTLP の両方に効く | 8 |
+| 2 | Collector の `redaction` | span・ログ・メトリクスの属性とログの本文の値を、email・JWT・Bearer トークン・カード番号の正規表現で伏せる。キーの名前（`password`・`token`・`secret`・`authorization`・`cookie` を含むもの）でも伏せる | 6 |
+| 2 | Collector の `transform` | 外への HTTP の span の `url.full` から、クエリ文字列を消す（トークンが入りうる） | 6 |
+
+- 1 段目はアプリの中なので、Collector を通らないローカル（ClickStack に直接送る）と stdout（CloudWatch Logs）にも効く。2 段目は、計装が作る span（pg のエラーの message、外への HTTP の URL など）のように、logger を通らない値にも効く
+- Collector の正規表現（RE2）では Luhn の検査ができないので、カード番号は主なブランドの先頭の数字・桁数・語の境界で絞る。それでも 16 桁などの数字の ID を伏せることがあるが、観測のデータが読みにくくなるだけで、何も壊れない
+- 電話番号・10 桁以上の数字は伏せない。ID や時刻（ミリ秒の epoch は 13 桁）まで伏せてしまうため（D12）
+- drizzle は失敗したクエリのパラメータをエラーの message に入れるので、1 段目ではエラーの message と stack も検査する
+
+### `service.version`
+
+どの版で起きたかを見分けるため、resource に `service.version`（デプロイしたイメージのタグ。コミットの SHA の先頭 12 桁）を付ける（D11）。
+
+| 項目 | 決めたこと |
+|---|---|
+| 値の渡し方 | deploy の workflow（dev・prd・min）が、イメージのタグと同じ値を `docker buildx build --build-arg SERVICE_VERSION=<タグ>` で渡し、api・worker・cron の Dockerfile の runner が `ENV SERVICE_VERSION` に入れる。イメージとタグが必ず一致する |
+| 読み方 | 各 app の `env.ts` で `SERVICE_VERSION`（任意）を読み、`startTelemetry` の `serviceVersion` に渡す。`@repo/otel` は値があるときだけ resource に `service.version` を付ける。`OTEL_RESOURCE_ATTRIBUTES` に `service.version` があれば、そちらが勝つ（env の detector を最後に置いているため） |
+| ローカル | 値が無いので付けない |
+| Docker のキャッシュ | `ARG` は runner の最後（`CMD` の前）に置く。値がデプロイごとに変わるので、それより後の層だけがキャッシュから外れる |
+
+| 採らなかった案 | 理由 |
+|---|---|
+| `OTEL_RESOURCE_ATTRIBUTES` に入れる | この env は Terraform の task definition が渡し、Terraform はデプロイしたイメージのタグを知らない |
+| deploy の workflow が task definition の env を書き換える | api・worker と cron で task definition の書き換え方が違い、3 つの workflow で両方の書き換え方を直すことになる。イメージに入れれば、どの起動のしかたでも同じ値になる |
 
 ### デプロイの順番
 
@@ -189,7 +242,7 @@ sequenceDiagram
 ### 負荷
 
 - **送る回数は少ない。** トレースは 5 秒ごと（か 512 件ごと）、ログは warn・error があるときだけ 1 秒ごと、メトリクスは 60 秒ごとに、まとめて `localhost` に送る。1 プロセスから数秒に 1 回ほどの HTTP リクエストになる
-- **負荷のほとんどは、送ることではなく記録すること。** リクエストごとに span を作る処理（計装の差し込み・属性・context の受け渡し）と、送る前の protobuf への変換が主になる。prd はトレースを 10% にサンプリングするので、残りの 90% のリクエストでは span の中身を記録しない。メトリクスはすべてのリクエストで数えるが、メモリの上の足し算だけ
+- **負荷のほとんどは、送ることではなく記録すること。** リクエストごとに span を作る処理（計装の差し込み・属性・context の受け渡し）と、送る前の protobuf への変換が主になる。トレースは Collector で間引く（「トレースの間引き」）ので、アプリはすべてのリクエストで span を記録して送る。メトリクスはすべてのリクエストで数えるが、メモリの上の足し算だけ
 - **メモリは上限で抑える。** 送り待ちは 2048 件まで（「まとめて送る設定」）。メトリクスの属性には、値の種類が多いもの（`userId`・URL の生のパスなど）を入れない。値の組み合わせごとにメモリに集計を持つため
 - **Collector はアプリとタスクの CPU・メモリを分け合う。** Fargate はタスク単位で割り当てるため
 - **どれだけ増えるかは測っていない。** PR 3 で、ローカルで SDK を起動したときとしないときに同じ負荷を掛け、レイテンシ（p50・p99）と CPU を比べる。大きく増えたら、ノイズの多い計装を絞る（「例外にしてよい条件」）か、相談する
@@ -269,21 +322,21 @@ api・worker・cron の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://loc
 | 採らなかった案 | 理由 |
 |---|---|
 | アプリから送り先に直接送る | 送り先の URL・API キーを全アプリの env に持たせることになり、替えるたびに全アプリの設定を直す。終了時の送り切りがインターネット越しになり、5 秒に収まらないことがある |
-| Collector を 1 つの ECS サービス（gateway）として立てる | 常に動かすサービスが 1 つ増え（固定費と運用）、アプリからそこへの経路（Service Connect など）も要る。トレース全体を見て間引く（tail sampling）ほどの量になったら、サイドカーの後ろに足す |
+| Collector を 1 つの ECS サービス（gateway）として立てる | 常に動かすサービスが 1 つ増え（固定費と運用）、アプリからそこへの経路（Service Connect など）も要る。タスクをまたいだトレースを 1 か所で間引きたくなったら、サイドカーの後ろに足す（「やらないこと」） |
 
 | 項目 | 中身 |
 |---|---|
-| 変数 | `otel_collector = { enabled, environment_name, traces_sampler_ratio }`。`enabled = false`（既定）なら今と同じ task definition になる。`traces_sampler_ratio` の既定は `1.0` |
+| 変数 | `otel_collector = { enabled, environment_name, traces_sampling_percentage }`。`enabled = false`（既定）なら今と同じ task definition になる。`traces_sampling_percentage` の既定は `100` |
 | コンテナの並び | アプリが `containerDefinitions[0]`、Collector が `[1]`（R2 の回答）。cron の deploy が `[0]` の image を書き換えているため |
 | イメージ | GHCR の contrib（`ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib`、版を固定）。Docker Hub の取得回数の制限を避けるため GHCR にする。contrib にしたのは、ClickHouse・Datadog など、送り先ごとの exporter がそろっているため |
 | 設定 | module に置く YAML のテンプレートを `templatefile` で埋め、環境変数 `OTEL_COLLECTOR_CONFIG` で渡し、`command = ["--config=env:OTEL_COLLECTOR_CONFIG"]` で読ませる。イメージを自前で作らずに済む |
-| 設定の中身 | receiver は OTLP の HTTP（`localhost:4318` だけで待つ）。processor は `memory_limiter`（上限 100 MiB）。exporter はテンプレートの既定では `debug`（`verbosity: basic`。件数だけを Collector のログに出す）。送り先を決めたら書き換え、その exporter の `sending_queue` で束ねる（「まとめて送る設定」） |
+| 設定の中身 | receiver は OTLP の HTTP（`localhost:4318` だけで待つ）。processor は、traces が `memory_limiter`（上限 100 MiB）→ `tail_sampling`（「トレースの間引き」）→ `transform`（`url.full` のクエリ文字列を消す）→ `redaction`、logs・metrics が `memory_limiter` → `redaction`（「送り先に個人情報を出さない」）。間引いてから伏せるのは、検査する span を減らすため。exporter はテンプレートの既定では `debug`（`verbosity: basic`。件数だけを Collector のログに出す）。送り先を決めたら書き換え、その exporter の `sending_queue` で束ねる（「まとめて送る設定」） |
 | 止まったとき | Collector は `essential = false`。止まってもアプリのコンテナは動き続け、送るのに失敗するだけ（要件 7）。アプリは `dependsOn` で Collector の `START` を待つ（contrib のイメージにはシェルが無く、ヘルスチェックのコマンドが書けないため `HEALTHY` にしない） |
 | ログ | Collector のログは同じ log group に、stream の接頭辞 `otel-collector` で出す |
-| アプリに足す env | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`、`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=<環境>`、`OTEL_TRACES_SAMPLER=parentbased_traceidratio`、`OTEL_TRACES_SAMPLER_ARG=<率>`、`OTEL_LOG_LEVEL=warn`（`enabled = true` のときだけ） |
-| 環境ごとの値 | dev・prd・min とも `enabled = false`（D6 の回答 c）。`traces_sampler_ratio` は dev `1.0`、prd `0.1`（D7 の回答 b）、min は既定 |
+| アプリに足す env | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`、`OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=<環境>`、`OTEL_LOG_LEVEL=warn`（`enabled = true` のときだけ）。`OTEL_TRACES_SAMPLER` は渡さず、SDK は間引かない（既定の `parentbased_always_on`） |
+| 環境ごとの値 | dev・prd・min とも `enabled = false`（D6 の回答 c）。`traces_sampling_percentage` は dev `100`、prd `10`（D7 の回答 b の 10% を、D11 で Collector に移した）、min は既定 |
 
-Fargate のタスクのメモリは今のまま（api は変数、worker・cron は 512 MB）にする。Collector は `memory_limiter` で 100 MiB に抑える。有効にしたときに足りなければ、Container Insights で見て上げる（「例外にしてよい条件」）。
+Fargate のタスクのメモリは今のまま（api は変数、worker・cron は 512 MB）にする。Collector は `memory_limiter` で 100 MiB に抑え、`tail_sampling` がメモリに持つトレースの数もその中に収める（「トレースの間引き」）。有効にしたときに足りなければ、Container Insights で見て上げる（「例外にしてよい条件」）。
 
 どの環境でも有効にしないので、今回は `enabled = true` のときの task definition を `terraform plan`（dev で変数を一時的に上書き）で確かめるところまでにする。実際に動くことは、送り先を決めて有効にするときに確かめる。
 
@@ -294,7 +347,7 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 1. Collector の設定のテンプレートの `exporters` に、送り先の exporter を書く。OTLP を受ける送り先は `otlphttp`（URL と認証のヘッダ）、独自の受け口の送り先は contrib の専用の exporter（`datadog`・`clickhouse` など）を使う。`sending_queue` の `batch` と `retry_on_failure` を、送り先の上限と課金に合わせて決める
 2. 送り先の API キーを Secrets Manager に置き、Collector のコンテナに secret として渡す。設定の中では `${env:<変数名>}` で読む
 3. `service.pipelines` の traces・metrics・logs の exporters を `debug` から送り先に替える
-4. 送る環境の `otel_collector.enabled` を `true` にし、`traces_sampler_ratio` を送り先の課金に合わせて見直す。`terraform apply` の後、cron の次の実行より前に deploy を流す。Terraform が作る cron の task definition は `:latest` のイメージを指し（deploy は `:latest` を push しない）、Scheduler は family の最新の revision で起動するため、deploy までの間に cron が正しいイメージで動かない（1-research.md の Terraform が task definition を変えたとき）。api・worker は、次の deploy から Collector つきで動く
+4. 送る環境の `otel_collector.enabled` を `true` にし、`traces_sampling_percentage` を送り先の課金に合わせて見直す。`terraform apply` の後、cron の次の実行より前に deploy を流す。Terraform が作る cron の task definition は `:latest` のイメージを指し（deploy は `:latest` を push しない）、Scheduler は family の最新の revision で起動するため、deploy までの間に cron が正しいイメージで動かない（1-research.md の Terraform が task definition を変えたとき）。api・worker は、次の deploy から Collector つきで動く
 5. CloudWatch Logs への stdout を残すかを決める（「やらないこと」）
 6. NAT Gateway を通る量を見積もる。NAT Gateway の課金は送る道具（OTel・dd-trace など）に依らず、通った量で決まる。今は VPC endpoint が無く、CloudWatch Logs へのログも NAT Gateway を通っている。量が多ければ、送り先が PrivateLink（VPC の interface endpoint）に対応しているかを確かめ、NAT Gateway を通さずに送るかを決める
 
@@ -319,7 +372,8 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 | `OTEL_LOG_LEVEL` | SDK | なし（SDK の warn・error をどこにも出さない） | `warn`（D10 の回答 a） | Collector を有効にしたときだけ `warn`（D10 の回答 a） | なし |
 | `TELEMETRY_LOG_LEVEL` | api・worker・cron（`@repo/otel` に渡す） | `warn` | なし（`warn`） | なし（`warn`） | なし |
 | `OTEL_RESOURCE_ATTRIBUTES` | SDK | なし | `deployment.environment.name=local` | Collector を有効にしたときだけ `deployment.environment.name=<環境>` | なし |
-| `OTEL_TRACES_SAMPLER`・`OTEL_TRACES_SAMPLER_ARG` | SDK | `parentbased_always_on`（SDK の既定） | なし（全件） | Collector を有効にしたときだけ `parentbased_traceidratio`・dev `1.0`／prd `0.1`（D7 の回答 b） | なし |
+| `OTEL_TRACES_SAMPLER`・`OTEL_TRACES_SAMPLER_ARG` | SDK | `parentbased_always_on`（SDK の既定） | なし（全件） | なし（全件を Collector に送り、Collector で間引く。D11） | なし |
+| `SERVICE_VERSION` | api・worker・cron（`@repo/otel` に渡す） | なし（`service.version` を付けない） | なし | deploy がイメージに入れる（イメージのタグ） | worker・cron は同じ。api（Lambda）は SDK を起動しない |
 
 secret は足さない。送り先の API キーは、送り先が決まったときに Secrets Manager に置き、Collector の設定から `${env:...}` で読む。
 
@@ -334,12 +388,12 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | 自動リトライ | OTLP の exporter が送り直す（SDK の既定）。BullMQ のジョブのリトライは今のまま。リトライのたびに、同じトレースの下に処理の span が増える |
 | 冪等性 | 対象外（送る観測のデータは重複・欠落してもよい。行動イベントの重複排除は今のまま） |
 | 同時実行 | キューの滞留は worker のタスクの台数分記録される（値は同じ） |
-| 権限 | Collector は `localhost` だけで待ち、外から受けない。api は外部から来た `traceparent` も受け入れるので、クライアントがサンプリングを強制できる。送り先の課金が問題になったら、Collector でのサンプリング（tail sampling）で抑える（「やらないこと」）。`pg` のパラメータの値・HTTP のヘッダは記録しない |
+| 権限 | Collector は `localhost` だけで待ち、外から受けない。api は外部から来た `traceparent` も受け入れるが、残すかは Collector の `tail_sampling` が決めるので、クライアントは残すことを強制できない（`sampled` を外した `traceparent` で記録させないことはできる）。`pg` のパラメータの値・HTTP のヘッダは記録しない。ログと Collector で個人情報と秘密を伏せる（「送り先に個人情報を出さない」） |
 | 失敗したとき | 送り先・Collector に送れなくても、リクエスト・ジョブ・タスクは失敗しない（OTel の exporter は失敗を呼び出し元に伝えない）。送れなかった分は再送した後に捨てる（「アプリ → Collector の送り方」「Collector → 送り先の送り方」）。終了時の送り切りは 5 秒で打ち切り、ECS の停止の猶予を超えない |
 | 既存データの移行 | BullMQ 6: Redis に古い繰り返しジョブは無い（使っていない）ので移行しない。待っているジョブはそのまま v6 の worker が処理する |
 | ログと監視 | このタスクそのもの。stdout のログは今のまま CloudWatch Logs に出す |
 | リリースと戻し方 | 依存の更新（Node・BullMQ）は単独の PR にし、問題があればその PR を戻す。計装は env で切り替わる（`OTEL_EXPORTER_OTLP_ENDPOINT` を消すか `OTEL_SDK_DISABLED=true` で止まる）。Collector は `otel_collector.enabled = false` で外れる |
-| テスト | `@repo/otel` は起動の条件と、起動していないときの `shutdownTelemetry`、warn より下のログを捨てて warn・error を渡すことを確かめる。`@repo/queue` は実際の Redis で、積んだときの trace が処理の span の親になることを確かめる。`@repo/events` は `MeteredEventTracker` が中の tracker に渡し、名前ごとに数えることを確かめる。全体はローカルの ClickStack で、api → worker が 1 本のトレースになることを手で確かめる。Collector は `terraform plan` で task definition を確かめる |
+| テスト | `@repo/otel` は起動の条件と、起動していないときの `shutdownTelemetry`、warn より下のログを捨てて warn・error を渡すことを確かめる。`@repo/queue` は実際の Redis で、積んだときの trace が処理の span の親になることを確かめる。`@repo/events` は `MeteredEventTracker` が中の tracker に渡し、名前ごとに数えることを確かめる。全体はローカルの ClickStack で、api → worker が 1 本のトレースになることを手で確かめる。Collector は `terraform plan` で task definition を確かめ、設定のテンプレートを同じ版の Collector で手元で動かして、エラーのトレースが残ること・ヘルスチェックが捨てられること・email などが伏せられることを確かめる。`@repo/logger` は、伏せる値と伏せない値（ID・時刻の数字、Luhn に通らない 16 桁）をテストで確かめる。`@repo/otel` は `serviceVersion` があるときだけ resource に付くことを確かめる |
 
 ### 例外にしてよい条件
 
@@ -357,8 +411,9 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | min（Lambda）の api の計装 | Cloudflare に移すかが決まっていない（R3） | Lambda に残すか、Cloudflare に移すかを決めたとき |
 | web・admin（Next.js）の計装 | デプロイ先（Vercel・Cloudflare など）が決まっていない（2026-12-29 の回答）。Workers に移るなら、Node の SDK ではなく Workers の機能で出すことになる | web・admin のデプロイ先を決めたとき。調べた内容（`@vercel/otel` の `propagateContextUrls` など）は 1-research.md にある |
 | ECS の Collector を有効にする | 送り先が無い（D6 の回答 c） | 送り先を決めたとき |
-| Collector での tail sampling | 送り先が無く、課金も無い | 送り先を決めたとき |
-| `service.version`（イメージのタグ）を resource に入れる | deploy の workflow は image だけを差し替えていて、env を書き換えていない | どの版で起きたかを見分けたくなったとき |
+| タスクをまたいだトレースを 1 か所で間引く（Collector の gateway と `loadbalancing` exporter） | 常に動かすサービスが増える。サイドカーの `tail_sampling` でも、エラーでないトレースは `hash_salt` でそろう | worker 側だけのエラーで、api 側の span が無いトレースが調べるのに困るほど多くなったとき |
+| `logger.error` を出したトレースを必ず残す（span を `ERROR` にする） | `@repo/logger` が `@opentelemetry/api` に依存することになる。5xx・ライブラリの失敗は計装が `ERROR` にする | 例外を受け止めて正常に返すところのトレースが、調べるのに要るとき |
+| エラーのまとめ（fingerprint）・source map での stack の解決・Jira への起票 | 送り先が決まっていない。送り先（ClickStack・Datadog など）の機能でまとめられる | 送り先を決めて、エラーのまとめ方が足りなかったとき |
 | ブラウザ・mobile の計装（RUM） | OTel のブラウザ・React Native の対応が server ほど揃っていない | フロントの遅さ・エラーを追いたくなったとき |
 | console・silent のロガーへの `trace_id` | console はローカル用、silent はテスト用 | なし |
 | Collector のキューをディスク（EFS）に置く | Fargate のディスクはタスクと一緒に消える。EFS を足すと費用と構成が増える | 送り先の障害で失うデータが問題になったとき |
@@ -386,7 +441,9 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | 3 | otel: `@repo/otel` を作り、api・worker・cron で起動・終了する（トレース・ログの相関と送出・HTTP とランタイムのメトリクス）。ローカルの ClickStack と `.env.local`。`packages/otel/README.md`・`docs/tech-stack/opentelemetry.md`・ルートの CLAUDE.md のアーキテクチャ戦略 | 1 |
 | 4 | queue・worker: bullmq-otel（api → worker のトレース、ジョブのメトリクス、キューの滞留） | 2, 3 |
 | 5 | events・api: `MeteredEventTracker`（業務の数）と `user_logged_in` の送出 | 3 |
-| 6 | infra: ECS の Collector のサイドカー（module と、dev・prd・min の変数。どれも無効） | 3 |
+| 6 | infra: ECS の Collector のサイドカー（module と、dev・prd・min の変数。どれも無効）。Collector の `tail_sampling`・`redaction`・`transform` と、SDK で間引くのをやめる（D11・D14） | 3 |
+| 7 | otel・deploy: `service.version`（deploy の build arg、Dockerfile、`env.ts`、`@repo/otel`）（D11・D14） | 3 |
+| 8 | logger: 値で伏せる redact（email・JWT・Bearer トークン・カード番号）（D11・D12・D14） | なし |
 
 ## 質問
 
@@ -487,6 +544,8 @@ ClickStack のローカル用のイメージは、1 GB の RAM と 1 コアを�
 
 > **推奨は a。** prd は D6 で無効にするので、率は送り先と一緒に決めればよい。「やらないこと」の送り先の設定のときに、率も決める。
 
+D11 で、間引く場所を SDK から Collector（`tail_sampling`）に移した。prd の 10% はそのまま。
+
 **回答**: b（2026-12-29）
 
 ### D8 — PR の分け方はこれでよいか
@@ -528,3 +587,56 @@ ClickStack のローカル用のイメージは、1 GB の RAM と 1 コアを�
 > **推奨は a。** 送れていないことに気づけない（b）より、ログが増える方がよい。Collector が落ちるのはまれで、落ちたらタスクを入れ替えれば止まる。
 
 **回答**: a（2026-12-29）
+
+### D11 — PR 3 の後に見つけた、足すと良さそうな作りを取り入れるか
+
+PR 3 の後に、ほかの OTel の作りと比べて、足すと良さそうなものを挙げた。どれも送り先に依らないもの。
+
+| # | 取り入れる候補 | メリット | デメリット |
+|---|---|---|---|
+| 1 | エラーを含むトレースを必ず残す（SDK で間引くのをやめ、Collector の `tail_sampling` で間引く） | prd で 10% に間引いても、エラーのトレースが消えない | アプリが全部のトレースを作って送るので CPU を多く使う。Collector が 30 秒分のトレースをメモリに持つ。タスクをまたぐトレースは片方だけ残ることがある |
+| 2 | Collector の `redaction`・`transform` で、送り先に出す値をもう一度伏せる | 計装が作る span の値（エラーの message・URL）も伏せられる | Collector の正規表現ではカード番号の Luhn の検査ができず、数字の ID を伏せることがある |
+| 3 | resource に `service.version`（イメージのタグ）を付ける | どの版で起きたかを見分けられる | deploy の workflow と Dockerfile を変える |
+| 4 | Collector で束ねてから送り先に送る | 送り先への送信の回数が減る | なし（もとの設計の `sending_queue.batch` で足りる） |
+| 5 | `@repo/logger` で、値（email・JWT など）でも伏せる | stdout と OTLP の両方、ローカルにも効く | ログのたびに文字列を正規表現で検査する |
+
+> **推奨はすべて取り入れる。** どれも送り先に依らず、送り先を決めたときにも作り直さずに済むため。4 は、`batch` processor ではなく、もとの設計どおり送り先の exporter の `sending_queue.batch` で束ねる。回答の後に、`batch` processor が非推奨で v0.166 から既定の配布物に無い（使うと起動に失敗する）と分かったため。
+
+**回答**: すべて取り入れる（2026-12-29）
+
+### D12 — ログと Collector で、どの値を伏せるか
+
+キーの名前で伏せる仕組み（`REDACT_KEYS`）は今もある。ここで決めるのは、値の形で伏せるもの。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | email・JWT・Bearer トークン・カード番号（ログでは Luhn の検査に通るものだけ） **（推奨）** | 誤って伏せることが少ない | 電話番号・住所などは伏せない |
+| b | a に、電話番号・10 桁以上の数字も足す | 伏せる範囲が広い | ID や時刻（ミリ秒の epoch は 13 桁）まで伏せ、ログで調べにくくなる |
+
+> **推奨は a。** 観測のデータで ID と時刻が読めないと、調べられなくなるため。
+
+**回答**: a（2026-12-29。「全て推奨案でOK」）
+
+### D13 — ヘルスチェックのトレースを、Collector で捨てるか
+
+ALB は `/api/health` を定期的に呼ぶ。`/api/health/ready` は DB・Redis の span も作る。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | 捨てる（`tail_sampling` の `drop` で、トレースごと） **（推奨）** | 送り先の件数と費用が減り、トレースの一覧が見やすくなる | ヘルスチェックが遅いときに、トレースで調べられない（メトリクスと ALB のログには残る） |
+| b | 捨てない | ヘルスチェックの遅さもトレースで調べられる | 件数の多くがヘルスチェックになる |
+
+> **推奨は a。**
+
+**回答**: a（2026-12-29。「全て推奨案でOK」）
+
+### D14 — D11 の取り入れるものを、どの PR に入れるか
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | 1・2・4 を PR 6（Collector）、3 を新しい PR 7、5 を新しい PR 8 にする **（推奨）** | Collector の設定は Collector の PR にまとまる。PR 7・8 は小さく、PR 4・5 と独立に進められる | PR が 2 つ増える |
+| b | 3 と 5 も PR 6 に入れる | PR の数が増えない | Terraform・workflow・アプリのコードが 1 つの PR に混ざる |
+
+> **推奨は a。**
+
+**回答**: a（2026-12-29。「全て推奨案でOK」）

@@ -206,11 +206,13 @@ flowchart LR
 | OpenTelemetry Collector | 未導入 | `--config=env:<変数名>` で、設定の YAML をまるごと環境変数から読める。YAML の中の `${env:VAR}` も環境変数に置き換わる。`debug` exporter は `verbosity: basic` で件数だけを出す。contrib のイメージは Docker Hub（`otel/opentelemetry-collector-contrib`）と GHCR（`ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib`）にある | C46, C47 |
 | Node のリリースの予定 | — | 22: 2027-04-30 まで（Maintenance）、24: 2028-04-30 まで（2026-10-20 から Maintenance）、26: 2029-04-30 まで（2026-10-28 から Active LTS） | C48 |
 | SDK のまとめて送る設定 | — | トレースは `OTEL_BSP_SCHEDULE_DELAY`（既定 5000 ms）ごとか `OTEL_BSP_MAX_EXPORT_BATCH_SIZE`（既定 512）件で送り、待てるのは `OTEL_BSP_MAX_QUEUE_SIZE`（既定 2048）件まで。メトリクスは `OTEL_METRIC_EXPORT_INTERVAL`（既定 60000 ms）ごとに、集計した値を送る | C49 |
-| Collector のまとめて送る設定 | — | `batch` processor は既定で 8192 件か 200 ms で送る。exporter 側の `sending_queue` にも `batch` があり（既定は無効。`batch: {}` で 200 ms・8192 件）、同じ pipeline で両方を使うと起動時に警告が出る。`retry_on_failure` は既定で有効（5 秒から 30 秒の間隔、300 秒まで） | C50 |
+| Collector のまとめて送る設定 | — | `batch` processor は既定で 8192 件か 200 ms で送る。exporter 側の `sending_queue` にも `batch` があり（既定は無効。`batch: {}` で 200 ms・8192 件）、同じ pipeline で両方を使うと起動時に警告が出る。`retry_on_failure` は既定で有効（5 秒から 30 秒の間隔、300 秒まで）。`batch` processor は非推奨になり、v0.160 から警告を出し、v0.166 で既定の配布物から外れる（使った設定は起動に失敗する）。v0.166 からは exporter の `sending_queue.batch` が既定で有効になる。`debug` exporter は束ねず、受けたものをその場で出す | C50, C57 |
+| Collector の tail sampling | — | `tail_sampling` processor は、トレースの最初の span を受けてから `decision_wait`（既定 30 秒）待ち、policy で残すかを決める。`decision_wait_after_root_received` で、root の span を受けた後の待ちを短くできる。メモリに持つのは `num_traces`（既定 50000）件までで、超えると古いトレースを決める前に捨てる。policy は `status_code`（`ERROR` を含むトレース）・`probabilistic`（trace ID を `hash_salt` で FNV-1a のハッシュにして割合で残す）・`ottl_condition`・`drop`（当たったトレースを捨てる）など。同じトレースの span がすべて同じ Collector に届かないと正しく決められない（複数の Collector なら `loadbalancing` exporter の層が要る）。v0.141 から、止まるときに決め終わっていないトレースも、届いた分で決めてから止まる（`drop_pending_traces_on_shutdown` で捨てる側にできる） | C58 |
+| Collector の値の検査 | — | `redaction` processor は、span・ログ・メトリクスの属性と、ログの本文（文字列・map の中も）を検査する。`allow_all_keys: true` でキーを絞らずに、`blocked_values`（正規表現）に当たった値と `blocked_key_patterns` に当たったキーの値を伏せる。`allowed_keys` を空のまま `allow_all_keys` を false にすると、属性をすべて消す（fail closed）。`summary` で伏せた件数・キーを属性に足すか決める。`transform` processor は OTTL の `replace_pattern` などで属性を書き換える | C59, C60 |
 | ログの送るレベルの絞り方 | — | `instrumentation-winston` は `logSeverity` で OTel に送るレベルを絞れる。`instrumentation-pino` のドキュメントには、送るレベルを絞る設定が無い（`disableLogSending` だけ）。SDK 側では、`LogRecordProcessor` の `onEmit` が `severityNumber` を読めるので、自作の processor で捨てられる。`LoggerProvider` の `LoggerConfigurator`（`minimumSeverity`）でも絞れるが experimental で、severity が無いログは絞られない | C29, C44, C51 |
 | tsx の先読み | 4.21.0 | テストで確認: `tsx --require ./pre.ts main.ts` と `tsx watch --require ./pre.ts main.ts` では、`pre.ts` が同じプロセスで 2 回実行された（`main.ts` より前に 1 回、もう 1 回）。`tsx --import ./pre.ts main.ts` では 1 回だけで、`main.ts` より前だった。`node --require ./pre.js main.js`（JS）では 1 回だけで、`main.js` より前だった | テストで確認 |
 
-<details><summary>ドキュメント・パッケージ（31 件）</summary>
+<details><summary>ドキュメント・パッケージ（35 件）</summary>
 
 | # | 場所 | 何が書いてあるか |
 |---|---|---|
@@ -245,6 +247,10 @@ flowchart LR
 | C54 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/queuebatchprocessor/README.md | メモリのキューは Collector が止まると失われる。`storage` で置くキュー |
 | C55 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/otlphttpexporter/README.md | `otlphttp` の既定の gzip |
 | C56 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md | `memory_limiter` の設定 |
+| C57 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/docs/rfcs/batching-migration.md、https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/debugexporter/documentation.md | `batch` processor の非推奨と外れる版、exporter の束ねが既定で有効になる版、`debug` exporter が束ねないこと |
+| C58 | https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/tailsamplingprocessor/README.md、https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/CHANGELOG-API.md（v0.141.0） | `tail_sampling` の設定・policy・Collector を増やすときの条件、止まるときの決め方 |
+| C59 | https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/redactionprocessor/README.md、https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/redactionprocessor/processor.go | `redaction` の設定、ログの本文も検査すること |
+| C60 | https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/transformprocessor/README.md | `transform` の `replace_pattern` |
 
 </details>
 
