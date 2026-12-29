@@ -76,7 +76,11 @@ export const authenticateAdminWithGoogle = async (
     profile: { avatarUrl: googleUser.picture ?? null, name: googleUser.name },
     signedInAt: new Date(),
   })
-  const tokens = await issueAdminTokens(admin.id, repo, deps)
+  const tokens = await issueAdminTokens(
+    admin.id,
+    { refreshTokenRepository: repo.refreshTokenRepository },
+    { tokenGenerators: deps.tokenGenerators },
+  )
 
   logger.info("AdminAuthService: Admin signed in", { adminId: admin.id })
 
@@ -108,7 +112,11 @@ export const loginAsDevAdmin = async (
   }
 
   const signedInAdmin = await repo.adminRepository.recordSignIn(admin.id, { signedInAt: new Date() })
-  const tokens = await issueAdminTokens(admin.id, repo, deps)
+  const tokens = await issueAdminTokens(
+    admin.id,
+    { refreshTokenRepository: repo.refreshTokenRepository },
+    { tokenGenerators: deps.tokenGenerators },
+  )
 
   logger.info("AdminAuthService: dev-login success", { adminId: admin.id })
 
