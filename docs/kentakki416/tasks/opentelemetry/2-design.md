@@ -141,6 +141,20 @@ api・worker・cron の `.env.local` に `OTEL_EXPORTER_OTLP_ENDPOINT=http://loc
 
 `infra/terraform/aws/modules/ecs-workload` に、Collector のサイドカーを足せる変数 `otel_collector` を足す。
 
+サイドカーにするのは、次の理由による。
+
+- アプリの送り先が、ローカルと同じ `localhost:4318` で済む。アプリの設定が環境で変わらない
+- 送り先の URL・API キーを Collector だけが持ち、アプリは知らない。送り先を替えても、アプリの env もコードも変えない（要件 2）
+- `localhost` への送信はすぐ終わるので、終了時の送り切り（上限 5 秒）に収まる。送り先への再送と溜め込みは Collector が受け持つ
+- タスクと一緒に増え、一緒に止まる。常に動かす別のサービスを持たない（固定費を増やさない）
+
+代償は、タスクごとに Collector のメモリ（上限 100 MiB）を使うことと、cron のような短いタスクでも毎回 Collector を起動すること。
+
+| 採らなかった案 | 理由 |
+|---|---|
+| アプリから送り先に直接送る | 送り先の URL・API キーを全アプリの env に持たせることになり、替えるたびに全アプリの設定を直す。終了時の送り切りがインターネット越しになり、5 秒に収まらないことがある |
+| Collector を 1 つの ECS サービス（gateway）として立てる | 常に動かすサービスが 1 つ増え（固定費と運用）、アプリからそこへの経路（Service Connect など）も要る。トレース全体を見て間引く（tail sampling）ほどの量になったら、サイドカーの後ろに足す |
+
 | 項目 | 中身 |
 |---|---|
 | 変数 | `otel_collector = { enabled, environment_name, traces_sampler_ratio }`。`enabled = false`（既定）なら今と同じ task definition になる。`traces_sampler_ratio` の既定は `1.0` |
