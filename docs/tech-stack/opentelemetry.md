@@ -112,8 +112,14 @@ Collector は、トレースの span がそろうのを最大 30 秒待ってか
 
 ### 送り先に出す前に Collector でも値を伏せる
 
-Collector は、送り先に出す前に、span・ログ・メトリクスの属性とログの本文、span の status の message のうち、email・JWT・Bearer トークン・カード番号に当たる部分と、キーの名前に `password`・`token`・`secret`・`authorization`・`cookie` を含む属性の値を伏せる。URL のクエリ文字列で `@` が `%40` になった email も伏せる。ログの属性の入れ子（ロガーの metadata のオブジェクト・配列）は、`user.email`・`issues.0.message` のような平らな属性にしてから伏せるので、送り先でもこの形で見える。HTTP の URL からは、クエリ文字列を消す（受けたリクエストの `url.query` も消す）。
-計装が作る値（span のイベントに残る例外のメッセージ・外への HTTP の URL など）のように、ロガーを通らない値にも効く。Collector を通らないローカル（ClickStack に直接送る）と stdout のログには効かない。
+Collector は、送り先に出す前に、span・ログ・メトリクスの属性とログの本文のうち、email・JWT・Bearer トークン・カード番号に当たる部分と、キーの名前に `password`・`token`・`secret`・`authorization`・`cookie` を含む属性の値を伏せる。URL のクエリ文字列で `@` が `%40` になった email も伏せる。ログの属性の入れ子（ロガーの metadata のオブジェクト・配列）は、`user.email`・`issues.0.message` のような平らな属性にしてから伏せるので、送り先でもこの形で見える。HTTP の URL からは、クエリ文字列を消す（受けたリクエストの `url.query` も消す）。
+計装が作る値（span の属性・外への HTTP の URL など）のように、ロガーを通らない値にも効く。Collector を通らないローカル（ClickStack に直接送る）と stdout のログには効かない。
+
+span からは、エラーの文を消す（status の message、例外のイベントの `exception.message`・`exception.stacktrace`、BullMQ の失敗のイベントの `bullmq.job.failed.reason`）。
+エラーの文には、ユーザーの入力がそのまま入ることがあり（pg の `invalid input syntax for type uuid: "<入力>"` など）、形では伏せきれないため。
+例外の型（`exception.type`）と、span の状態の `ERROR` は残すので、どこで何の種類のエラーが起きたかはトレースで分かる。
+エラーの理由とスタックは、同じ trace_id の warn・error のログで見る（api のエラーのミドルウェアと、worker の失敗したジョブがログを書く）。
+そのため、エラーを受け流してログに書かないと（外部 API の失敗を `Result` のエラーに変えて返す、など）、理由はどこにも残らない。
 
 カード番号は、Collector の正規表現では Luhn の検査ができないので、主なブランドの先頭の数字と桁数で見分ける。16 桁などの数字の ID を伏せることがあるが、観測のデータが読みにくくなるだけで、何も壊れない。
 
