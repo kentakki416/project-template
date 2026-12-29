@@ -34,7 +34,7 @@ describe("deleteMemo", () => {
     mockFindById.mockResolvedValue(existingMemo)
     mockDeleteById.mockResolvedValue(undefined)
 
-    const result = await deleteMemo(1, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })
+    const result = await deleteMemo({ id: 1, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })
 
     expect(result.ok).toBe(true)
     if (result.ok) {
@@ -47,7 +47,7 @@ describe("deleteMemo", () => {
   it("メモが存在しない場合、ok: false と NOT_FOUND エラーを返す", async () => {
     mockFindById.mockResolvedValue(null)
 
-    const result = await deleteMemo(999, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })
+    const result = await deleteMemo({ id: 999, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -63,7 +63,7 @@ describe("deleteMemo", () => {
     const mockError = new Error("Database connection failed")
     mockFindById.mockRejectedValue(mockError)
 
-    await expect(deleteMemo(1, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })).rejects.toThrow(
+    await expect(deleteMemo({ id: 1, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })).rejects.toThrow(
       "Database connection failed"
     )
     expect(mockFindById).toHaveBeenCalledWith(1)

@@ -83,48 +83,46 @@ const eventTracker: EventTracker = env.EVENT_TRACKER_TYPE === "queue"
   : new NoopEventTracker()
 
 const healthLivenessController = new HealthLivenessController()
-const healthReadinessController = new HealthReadinessController(databaseHealthRepository, redisHealthRepository)
+const healthReadinessController = new HealthReadinessController({ databaseHealthRepository, redisHealthRepository })
 
 const authGoogleController = new AuthGoogleController(
-  authAccountRepository,
-  userRepository,
-  refreshTokenRepository,
-  transactionRunner,
-  googleOAuthClient,
-  eventTracker,
+  { authAccountRepository, refreshTokenRepository, transactionRunner, userRepository },
+  { eventTracker, googleOAuthClient },
 )
-const authRefreshController = new AuthRefreshController(refreshTokenRepository)
-const authLogoutController = new AuthLogoutController(refreshTokenRepository)
+const authRefreshController = new AuthRefreshController({ refreshTokenRepository })
+const authLogoutController = new AuthLogoutController({ refreshTokenRepository })
 
-const userGetController = new UserGetController(userRepository)
+const userGetController = new UserGetController({ userRepository })
 
 const authDevLoginController = process.env.NODE_ENV !== "production"
-  ? new AuthDevLoginController(userRepository, refreshTokenRepository)
+  ? new AuthDevLoginController({ refreshTokenRepository, userRepository })
   : undefined
 
 const adminAuthGoogleController = new AdminAuthGoogleController(
-  adminRepository,
-  adminRefreshTokenRepository,
-  googleOAuthClient,
+  { adminRepository, refreshTokenRepository: adminRefreshTokenRepository },
+  { googleOAuthClient },
 )
-const adminAuthRefreshController = new AdminAuthRefreshController(adminRepository, adminRefreshTokenRepository)
-const adminAuthLogoutController = new AdminAuthLogoutController(adminRefreshTokenRepository)
-const adminMeGetController = new AdminMeGetController(adminRepository)
-const adminUserListController = new AdminUserListController(userRepository)
-const adminUserDetailController = new AdminUserDetailController(userRepository, authAccountRepository)
+const adminAuthRefreshController = new AdminAuthRefreshController({
+  adminRepository,
+  refreshTokenRepository: adminRefreshTokenRepository,
+})
+const adminAuthLogoutController = new AdminAuthLogoutController({ refreshTokenRepository: adminRefreshTokenRepository })
+const adminMeGetController = new AdminMeGetController({ adminRepository })
+const adminUserListController = new AdminUserListController({ userRepository })
+const adminUserDetailController = new AdminUserDetailController({ authAccountRepository, userRepository })
 
 const adminAuthDevLoginController = process.env.NODE_ENV !== "production"
-  ? new AdminAuthDevLoginController(adminRepository, adminRefreshTokenRepository)
+  ? new AdminAuthDevLoginController({ adminRepository, refreshTokenRepository: adminRefreshTokenRepository })
   : undefined
 
-const memoListController = new MemoListController(memoRepository)
-const memoDetailController = new MemoDetailController(memoRepository)
+const memoListController = new MemoListController({ memoRepository })
+const memoDetailController = new MemoDetailController({ memoRepository })
 
 const eventCreateController = new EventCreateController(eventTracker)
 
-const memoCreateController = new MemoCreateController(memoRepository, eventTracker)
-const memoUpdateController = new MemoUpdateController(memoRepository, eventTracker)
-const memoDeleteController = new MemoDeleteController(memoRepository, eventTracker)
+const memoCreateController = new MemoCreateController({ memoRepository }, { eventTracker })
+const memoUpdateController = new MemoUpdateController({ memoRepository }, { eventTracker })
+const memoDeleteController = new MemoDeleteController({ memoRepository }, { eventTracker })
 
 const app = express()
 

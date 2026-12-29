@@ -65,22 +65,27 @@ service 層は `EventTracker` を deps で受け取り、**操作が成功した
 
 ```ts
 /** apps/api/src/service/memo-service.ts */
-type EventDeps = { eventTracker: EventTracker; userId: number | undefined }
-
 /** 未ログイン時は記録しない（匿名追跡をしない方針） */
-const trackIfSignedIn = (deps: EventDeps, event: { name: EventName; memoId: number }): void => {
-  if (deps.userId === undefined) return
+const trackIfSignedIn = (
+  deps: { eventTracker: EventTracker },
+  event: { memoId: number; name: EventName; userId: number | undefined },
+): void => {
+  if (event.userId === undefined) return
   deps.eventTracker.track({
     name: event.name,
     properties: { memo_id: event.memoId },
     source: "api",
-    userId: deps.userId,
+    userId: event.userId,
   })
 }
 
-export const deleteMemo = async (id: number, repo: MemoRepo, deps: EventDeps) => {
+export const deleteMemo = async (
+  input: { id: number; userId: number | undefined },
+  repo: { memoRepository: MemoRepository },
+  deps: { eventTracker: EventTracker },
+) => {
   // ... 削除が成功したあとで送出する。await しない
-  trackIfSignedIn(deps, { memoId: id, name: "memo_deleted" })
+  trackIfSignedIn(deps, { memoId: input.id, name: "memo_deleted", userId: input.userId })
   return ok({ deleted: true })
 }
 ```

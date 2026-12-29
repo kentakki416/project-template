@@ -26,8 +26,7 @@ describe("refreshTokens", () => {
     const result = await refreshTokens(
       { refreshToken: "valid.token" },
       { refreshTokenRepository: mockRefreshTokenRepository },
-      () => ({ jti: "old-jti", userId: 1 }),
-      mockGenerators
+      { refreshVerifier: () => ({ jti: "old-jti", userId: 1 }), tokenGenerators: mockGenerators }
     )
 
     expect(result.ok).toBe(true)
@@ -43,8 +42,7 @@ describe("refreshTokens", () => {
     const result = await refreshTokens(
       { refreshToken: "broken" },
       { refreshTokenRepository: mockRefreshTokenRepository },
-      () => null,
-      mockGenerators
+      { refreshVerifier: () => null, tokenGenerators: mockGenerators }
     )
 
     expect(result.ok).toBe(false)
@@ -62,8 +60,7 @@ describe("refreshTokens", () => {
     const result = await refreshTokens(
       { refreshToken: "revoked" },
       { refreshTokenRepository: mockRefreshTokenRepository },
-      () => ({ jti: "old-jti", userId: 1 }),
-      mockGenerators
+      { refreshVerifier: () => ({ jti: "old-jti", userId: 1 }), tokenGenerators: mockGenerators }
     )
 
     expect(result.ok).toBe(false)
@@ -80,8 +77,7 @@ describe("refreshTokens", () => {
     const result = await refreshTokens(
       { refreshToken: "mismatch" },
       { refreshTokenRepository: mockRefreshTokenRepository },
-      () => ({ jti: "old-jti", userId: 1 }),
-      mockGenerators
+      { refreshVerifier: () => ({ jti: "old-jti", userId: 1 }), tokenGenerators: mockGenerators }
     )
 
     expect(result.ok).toBe(false)

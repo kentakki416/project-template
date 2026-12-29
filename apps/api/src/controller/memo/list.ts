@@ -8,13 +8,13 @@ import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoListController {
-  constructor(private _memoRepository: MemoRepository) {}
+  constructor(private _repo: { memoRepository: MemoRepository }) {}
 
   /**
    * メモをすべて返す
    */
   public async execute(req: Request, res: Response) {
-    const result = await service.memo.getAllMemos({ memoRepository: this._memoRepository })
+    const result = await service.memo.getAllMemos(this._repo)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

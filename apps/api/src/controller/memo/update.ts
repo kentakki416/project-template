@@ -11,8 +11,8 @@ import * as service from "../../service"
 
 export class MemoUpdateController {
   constructor(
-    private _memoRepository: MemoRepository,
-    private _eventTracker: EventTracker,
+    private _repo: { memoRepository: MemoRepository },
+    private _deps: { eventTracker: EventTracker },
   ) {}
 
   /**
@@ -22,10 +22,7 @@ export class MemoUpdateController {
     const { id } = parseRequest(updateMemoPathParamSchema, req.params)
     const data = parseRequest(updateMemoRequestSchema, req.body)
 
-    const result = await service.memo.updateMemo(
-      id, data, { memoRepository: this._memoRepository },
-      { eventTracker: this._eventTracker, userId: req.userId },
-    )
+    const result = await service.memo.updateMemo({ data, id, userId: req.userId }, this._repo, this._deps)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

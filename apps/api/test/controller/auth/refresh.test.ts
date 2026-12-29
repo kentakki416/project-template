@@ -16,7 +16,7 @@ const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
 const refreshTokenRepository = new IoRedisRefreshTokenRepository(testRedis)
 
 const app = createTestApp()
-const authRefreshController = new AuthRefreshController(refreshTokenRepository)
+const authRefreshController = new AuthRefreshController({ refreshTokenRepository })
 app.use("/api/auth", authRouter({ refresh: authRefreshController }))
 attachUnhandledExceptionHandler(app)
 

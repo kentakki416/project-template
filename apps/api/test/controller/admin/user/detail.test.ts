@@ -10,7 +10,10 @@ import { createAdminTestApp, createTestAdmin, createTestUser } from "../../helpe
 import { cleanupTestData, disconnectTestDb, disconnectTestRedis, testDb } from "../../setup"
 
 const app = createAdminTestApp(adminRouter({
-  userDetail: new AdminUserDetailController(new DrizzleUserRepository(testDb), new DrizzleAuthAccountRepository(testDb)),
+  userDetail: new AdminUserDetailController({
+    authAccountRepository: new DrizzleAuthAccountRepository(testDb),
+    userRepository: new DrizzleUserRepository(testDb),
+  }),
 }))
 
 beforeEach(async () => {
