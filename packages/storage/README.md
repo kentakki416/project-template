@@ -25,7 +25,7 @@
 ## 役割
 
 - `Storage` インターフェース（`save` / `delete`）のみに責務を絞った generic な抽象
-- ローカル開発用の filesystem と本番用の S3 の実装を持つ（`createStorage` の `type` で選ぶ）
+- ローカル開発用の filesystem と本番用の S3 の実装を持つ
 - `createStorage(config)` factory で env 由来の設定から実装を 1 つ選択（strategy）
 - 「達成カード画像」等のドメイン的な意味は **呼び出し側が持つ**（変数名 `cardStorage` 等）。本パッケージは特定用途に依存しない
 

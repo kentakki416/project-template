@@ -15,7 +15,7 @@ server-side app 共通のロガー。**ILogger インターフェース + 複数
 
 **ロガーは 1 つだけ作り、最初にメソッドが呼ばれたときに作る。** logger は middleware・テスト・各層で使い回すので、1 つに固定する。`import { logger }` した時点で作ると、dev では pino-pretty の worker thread が起動するなどの副作用が、logger を使わない app（queue の producer など）にも出るので、`logger.info` などが呼ばれるまで作らない。テストが `vi.spyOn(logger, "warn")` で差し替えられるよう、`logger` は Proxy で包まず、メソッドを持つ object にしている（Proxy だとメソッドがプロパティとして無く、`vi.spyOn` が使えない）。
 
-**実装の class は export しない。** app は `logger` だけを使い、実装は環境変数 `LOGGER_TYPE` で選ぶ。
+**実装の class は export しない。** app は `logger` だけを使う。
 
 ## 役割
 
@@ -39,12 +39,20 @@ logger.error("payment failed", { orderId: 100, error: e })
 
 ### テスト
 
-テストでは `LOGGER_TYPE=silent` でログを抑える。ログを出したかを確かめるときは、`logger` のメソッドを差し替える。
+テストでは `LOGGER_TYPE=silent` でログを抑える。ログを出したかを確かめるときは、`logger` のメソッドを差し替え、テストごとに戻す。`logger` はテストのファイルの中で 1 つなので、戻さないと前のテストの呼び出しも数えてしまう。
 
 ```ts
 import { logger } from "@repo/logger"
 
-const warn = vi.spyOn(logger, "warn")
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+it("失敗したら warn を残す", () => {
+  const warn = vi.spyOn(logger, "warn")
+  // ...
+  expect(warn).toHaveBeenCalledTimes(1)
+})
 ```
 
 ## 実装の選び方
