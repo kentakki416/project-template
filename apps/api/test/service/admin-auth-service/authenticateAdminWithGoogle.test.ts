@@ -47,7 +47,7 @@ const googleUser: GoogleUserInfo = {
 }
 
 const repo = { adminRepository: mockAdminRepository, refreshTokenRepository: mockRefreshTokenRepository }
-const deps = { googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockGenerators }
+const deps = { googleOAuthClient: mockGoogleOAuthClient, tokenGenerators: mockGenerators }
 const input = { code: "code", redirectUri: "http://localhost:3030/api/auth/callback/google" }
 
 describe("authenticateAdminWithGoogle", () => {

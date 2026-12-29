@@ -5,7 +5,7 @@ import type { EventTracker } from "@repo/events"
 import { logger } from "@repo/logger"
 
 import { IGoogleOAuthClient } from "../../client/google-oauth"
-import { generateAccessToken, generateRefreshToken } from "../../lib/jwt"
+import { userTokenGenerators } from "../../lib/jwt"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
 import { AuthAccountRepository, RefreshTokenRepository, type TransactionRunner, UserRepository } from "../../repository"
@@ -19,7 +19,7 @@ export class AuthGoogleController {
       transactionRunner: TransactionRunner
       userRepository: UserRepository
     },
-    private _deps: { eventTracker: EventTracker; googleAuthClient: IGoogleOAuthClient },
+    private _deps: { eventTracker: EventTracker; googleOAuthClient: IGoogleOAuthClient },
   ) {}
 
   /**
@@ -34,7 +34,7 @@ export class AuthGoogleController {
     const result = await service.auth.authenticateWithGoogle(
       { code, redirectUri },
       this._repo,
-      { ...this._deps, tokenGenerators: { generateAccessToken, generateRefreshToken } },
+      { ...this._deps, tokenGenerators: userTokenGenerators },
     )
 
     if (!result.ok) {

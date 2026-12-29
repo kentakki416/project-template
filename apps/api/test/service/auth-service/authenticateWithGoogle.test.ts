@@ -110,7 +110,7 @@ describe("authenticateWithGoogle", () => {
       const result = await authenticateWithGoogle(
         { code: "auth-code", redirectUri: REDIRECT_URI },
         mockRepository,
-        { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+        { eventTracker, googleOAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
       )
 
       expect(result.ok).toBe(true)
@@ -156,7 +156,7 @@ describe("authenticateWithGoogle", () => {
       const result = await authenticateWithGoogle(
         { code: "auth-code", redirectUri: REDIRECT_URI },
         mockRepository,
-        { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+        { eventTracker, googleOAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
       )
 
       expect(result.ok).toBe(true)
@@ -198,7 +198,7 @@ describe("authenticateWithGoogle", () => {
         authenticateWithGoogle(
           { code: "invalid", redirectUri: REDIRECT_URI },
           mockRepository,
-          { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+          { eventTracker, googleOAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
         )
       ).rejects.toThrow()
       expect(eventTracker.inputs).toHaveLength(0)
@@ -234,7 +234,7 @@ describe("authenticateWithGoogle", () => {
         authenticateWithGoogle(
           { code: "auth-code", redirectUri: REDIRECT_URI },
           mockRepository,
-          { eventTracker, googleAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
+          { eventTracker, googleOAuthClient: mockGoogleOAuthClient, tokenGenerators: mockTokenGenerators },
         )
       ).rejects.toThrow()
       expect(eventTracker.inputs).toHaveLength(0)

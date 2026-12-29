@@ -21,10 +21,7 @@ export class MemoCreateController {
   public async execute(req: AuthRequest, res: Response) {
     const data = parseRequest(createMemoRequestSchema, req.body)
 
-    const result = await service.memo.createMemo(
-      data, this._repo,
-      { ...this._deps, userId: req.userId },
-    )
+    const result = await service.memo.createMemo({ data, userId: req.userId }, this._repo, this._deps)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

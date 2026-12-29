@@ -21,10 +21,7 @@ export class MemoDeleteController {
   public async execute(req: AuthRequest, res: Response) {
     const { id } = parseRequest(deleteMemoPathParamSchema, req.params)
 
-    const result = await service.memo.deleteMemo(
-      id, this._repo,
-      { ...this._deps, userId: req.userId },
-    )
+    const result = await service.memo.deleteMemo({ id, userId: req.userId }, this._repo, this._deps)
 
     if (!result.ok) {
       return sendError(req, res, result.error)

@@ -21,11 +21,6 @@ export type AuthenticateAdminSuccess = {
 
 const DEV_ADMIN_EMAIL_DOMAIN = "@dev.local"
 
-type Repositories = {
-  adminRepository: AdminRepository
-  refreshTokenRepository: RefreshTokenRepository
-}
-
 /**
  * admin の access token と refresh token を発行し、refresh token の jti を有効期限（REFRESH_TTL_SECONDS）付きで保存する
  */
@@ -46,12 +41,12 @@ const issueAdminTokens = async (
  */
 export const authenticateAdminWithGoogle = async (
   input: { code: string; redirectUri: string },
-  repo: Repositories,
-  deps: { googleAuthClient: IGoogleOAuthClient; tokenGenerators: TokenGenerators },
+  repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
+  deps: { googleOAuthClient: IGoogleOAuthClient; tokenGenerators: TokenGenerators },
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.info("AdminAuthService: Starting Google authentication")
 
-  const googleUser = await deps.googleAuthClient.getUserInfo(input.code, input.redirectUri)
+  const googleUser = await deps.googleOAuthClient.getUserInfo(input.code, input.redirectUri)
   if (!googleUser.emailVerified) {
     /**
      * email は PII なのでログに出さず、googleId だけを出す
@@ -93,7 +88,7 @@ export const authenticateAdminWithGoogle = async (
  */
 export const loginAsDevAdmin = async (
   input: { email: string },
-  repo: Repositories,
+  repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
   deps: { tokenGenerators: TokenGenerators },
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.debug("AdminAuthService: dev-login attempt")
@@ -129,7 +124,7 @@ export const loginAsDevAdmin = async (
  */
 export const refreshAdminTokens = async (
   input: { refreshToken: string },
-  repo: Repositories,
+  repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
   deps: { refreshVerifier: RefreshVerifier; tokenGenerators: TokenGenerators },
 ): Promise<Result<RefreshTokensSuccess>> => {
   const payload = deps.refreshVerifier(input.refreshToken)

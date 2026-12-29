@@ -24,10 +24,7 @@ export class AuthLogoutController {
       { refreshToken },
       this._repo,
       {
-        refreshVerifier: (token) => {
-          const payload = verifyRefreshToken(token)
-          return payload ? { jti: payload.jti, userId: payload.userId } : null
-        },
+        refreshVerifier: verifyRefreshToken,
       }
     )
 

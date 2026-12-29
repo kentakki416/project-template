@@ -47,7 +47,7 @@ describe("updateMemo", () => {
     mockFindById.mockResolvedValue(existingMemo)
     mockUpdate.mockResolvedValue(updatedMemo)
 
-    const result = await updateMemo(1, input, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })
+    const result = await updateMemo({ data: input, id: 1, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })
 
     expect(result.ok).toBe(true)
     if (result.ok) {
@@ -65,7 +65,7 @@ describe("updateMemo", () => {
 
     mockFindById.mockResolvedValue(null)
 
-    const result = await updateMemo(999, input, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })
+    const result = await updateMemo({ data: input, id: 999, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -86,7 +86,7 @@ describe("updateMemo", () => {
     const mockError = new Error("Database connection failed")
     mockFindById.mockRejectedValue(mockError)
 
-    await expect(updateMemo(1, input, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })).rejects.toThrow(
+    await expect(updateMemo({ data: input, id: 1, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })).rejects.toThrow(
       "Database connection failed"
     )
     expect(mockFindById).toHaveBeenCalledWith(1)

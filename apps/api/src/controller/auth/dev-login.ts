@@ -6,7 +6,7 @@ import {
 } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
-import { generateAccessToken, generateRefreshToken } from "../../lib/jwt"
+import { userTokenGenerators } from "../../lib/jwt"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
 import { RefreshTokenRepository, UserRepository } from "../../repository"
@@ -33,7 +33,7 @@ export class AuthDevLoginController {
     const result = await service.auth.loginAsDevUser(
       { email },
       this._repo,
-      { tokenGenerators: { generateAccessToken, generateRefreshToken } },
+      { tokenGenerators: userTokenGenerators },
     )
 
     if (!result.ok) {

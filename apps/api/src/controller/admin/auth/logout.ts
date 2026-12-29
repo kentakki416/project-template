@@ -3,7 +3,7 @@ import { Request, Response } from "express"
 import { adminAuthLogoutRequestSchema, adminAuthLogoutResponseSchema } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
-import { verifyAdminRefreshToken } from "../../../lib/admin-jwt"
+import { adminRefreshVerifier } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
 import { RefreshTokenRepository } from "../../../repository"
@@ -24,10 +24,7 @@ export class AdminAuthLogoutController {
       { refreshToken },
       this._repo,
       {
-        refreshVerifier: (token) => {
-          const payload = verifyAdminRefreshToken(token)
-          return payload ? { jti: payload.jti, userId: payload.adminId } : null
-        },
+        refreshVerifier: adminRefreshVerifier,
       }
     )
 

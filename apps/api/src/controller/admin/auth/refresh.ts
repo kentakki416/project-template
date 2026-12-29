@@ -3,11 +3,7 @@ import { Request, Response } from "express"
 import { adminAuthRefreshRequestSchema, adminAuthRefreshResponseSchema } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
-import {
-  generateAdminAccessToken,
-  generateAdminRefreshToken,
-  verifyAdminRefreshToken,
-} from "../../../lib/admin-jwt"
+import { adminRefreshVerifier, adminTokenGenerators } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
 import { AdminRepository, RefreshTokenRepository } from "../../../repository"
@@ -28,11 +24,8 @@ export class AdminAuthRefreshController {
       { refreshToken },
       this._repo,
       {
-        refreshVerifier: (token) => {
-          const payload = verifyAdminRefreshToken(token)
-          return payload ? { jti: payload.jti, userId: payload.adminId } : null
-        },
-        tokenGenerators: { generateAccessToken: generateAdminAccessToken, generateRefreshToken: generateAdminRefreshToken },
+        refreshVerifier: adminRefreshVerifier,
+        tokenGenerators: adminTokenGenerators,
       },
     )
 

@@ -27,7 +27,7 @@ const adminRefreshTokenRepository = new IoRedisRefreshTokenRepository(testRedis,
 const app = createAdminTestApp(adminRouter({
   authGoogle: new AdminAuthGoogleController(
     { adminRepository, refreshTokenRepository: adminRefreshTokenRepository },
-    { googleAuthClient: mockGoogleOAuthClient },
+    { googleOAuthClient: mockGoogleOAuthClient },
   ),
 }))
 

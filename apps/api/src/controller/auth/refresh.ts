@@ -3,11 +3,7 @@ import { Request, Response } from "express"
 import { authRefreshRequestSchema, authRefreshResponseSchema } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
-import {
-  generateAccessToken,
-  generateRefreshToken,
-  verifyRefreshToken,
-} from "../../lib/jwt"
+import { userTokenGenerators, verifyRefreshToken } from "../../lib/jwt"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
 import { RefreshTokenRepository } from "../../repository"
@@ -28,11 +24,8 @@ export class AuthRefreshController {
       { refreshToken },
       this._repo,
       {
-        refreshVerifier: (token) => {
-          const payload = verifyRefreshToken(token)
-          return payload ? { jti: payload.jti, userId: payload.userId } : null
-        },
-        tokenGenerators: { generateAccessToken, generateRefreshToken },
+        refreshVerifier: verifyRefreshToken,
+        tokenGenerators: userTokenGenerators,
       }
     )
 

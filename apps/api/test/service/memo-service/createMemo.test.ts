@@ -37,7 +37,7 @@ describe("createMemo", () => {
 
     mockCreate.mockResolvedValue(mockMemo)
 
-    const result = await createMemo(input, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })
+    const result = await createMemo({ data: input, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })
 
     expect(result.ok).toBe(true)
     if (result.ok) {
@@ -56,7 +56,7 @@ describe("createMemo", () => {
     const mockError = new Error("Database connection failed")
     mockCreate.mockRejectedValue(mockError)
 
-    await expect(createMemo(input, { memoRepository: mockMemoRepository }, { eventTracker, userId: 1 })).rejects.toThrow(
+    await expect(createMemo({ data: input, userId: 1 }, { memoRepository: mockMemoRepository }, { eventTracker })).rejects.toThrow(
       "Database connection failed"
     )
     expect(mockCreate).toHaveBeenCalledWith(input)

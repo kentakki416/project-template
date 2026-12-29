@@ -87,7 +87,7 @@ const healthReadinessController = new HealthReadinessController({ databaseHealth
 
 const authGoogleController = new AuthGoogleController(
   { authAccountRepository, refreshTokenRepository, transactionRunner, userRepository },
-  { eventTracker, googleAuthClient: googleOAuthClient },
+  { eventTracker, googleOAuthClient },
 )
 const authRefreshController = new AuthRefreshController({ refreshTokenRepository })
 const authLogoutController = new AuthLogoutController({ refreshTokenRepository })
@@ -100,7 +100,7 @@ const authDevLoginController = process.env.NODE_ENV !== "production"
 
 const adminAuthGoogleController = new AdminAuthGoogleController(
   { adminRepository, refreshTokenRepository: adminRefreshTokenRepository },
-  { googleAuthClient: googleOAuthClient },
+  { googleOAuthClient },
 )
 const adminAuthRefreshController = new AdminAuthRefreshController({
   adminRepository,

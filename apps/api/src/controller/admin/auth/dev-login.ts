@@ -3,7 +3,7 @@ import { Request, Response } from "express"
 import { adminAuthDevLoginRequestSchema, adminAuthDevLoginResponseSchema } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
-import { generateAdminAccessToken, generateAdminRefreshToken } from "../../../lib/admin-jwt"
+import { adminTokenGenerators } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
 import { AdminRepository, RefreshTokenRepository } from "../../../repository"
@@ -31,7 +31,7 @@ export class AdminAuthDevLoginController {
       { email },
       this._repo,
       {
-        tokenGenerators: { generateAccessToken: generateAdminAccessToken, generateRefreshToken: generateAdminRefreshToken },
+        tokenGenerators: adminTokenGenerators,
       },
     )
 

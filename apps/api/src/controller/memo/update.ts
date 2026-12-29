@@ -22,10 +22,7 @@ export class MemoUpdateController {
     const { id } = parseRequest(updateMemoPathParamSchema, req.params)
     const data = parseRequest(updateMemoRequestSchema, req.body)
 
-    const result = await service.memo.updateMemo(
-      id, data, this._repo,
-      { ...this._deps, userId: req.userId },
-    )
+    const result = await service.memo.updateMemo({ data, id, userId: req.userId }, this._repo, this._deps)
 
     if (!result.ok) {
       return sendError(req, res, result.error)
