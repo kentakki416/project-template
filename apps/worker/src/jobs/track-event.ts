@@ -3,15 +3,11 @@ import type { JobProcessor, TrackEventJobData } from "@repo/queue"
 
 import type { EventRepository } from "../repository"
 
-export type TrackEventRepo = {
-  eventRepository: EventRepository
-}
-
 /**
  * track-event のジョブの処理を作る。ジョブの行動イベントをまとめてデータウェアハウスに入れ、イベントが無ければ何もしない。入れるのに失敗したら throw する
  */
 export const trackEvent = (
-  repo: TrackEventRepo,
+  repo: { eventRepository: EventRepository },
 ): JobProcessor<TrackEventJobData> =>
   async (message) => {
     const { events } = message.data

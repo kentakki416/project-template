@@ -18,7 +18,7 @@ export type AuthenticateWithGoogleSuccess = {
   user: User
 }
 
-export type AuthenticateWithGoogleRepo = {
+type Repositories = {
   authAccountRepository: AuthAccountRepository
   refreshTokenRepository: RefreshTokenRepository
   transactionRunner: TransactionRunner
@@ -30,12 +30,6 @@ export type TokenGenerators = {
   generateRefreshToken: (userId: number) => { jti: string; token: string }
 }
 
-export type AuthenticateWithGoogleDeps = {
-  eventTracker: EventTracker
-  googleAuthClient: IGoogleOAuthClient
-  tokenGenerators: TokenGenerators
-}
-
 export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
 
 /**
@@ -45,8 +39,8 @@ export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
  */
 export const authenticateWithGoogle = async (
   input: { code: string; redirectUri: string },
-  repo: AuthenticateWithGoogleRepo,
-  deps: AuthenticateWithGoogleDeps
+  repo: Repositories,
+  deps: { eventTracker: EventTracker; googleAuthClient: IGoogleOAuthClient; tokenGenerators: TokenGenerators }
 ): Promise<Result<AuthenticateWithGoogleSuccess>> => {
   logger.info("AuthService: Starting Google authentication")
 
@@ -116,17 +110,12 @@ export type LoginAsDevUserSuccess = {
   user: User
 }
 
-export type LoginAsDevUserRepo = {
-  refreshTokenRepository: RefreshTokenRepository
-  userRepository: UserRepository
-}
-
 /**
  * email のユーザーに OAuth を通さずにログインし、トークンとユーザーを返す。ユーザーが居なければ 404
  */
 export const loginAsDevUser = async (
   input: { email: string },
-  repo: LoginAsDevUserRepo,
+  repo: { refreshTokenRepository: RefreshTokenRepository; userRepository: UserRepository },
   deps: { tokenGenerators: TokenGenerators }
 ): Promise<Result<LoginAsDevUserSuccess>> => {
   /**
@@ -156,21 +145,14 @@ export type RefreshTokensSuccess = {
 
 export type RefreshVerifier = (token: string) => { jti: string; userId: number } | null
 
-export type RefreshTokenRepo = { refreshTokenRepository: RefreshTokenRepository }
-
-export type RefreshTokensDeps = {
-  refreshVerifier: RefreshVerifier
-  tokenGenerators: TokenGenerators
-}
-
 /**
  * refresh token を検証し、使った token の記録を消して、新しい access token・refresh token に取り替えて返す。
  * 検証できない token と、記録が無い・持ち主が違う（失効した）token は 401 の業務エラーを返す
  */
 export const refreshTokens = async (
   input: { refreshToken: string },
-  repo: RefreshTokenRepo,
-  deps: RefreshTokensDeps
+  repo: { refreshTokenRepository: RefreshTokenRepository },
+  deps: { refreshVerifier: RefreshVerifier; tokenGenerators: TokenGenerators }
 ): Promise<Result<RefreshTokensSuccess>> => {
   logger.info("AuthService: Starting refresh token rotation")
 
@@ -200,7 +182,7 @@ export const refreshTokens = async (
  */
 export const logout = async (
   input: { refreshToken: string },
-  repo: RefreshTokenRepo,
+  repo: { refreshTokenRepository: RefreshTokenRepository },
   deps: { refreshVerifier: RefreshVerifier }
 ): Promise<Result<{ ok: true }>> => {
   logger.info("AuthService: Logout")

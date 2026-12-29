@@ -4,10 +4,11 @@ import { getAdminUserListQueryStringSchema, getAdminUserListResponseSchema } fro
 
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
+import { UserRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminUserListController {
-  constructor(private _repo: service.user.UserRepo) {}
+  constructor(private _repo: { userRepository: UserRepository }) {}
 
   /**
    * admin が見るユーザーの一覧を、名前・email の部分一致・ログイン方法・登録日の範囲で絞り、ページに区切って全体の件数と合わせて返す。ユーザーごとにログイン方法も載せる

@@ -10,10 +10,11 @@ import {
 } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
+import { AdminRepository, RefreshTokenRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminAuthRefreshController {
-  constructor(private _repo: service.adminAuth.AdminAuthRepo) {}
+  constructor(private _repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository }) {}
 
   /**
    * admin の refresh token を、新しい access token・refresh token に取り替えて返す。検証できない・失効した token と、`admins` テーブルから消された admin の token は 401 を返す

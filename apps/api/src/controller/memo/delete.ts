@@ -1,16 +1,18 @@
 import { Response } from "express"
 
 import { deleteMemoPathParamSchema, deleteMemoResponseSchema } from "@repo/api-schema"
+import type { EventTracker } from "@repo/events"
 
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
 import { AuthRequest } from "../../middleware/auth"
+import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoDeleteController {
   constructor(
-    private _repo: service.memo.MemoRepo,
-    private _deps: Omit<service.memo.EventDeps, "userId">,
+    private _repo: { memoRepository: MemoRepository },
+    private _deps: { eventTracker: EventTracker },
   ) {}
 
   /**

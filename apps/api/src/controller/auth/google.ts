@@ -1,17 +1,25 @@
 import { Request, Response } from "express"
 
 import { authGoogleRequestSchema, authGoogleResponseSchema } from "@repo/api-schema"
+import type { EventTracker } from "@repo/events"
 import { logger } from "@repo/logger"
 
+import { IGoogleOAuthClient } from "../../client/google-oauth"
 import { generateAccessToken, generateRefreshToken } from "../../lib/jwt"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
+import { AuthAccountRepository, RefreshTokenRepository, type TransactionRunner, UserRepository } from "../../repository"
 import * as service from "../../service"
 
 export class AuthGoogleController {
   constructor(
-    private _repo: service.auth.AuthenticateWithGoogleRepo,
-    private _deps: Omit<service.auth.AuthenticateWithGoogleDeps, "tokenGenerators">,
+    private _repo: {
+      authAccountRepository: AuthAccountRepository
+      refreshTokenRepository: RefreshTokenRepository
+      transactionRunner: TransactionRunner
+      userRepository: UserRepository
+    },
+    private _deps: { eventTracker: EventTracker; googleAuthClient: IGoogleOAuthClient },
   ) {}
 
   /**

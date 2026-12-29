@@ -3,15 +3,17 @@ import { Request, Response } from "express"
 import { adminAuthGoogleRequestSchema, adminAuthGoogleResponseSchema } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
+import { IGoogleOAuthClient } from "../../../client/google-oauth"
 import { generateAdminAccessToken, generateAdminRefreshToken } from "../../../lib/admin-jwt"
 import { parseRequest, parseResponse } from "../../../lib/parse-schema"
 import { sendError } from "../../../lib/send-error"
+import { AdminRepository, RefreshTokenRepository } from "../../../repository"
 import * as service from "../../../service"
 
 export class AdminAuthGoogleController {
   constructor(
-    private _repo: service.adminAuth.AdminAuthRepo,
-    private _deps: Omit<service.adminAuth.AuthenticateAdminWithGoogleDeps, "tokenGenerators">,
+    private _repo: { adminRepository: AdminRepository; refreshTokenRepository: RefreshTokenRepository },
+    private _deps: { googleAuthClient: IGoogleOAuthClient },
   ) {}
 
   /**

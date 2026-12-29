@@ -8,8 +8,8 @@ import { AdminRepository, RefreshTokenRepository } from "../repository"
 import {
   REFRESH_TTL_SECONDS,
   refreshTokens,
-  type RefreshTokensDeps,
   type RefreshTokensSuccess,
+  type RefreshVerifier,
   type TokenGenerators,
 } from "./auth-service"
 
@@ -21,14 +21,9 @@ export type AuthenticateAdminSuccess = {
 
 const DEV_ADMIN_EMAIL_DOMAIN = "@dev.local"
 
-export type AdminAuthRepo = {
+type Repositories = {
   adminRepository: AdminRepository
   refreshTokenRepository: RefreshTokenRepository
-}
-
-export type AuthenticateAdminWithGoogleDeps = {
-  googleAuthClient: IGoogleOAuthClient
-  tokenGenerators: TokenGenerators
 }
 
 /**
@@ -51,8 +46,8 @@ const issueAdminTokens = async (
  */
 export const authenticateAdminWithGoogle = async (
   input: { code: string; redirectUri: string },
-  repo: AdminAuthRepo,
-  deps: AuthenticateAdminWithGoogleDeps,
+  repo: Repositories,
+  deps: { googleAuthClient: IGoogleOAuthClient; tokenGenerators: TokenGenerators },
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.info("AdminAuthService: Starting Google authentication")
 
@@ -94,7 +89,7 @@ export const authenticateAdminWithGoogle = async (
  */
 export const loginAsDevAdmin = async (
   input: { email: string },
-  repo: AdminAuthRepo,
+  repo: Repositories,
   deps: { tokenGenerators: TokenGenerators },
 ): Promise<Result<AuthenticateAdminSuccess>> => {
   logger.debug("AdminAuthService: dev-login attempt")
@@ -126,8 +121,8 @@ export const loginAsDevAdmin = async (
  */
 export const refreshAdminTokens = async (
   input: { refreshToken: string },
-  repo: AdminAuthRepo,
-  deps: RefreshTokensDeps,
+  repo: Repositories,
+  deps: { refreshVerifier: RefreshVerifier; tokenGenerators: TokenGenerators },
 ): Promise<Result<RefreshTokensSuccess>> => {
   const payload = deps.refreshVerifier(input.refreshToken)
   /**

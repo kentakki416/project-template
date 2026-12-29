@@ -5,13 +5,13 @@ import { logger } from "@repo/logger"
 
 import { CreateMemoInput, MemoRepository, UpdateMemoInput } from "../repository"
 
-export type MemoRepo = { memoRepository: MemoRepository }
+type MemoRepo = { memoRepository: MemoRepository }
 
 /**
  * 操作が成功したときだけ記録する。失敗を記録したいときは別のイベントにする
  * （成功イベントに成否フラグを混ぜると、集計で成功と失敗を取り違える）
  */
-export type EventDeps = { eventTracker: EventTracker; userId: number | undefined }
+type EventDeps = { eventTracker: EventTracker; userId: number | undefined }
 
 /**
  * メモの操作のイベントを、ログインしているユーザー（deps.userId がある）のときだけ送る

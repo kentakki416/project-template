@@ -13,16 +13,11 @@ export type ReadinessResult = {
   redis: ServiceStatus
 }
 
-export type CheckReadinessRepo = {
-  databaseHealthRepository: DatabaseHealthRepository
-  redisHealthRepository: RedisHealthRepository
-}
-
 /**
  * DB と Redis に ping して、それぞれの成否と応答までの時間（ms）を返す。ping の失敗は status: "error" として結果に含め、業務エラーにはしない
  */
 export const checkReadiness = async (
-  repo: CheckReadinessRepo,
+  repo: { databaseHealthRepository: DatabaseHealthRepository; redisHealthRepository: RedisHealthRepository },
 ): Promise<Result<ReadinessResult>> => {
   const [database, redis] = await Promise.all([
     checkService("Database", { healthRepository: repo.databaseHealthRepository }),

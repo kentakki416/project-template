@@ -4,10 +4,11 @@ import { getMemoListResponseSchema } from "@repo/api-schema"
 
 import { parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
+import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoListController {
-  constructor(private _repo: service.memo.MemoRepo) {}
+  constructor(private _repo: { memoRepository: MemoRepository }) {}
 
   /**
    * メモをすべて返す

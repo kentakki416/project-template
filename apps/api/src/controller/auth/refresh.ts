@@ -10,10 +10,11 @@ import {
 } from "../../lib/jwt"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
+import { RefreshTokenRepository } from "../../repository"
 import * as service from "../../service"
 
 export class AuthRefreshController {
-  constructor(private _repo: service.auth.RefreshTokenRepo) {}
+  constructor(private _repo: { refreshTokenRepository: RefreshTokenRepository }) {}
 
   /**
    * ユーザーの refresh token を、新しい access token・refresh token に取り替えて返す。検証できない・失効した token は 401 を返す

@@ -6,10 +6,11 @@ import { logger } from "@repo/logger"
 import { verifyRefreshToken } from "../../lib/jwt"
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
+import { RefreshTokenRepository } from "../../repository"
 import * as service from "../../service"
 
 export class AuthLogoutController {
-  constructor(private _repo: service.auth.RefreshTokenRepo) {}
+  constructor(private _repo: { refreshTokenRepository: RefreshTokenRepository }) {}
 
   /**
    * ユーザーの refresh token を失効させる（Redis から消す）。検証できない token でも 200 を返す

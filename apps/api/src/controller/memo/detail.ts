@@ -4,10 +4,11 @@ import { getMemoPathParamSchema, getMemoResponseSchema } from "@repo/api-schema"
 
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 import { sendError } from "../../lib/send-error"
+import { MemoRepository } from "../../repository"
 import * as service from "../../service"
 
 export class MemoDetailController {
-  constructor(private _repo: service.memo.MemoRepo) {}
+  constructor(private _repo: { memoRepository: MemoRepository }) {}
 
   /**
    * メモを 1 件返す。メモが無ければ 404 を返す
