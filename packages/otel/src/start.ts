@@ -71,7 +71,8 @@ const waitForShutdown = async (shutdownPromise: Promise<void>, timeoutMs: number
 }
 
 /**
- * 起動した SDK が溜めたトレース・ログ・メトリクスを送り切ってから止める。待つのは SHUTDOWN_TIMEOUT_MS まで。
+ * 起動した SDK が溜めたトレース・ログ・メトリクスを送り切ってから止める。待つのは SHUTDOWN_TIMEOUT_MS までで、
+ * 打ち切っても送っている途中の要求は止めず、その要求が終わるまでプロセスは残る。
  * 何度呼んでも SDK を止めるのは 1 回で、2 回目からは 1 回目と同じ終わりを待つ。起動していなければすぐ返る。reject しない
  */
 export const shutdownTelemetry = async (): Promise<void> => {

@@ -42,7 +42,7 @@ startTelemetry({
 | ローカル（`pnpm dev`・cron の task のスクリプト） | `tsx watch --import ./src/instrumentation.ts src/index.ts` |
 | コンテナ（Dockerfile の runner） | `ENV NODE_OPTIONS="--require /app/dist/instrumentation.js"`。ECS の `command` で CMD を差し替えて別の task を動かしても効くように、CMD ではなく `NODE_OPTIONS` に置く |
 
-プロセスを終える前（`process.exit` の直前）に `await shutdownTelemetry()` を呼ぶ。溜めたトレース・ログ・メトリクスを送り切ってから SDK を止める。待つのは 5 秒までで、reject しない。何度呼んでも SDK を止めるのは 1 回だけ。
+プロセスを終える前（`process.exit` の直前）に `await shutdownTelemetry()` を呼ぶ。溜めたトレース・ログ・メトリクスを送り切ってから SDK を止める。待つのは 5 秒までで、reject しない。何度呼んでも SDK を止めるのは 1 回だけ。待つのを打ち切っても送っている途中の要求は残り、それが終わるまでプロセスは終わらないので、`process.exit` を呼ばずに終わる処理でも、呼んだ後に `process.exit` で終える。
 
 ## 設定（env）
 
@@ -75,4 +75,4 @@ SDK が `process.env` から直接読むもの（OTel の標準の変数なの�
 2. `src/env.ts` に、上の 3 つの変数を足す（api・worker・cron と同じ書き方）
 3. `src/instrumentation.ts` を足し、`serviceName` にその app の名前を渡す
 4. `dev` などのスクリプトに `--import ./src/instrumentation.ts`、Dockerfile の runner に `NODE_OPTIONS` を足す（[使い方](#使い方)の表）
-5. `process.exit` の前に `await shutdownTelemetry()` を足す
+5. プロセスを終えるところで `await shutdownTelemetry()` を呼び、その後に `process.exit` で終える（`process.exit` を呼ばずに終わっていた処理も）

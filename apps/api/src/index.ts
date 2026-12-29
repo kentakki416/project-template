@@ -230,13 +230,17 @@ const server = app.listen(env.PORT, (error) => {
   })
 })
 
+let isShuttingDown = false
 let isExitingOnFatalError = false
 
 /**
  * API サーバーを止める。新しい接続を受け付けなくし、処理中のリクエストが終わってから DB と Redis の接続を閉じ、
- * 溜めたトレース・ログ・メトリクスを送り切って、exit 0 でプロセスを終える。待つ間に致命的なエラーが来ていたら exit 1 にする。受けた signal はログに残す
+ * 溜めたトレース・ログ・メトリクスを送り切って、exit 0 でプロセスを終える。待つ間に致命的なエラーが来ていたら exit 1 にする。受けた signal はログに残す。
+ * シグナルを何度受けても 1 回しか動かない
  */
 const shutdown = async (signal: string): Promise<void> => {
+  if (isShuttingDown) return
+  isShuttingDown = true
   logger.info("Shutdown initiated", { signal })
   server.close(async () => {
     await Promise.all([
@@ -252,7 +256,7 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"))
 process.on("SIGINT", () => void shutdown("SIGINT"))
 
 /**
- * どこでも catch されなかった例外・reject を error のログに出し、新しい接続を受け付けなくして、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
+ * どこでも catch されなかった例外・reject を error のログに出し、接続をすべて切って、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
  * 何度呼ばれても、ログを出して終えるのは 1 回目だけ
  */
 const exitOnFatalError = (message: string, error: Error): void => {
@@ -263,9 +267,10 @@ const exitOnFatalError = (message: string, error: Error): void => {
   isExitingOnFatalError = true
   logger.error(message, error)
   /**
-   * 送り切るのを待つ間に、壊れているかもしれない状態で新しいリクエストを処理しないため
+   * 送り切るのを待つ間に、壊れているかもしれない状態でリクエストを処理しないため。close だけでは、keep-alive の接続で来る次のリクエストを受けてしまう
    */
   server.close()
+  server.closeAllConnections()
   void shutdownTelemetry().then(() => process.exit(1))
 }
 
