@@ -81,7 +81,7 @@ describe("QueueEventTracker", () => {
     })
 
     /**
-     * service 層のテストは FakeEventTracker を使うため、ここでしか検証できない。
+     * service 層のテストは送出を貯めるだけの fake を使うため、ここでしか検証できない。
      */
     it("enqueue が reject しても呼び出し元に例外を伝播させない", async () => {
       const enqueue = vi.fn(async () => {

@@ -40,7 +40,7 @@ export interface EventTracker {
 - `TrackEventInput` の `name` を `@repo/domain` の `EventName`（文字列リテラルの union）にし、未定義のイベント名をコンパイル時に弾く
 - `EventTracker` interface で送出を抽象化し、api / web / worker が transport を knows しないようにする
 - `eventId` / `occurredAt` を実装側で埋め、呼び出し元に書かせない
-- 実装は `createEventTracker` で作り、app に実装の class を見せない。service 層のユニットテストは、送出を貯めるだけの fake を DI して確かめるので、**Redis も ClickHouse も要らない**
+- 実装は `createEventTracker` で作り、app に実装の class を見せない
 
 ## 重複排除は eventId の採番場所で決まる
 
@@ -90,7 +90,7 @@ export const deleteMemo = async (
 }
 ```
 
-テストでは、送出を `inputs` に貯めるだけの fake（`EventTracker` を実装したもの）を DI して検証する。
+テストでは、送出を貯めるだけの fake（`EventTracker` を実装したもの）を DI して検証する。**service 層のユニットテストに Redis も ClickHouse も要らない**。
 
 ## 関連
 
