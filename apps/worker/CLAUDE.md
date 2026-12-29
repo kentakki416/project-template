@@ -26,7 +26,7 @@ pnpm test   # Vitest（DB / Redis を mock するので DB / Redis 不要）
 
 参考実装: `src/jobs/process-memo.ts` / `src/workers/process-memo-worker.ts` / `src/index.ts`。
 
-- **`jobs/<name>.ts`**: 純粋関数（`(deps) => JobProcessor<T>` の factory）。**BullMQ や ioredis を直接 import しない**
+- **`jobs/<name>.ts`**: 純粋関数（`(repo) => JobProcessor<T>` の factory）。**BullMQ や ioredis を直接 import しない**
 - **`workers/<name>-worker.ts`**: `@repo/queue` の `createJobConsumer` でジョブハンドラを結線するだけ
 - **`repository/`**: interface は `repository/<name>.ts`、DB の実装は `repository/drizzle/`。interface の引数・戻り値は、`@repo/domain` の型か、それから `Pick` / `Omit` で作った型にする。domain に無い項目だけの入力（更新の入力など）と素の値（id などの数値・文字列）は、その場で書いてよい。書き込み先が形を決めるもの（ClickHouse に入れる行など）は外部が決める形で、domain の型から作らずに書き込み先に合わせて書く（置き場所はルートの `CLAUDE.md` の「型の置き場所」）。Drizzle の型は実装クラスの内側に閉じる（`@repo/eslint-config/db-boundary` が lint で強制。限界は `packages/eslint-config/README.md`）
 - **`src/index.ts`**: 接続生成 → Repository インスタンス化 → Worker 起動 → graceful shutdown 登録。**どのデータウェアハウスを使うかを決めるのはここだけ**（`createDataWarehouse({ type: "clickhouse", ... })`）
