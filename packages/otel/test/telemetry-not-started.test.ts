@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { forTesting, isTelemetryStarted, shutdownTelemetry, startTelemetry } from "../src/start"
+import { forTesting, isTelemetryStarted, shutdownTelemetry, startTelemetry } from "../src/telemetry"
 
 const { SHUTDOWN_TIMEOUT_MS, waitForShutdown } = forTesting
 

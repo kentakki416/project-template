@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { isTelemetryStarted, startTelemetry } from "../src/start"
+import { isTelemetryStarted, startTelemetry } from "../src/telemetry"
 
 vi.mock("node:worker_threads", () => ({ isMainThread: false }))
 

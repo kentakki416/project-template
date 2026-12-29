@@ -1,7 +1,7 @@
 import { trace } from "@opentelemetry/api"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { forTesting, isTelemetryStarted, shutdownTelemetry, startTelemetry } from "../src/start"
+import { forTesting, isTelemetryStarted, shutdownTelemetry, startTelemetry } from "../src/telemetry"
 
 import { registerTsRequireResolution } from "./support/resolve-ts-require"
 

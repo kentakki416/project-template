@@ -21,7 +21,7 @@ import { BatchLogRecordProcessor } from "@opentelemetry/sdk-logs"
 import { NodeSDK } from "@opentelemetry/sdk-node"
 
 import { SeverityFilterLogRecordProcessor } from "./severity-filter-log-record-processor"
-import type { StartTelemetryOptions, TelemetryLogLevel } from "./start"
+import type { StartTelemetryOptions, TelemetryLogLevel } from "./telemetry"
 
 const MIN_SEVERITY_BY_LOG_LEVEL = {
   debug: SeverityNumber.DEBUG,

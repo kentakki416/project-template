@@ -4,4 +4,4 @@ export {
   startTelemetry,
   type StartTelemetryOptions,
   type TelemetryLogLevel,
-} from "./start"
+} from "./telemetry"
