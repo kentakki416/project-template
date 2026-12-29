@@ -6,7 +6,7 @@ import { createDrizzleClient } from "@repo/db"
 import { type EventTracker, NoopEventTracker, QueueEventTracker } from "@repo/events"
 import { logger } from "@repo/logger"
 import { shutdownTelemetry } from "@repo/otel"
-import { BullMQJobQueue, TRACK_EVENT_QUEUE_NAME } from "@repo/queue"
+import { createJobQueue, type QueueConnection, TRACK_EVENT_QUEUE_NAME } from "@repo/queue"
 import { createRedisClient } from "@repo/redis"
 
 import { GoogleOAuthClient } from "./client/google-oauth"
@@ -65,6 +65,7 @@ const redis = createRedisClient({
     logger.error("redis connection error", error)
   },
 })
+const queueConnection: QueueConnection = { redis, type: "bullmq" }
 
 const userRepository = new DrizzleUserRepository(db)
 const authAccountRepository = new DrizzleAuthAccountRepository(db)
@@ -79,7 +80,7 @@ const adminRefreshTokenRepository = new IoRedisRefreshTokenRepository(redis, "ad
 const googleOAuthClient = new GoogleOAuthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET)
 
 const eventTracker: EventTracker = env.EVENT_TRACKER_TYPE === "queue"
-  ? new QueueEventTracker(new BullMQJobQueue(redis, TRACK_EVENT_QUEUE_NAME))
+  ? new QueueEventTracker(createJobQueue({ ...queueConnection, queueName: TRACK_EVENT_QUEUE_NAME }))
   : new NoopEventTracker()
 
 const healthLivenessController = new HealthLivenessController()
