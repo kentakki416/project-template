@@ -10,8 +10,9 @@
 
 ## 設計思想
 
-- **producer とジョブの処理は interface だけを知る。** BullMQ の型は使わない。SQS・Cloud Tasks などに乗り換えるときは、この package に同じ interface の実装を足して factory の `type` を増やし、各 app が factory に渡す `type` と client を替えるだけで、producer とジョブの処理は変わらない
-- **積む側・処理する側・ジョブの数の記録で factory を分け、`type` ごとに要る client を設定で受け取る。** 積む側と処理する側は作り方も使う app も違い、実装ごとに要る client（BullMQ なら Redis、SQS ならその client）も違うので、1 つの factory にはまとめない。ジョブの数の記録は運用の観測のための部品で、ジョブの処理と役割が違うので、処理する側に含めない。BullMQ の実装は export せず、app は factory だけを使う
+- **producer とジョブの処理は interface だけを知る。** BullMQ の型は使わない。SQS・Cloud Tasks などに乗り換えるときは、この package に同じ interface の実装を足して factory の `type` を増やし、各 app の起動の処理の `QueueConnection` を替えるだけで、producer とジョブの処理は変わらない
+- **どの実装を使うかは、各 app の起動の処理で 1 回だけ決める。** 実装の `type` と、その実装に要る client（BullMQ なら Redis）を `QueueConnection` にまとめ、起動の処理で 1 つ作ってすべての factory に渡す。`type` を書く場所が 1 か所なので、実装を替えるときに直し漏れが無い。積む側（api・cron）と処理する側（worker）は同じ実装にする。違うと、積んだジョブを誰も取り出さない
+- **積む側・処理する側・ジョブの数の記録で factory を分ける。** 積む側と処理する側は作り方も使う app も違うので、1 つの factory にはまとめない。ジョブの数の記録は運用の観測のための部品で、ジョブの処理と役割が違うので、処理する側に含めない。BullMQ の実装は export せず、app は factory だけを使う
 - **Queue 名・payload の型・jobId の作り方は、ジョブごとにこの package で持つ。** producer と worker が同じ名前と型を使い、食い違わないようにするため。jobId は payload から決まる値にし、同じジョブを 2 回積んでも 1 つになるようにする
 - **Redis の障害でプロセスを落とさない。** BullMQ の Queue・Worker は障害時に `error` を出し、受ける処理が無いとプロセスが落ちるので、この package の中で必ず受けてログに出す
 - **アラートは、もうリトライされない失敗だけにする。** リトライの余地がある失敗は warn、試行回数を使い切った失敗と、リトライしない失敗（`UnrecoverableError`）だけを error でログに出す
@@ -20,6 +21,7 @@
 ## 分け方
 
 - 実装に依らない interface と型
+- どの実装を使うかと、その実装の client（`QueueConnection`）
 - factory（`create-*.ts`）。設定の `type` に合わせて実装を作る
 - BullMQ の実装（`bullmq/`）。積む側・処理する側・ジョブの数の記録と、それらに渡す OTel の計装を、ファイルを分けて置く。package の外には export しない
 - ジョブごとの定義（Queue 名・payload の型・jobId の作り方）
@@ -29,11 +31,12 @@
 producer（api・cron）は `JobQueue<T>` としてジョブを積む。
 
 ```ts
-import { buildProcessMemoJobId, createJobQueue, PROCESS_MEMO_QUEUE_NAME, type ProcessMemoJobData } from "@repo/queue"
+import { buildProcessMemoJobId, createJobQueue, PROCESS_MEMO_QUEUE_NAME, type ProcessMemoJobData, type QueueConnection } from "@repo/queue"
 import { createRedisClient } from "@repo/redis"
 
 const redis = createRedisClient({ options: { maxRetriesPerRequest: null }, url: env.REDIS_URL })
-const queue = createJobQueue<ProcessMemoJobData>({ queueName: PROCESS_MEMO_QUEUE_NAME, redis, type: "bullmq" })
+const queueConnection: QueueConnection = { redis, type: "bullmq" }
+const queue = createJobQueue<ProcessMemoJobData>({ ...queueConnection, queueName: PROCESS_MEMO_QUEUE_NAME })
 
 await queue.enqueue({ memoId: 42 }, { jobId: buildProcessMemoJobId(42) })
 ```

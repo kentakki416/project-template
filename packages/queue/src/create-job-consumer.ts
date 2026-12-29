@@ -1,12 +1,8 @@
-import type { Redis } from "@repo/redis"
-
 import { startBullMQWorker } from "./bullmq/queue"
+import type { QueueConnection } from "./queue-connection"
 import type { JobConsumer, StartWorkerOptions } from "./types"
 
-export type JobConsumerConfig<T> = StartWorkerOptions<T> & {
-  redis: Redis
-  type: "bullmq"
-}
+export type JobConsumerConfig<T> = StartWorkerOptions<T> & QueueConnection
 
 /**
  * 設定の type に合わせて、queueName の queue のジョブを processor で処理する worker（bullmq なら BullMQ の Worker）を作り、

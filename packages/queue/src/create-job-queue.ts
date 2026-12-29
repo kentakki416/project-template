@@ -1,12 +1,9 @@
-import type { Redis } from "@repo/redis"
-
 import { BullMQJobQueue } from "./bullmq/queue"
+import type { QueueConnection } from "./queue-connection"
 import type { JobQueue } from "./types"
 
-export type JobQueueConfig = {
+export type JobQueueConfig = QueueConnection & {
   queueName: string
-  redis: Redis
-  type: "bullmq"
 }
 
 /**
