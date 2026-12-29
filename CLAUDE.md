@@ -168,7 +168,8 @@ ESLint v9 flat config。**ファイル変更後は `pnpm lint:fix` を実行し�
 ### 関数とコメント
 
 - **Function style**: api / cron / worker は `const` + アロー関数、web / admin / mobile のコンポーネントは `function`
-- **関数の引数は 3 つまでにする**。超えるときは、関係する引数を 1 つのオブジェクトにまとめて減らす（service なら、repository は `repo` に、client・`EventTracker` などの依存は `deps` にまとめる）。まとめられる組が無いときだけ、5 つまで並べてよい。ライブラリが形を決める関数（Express のエラーハンドラの `(err, req, res, next)` など）は除く
+- **関数と class の constructor の引数は 3 つまでにする**。超えるときは、関係する引数を 1 つのオブジェクトにまとめて減らす。まとめられる組が無いときだけ、5 つまで並べてよい。ライブラリが形を決める関数（Express のエラーハンドラの `(err, req, res, next)` など）は除く
+- **repository を受け取る関数と class の constructor（api・cron・worker の service・controller など）は、repository は 1 つでも `repo: { xxxRepository }` に、それ以外の依存（client・`EventTracker` など）は `deps: { … }` にまとめて受け取る**。repository や依存が増えても、引数の形を変えずに済むため。`repo`・`deps` の中の項目は引数の数に数えないので、依存が多いことを理由に class や関数を分けない
 - **関数には、何のための関数か・何をするか（何を返すか）の説明コメントを付ける**。なぜその実装にしたかと変更の経緯は説明に書かない（理由は対象の行の直前、経緯はコミットか PR）。ほかのコメントに何を書くかは `coding-style` skill
 - **ブロックコメントは `/** */`**（`//` は使わない）。1 行の内容でも複数行形式で書く
 
