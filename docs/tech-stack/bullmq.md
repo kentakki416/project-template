@@ -66,7 +66,7 @@ enqueue に `jobId` を渡すと、同じ `jobId` のジョブが Redis に残�
 
 ### 失敗とリトライ
 
-既定のジョブ設定は `packages/queue/src/bullmq-queue.ts` の `defaultJobOptions`。
+既定のジョブ設定は `packages/queue/src/bullmq/queue.ts` の `defaultJobOptions`。
 
 | 設定 | 値 | 意味 |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ sequenceDiagram
 ## 差し替えられるようにしている
 
 producer もジョブハンドラも `@repo/queue` の interface だけを知っていて、BullMQ に依存するのは
-`packages/queue/src/bullmq-queue.ts` と、Queue / Worker を作る各 app の生成箇所だけ（[`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)）。
+`packages/queue/src/bullmq/` と、Queue / Worker を作る各 app の生成箇所だけ（[`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)）。
 SQS / Cloud Tasks / pg-boss などに移るときは、同じ interface の実装を足して生成箇所を差し替えれば、ジョブハンドラは変えずに済む。
 その実装でも、`jobId` による重複の防止と at-least-once の前提が同じになるかを確かめる。
 

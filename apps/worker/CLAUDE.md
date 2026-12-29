@@ -4,7 +4,7 @@ BullMQ からジョブを取り出して処理する常駐型 worker。本番は
 
 ## 設計の核: Queue 実装を差し替え可能にする
 
-**ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq-queue.ts` と `src/index.ts`（Redis 接続を作る箇所）だけ。
+**ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq/` と `src/index.ts`（Redis 接続を作る箇所）だけ。
 
 SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ `JobQueue<T>` を実装した別クラスを足し、`src/index.ts` の結線を差し替えるだけで、ジョブハンドラは無変更で済む。
 

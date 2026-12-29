@@ -20,7 +20,7 @@
 ## 分け方
 
 - 実装に依らない interface と型
-- BullMQ の実装（producer の `BullMQJobQueue` と、worker を起動する `startBullMQWorker`）
+- BullMQ の実装（`bullmq/`）。producer の `BullMQJobQueue` と worker を起動する `startBullMQWorker`、queue の状態ごとのジョブの数を記録する `startJobCountsRecorder`、それらに渡す OTel の計装を、ファイルを分けて置く
 - ジョブごとの定義（Queue 名・payload の型・jobId の作り方）
 
 ## 使い方
