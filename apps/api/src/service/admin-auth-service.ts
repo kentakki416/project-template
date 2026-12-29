@@ -6,17 +6,15 @@ import { type IGoogleOAuthClient } from "../client/google-oauth"
 import { AdminRepository, RefreshTokenRepository } from "../repository"
 
 import {
+  type IssuedTokens,
   issueTokens,
   refreshTokens,
-  type RefreshTokensSuccess,
   type RefreshVerifier,
   type TokenGenerators,
 } from "./auth-service"
 
-export type AuthenticateAdminSuccess = {
-  accessToken: string
+export type AuthenticateAdminSuccess = IssuedTokens & {
   admin: Admin
-  refreshToken: string
 }
 
 const DEV_ADMIN_EMAIL_DOMAIN = "@dev.local"
@@ -105,7 +103,7 @@ export const refreshAdminTokens = async (
   repo: Repositories,
   verifier: RefreshVerifier,
   generators: TokenGenerators,
-): Promise<Result<RefreshTokensSuccess>> => {
+): Promise<Result<IssuedTokens>> => {
   const payload = verifier(input.refreshToken)
   /**
    * admins から消した admin が refresh のたびに期限を延ばして使い続けられないように、refreshTokens の前に admin が admins にいるかを確かめる

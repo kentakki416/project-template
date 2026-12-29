@@ -49,6 +49,9 @@ describe("loginAsDevUser", () => {
         ok: true,
         value: { accessToken: "dev.access", refreshToken: "dev.refresh", user: devUser },
       })
+      expect(mockFindByEmail).toHaveBeenCalledWith("test@example.com")
+      expect(mockGenerators.generateAccessToken).toHaveBeenCalledWith(1)
+      expect(mockGenerators.generateRefreshToken).toHaveBeenCalledWith(1)
       expect(mockSave).toHaveBeenCalledWith("dev-jti", 1, REFRESH_TTL_SECONDS)
     })
   })
@@ -65,6 +68,15 @@ describe("loginAsDevUser", () => {
         expect(result.error.type).toBe("NOT_FOUND")
       }
       expect(mockSave).not.toHaveBeenCalled()
+    })
+
+    it("refresh token の jti の保存が throw したら、そのまま伝わる", async () => {
+      mockFindByEmail.mockResolvedValue(devUser)
+      mockSave.mockRejectedValueOnce(new Error("Redis connection failed"))
+
+      await expect(loginAsDevUser({ email: "test@example.com" }, repo, mockGenerators)).rejects.toThrow(
+        "Redis connection failed",
+      )
     })
   })
 })

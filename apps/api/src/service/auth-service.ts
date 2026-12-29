@@ -11,10 +11,13 @@ import {
   UserRepository,
 } from "../repository"
 
-export type AuthenticateWithGoogleSuccess = {
+export type IssuedTokens = {
   accessToken: string
-  isNewUser: boolean
   refreshToken: string
+}
+
+export type AuthenticateWithGoogleSuccess = IssuedTokens & {
+  isNewUser: boolean
   user: User
 }
 
@@ -39,7 +42,7 @@ export const issueTokens = async (
   userId: number,
   repo: { refreshTokenRepository: RefreshTokenRepository },
   deps: { tokenGenerators: TokenGenerators },
-): Promise<{ accessToken: string; refreshToken: string }> => {
+): Promise<IssuedTokens> => {
   const accessToken = deps.tokenGenerators.generateAccessToken(userId)
   const { jti, token: refreshToken } = deps.tokenGenerators.generateRefreshToken(userId)
   await repo.refreshTokenRepository.save(jti, userId, REFRESH_TTL_SECONDS)
@@ -117,9 +120,7 @@ export const authenticateWithGoogle = async (
   })
 }
 
-export type LoginAsDevUserSuccess = {
-  accessToken: string
-  refreshToken: string
+export type LoginAsDevUserSuccess = IssuedTokens & {
   user: User
 }
 
@@ -152,11 +153,6 @@ export const loginAsDevUser = async (
   return ok({ accessToken, refreshToken, user })
 }
 
-export type RefreshTokensSuccess = {
-  accessToken: string
-  refreshToken: string
-}
-
 export type RefreshVerifier = (token: string) => { jti: string; userId: number } | null
 
 /**
@@ -168,7 +164,7 @@ export const refreshTokens = async (
   repo: { refreshTokenRepository: RefreshTokenRepository },
   verifier: RefreshVerifier,
   generators: TokenGenerators
-): Promise<Result<RefreshTokensSuccess>> => {
+): Promise<Result<IssuedTokens>> => {
   logger.info("AuthService: Starting refresh token rotation")
 
   const payload = verifier(input.refreshToken)
