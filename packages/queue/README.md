@@ -21,7 +21,7 @@
 ## 分け方
 
 - 型（`types/`）。実装に依らない interface と型と、どの実装を使うかとその実装の client（`QueueConnection`）。積む側・処理する側・ジョブの数の記録・`QueueConnection` で、ファイルを分けて置く
-- factory（`create-*.ts`）。設定の `type` に合わせて実装を作る
+- factory。設定の `type` に合わせて実装を作る
 - BullMQ の実装（`bullmq/`）。積む側・処理する側・ジョブの数の記録と、それらに渡す OTel の計装を、ファイルを分けて置く。package の外には export しない
 - ジョブごとの定義（Queue 名・payload の型・jobId の作り方）
 
