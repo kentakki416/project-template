@@ -58,7 +58,7 @@ flowchart LR
 
 `pg` の計装は SQL の文だけを記録し、パラメータの値は記録しない（`enhancedDatabaseReporting` を有効にしない）。メモの本文などが span に入らないようにするため。
 
-`@opentelemetry/api` は、`@repo/otel`・`@repo/queue`・`@repo/events` で同じ版にそろえ、workspace に 1 つだけ入るようにする。SDK は起動時に api の global に自分を登録し、版がずれて api が 2 つ入ると、片方からの記録が SDK に届かず黙って捨てられるため。ほかの `@opentelemetry/*` も、同じ時期の版をまとめて上げる（`sdk-node` などは 0.x で、版の間で破壊的な変更がある）。
+`@opentelemetry/api` は、`@repo/otel`・`@repo/queue` で同じ版にそろえ、workspace に 1 つだけ入るようにする。SDK は起動時に api の global に自分を登録し、版がずれて api が 2 つ入ると、片方からの記録が SDK に届かず黙って捨てられるため。ほかの `@opentelemetry/*` も、同じ時期の版をまとめて上げる（`sdk-node` などは 0.x で、版の間で破壊的な変更がある）。
 
 ### 各 app での読み込み
 
@@ -89,7 +89,7 @@ ECS の停止の猶予（`stopTimeout`）は設定しておらず、既定の 30
 | ログ | 今のログ（pino・winston）に `trace_id`・`span_id` を足す。OTLP で送るのは warn・error だけ（要件 14） | pino・winston の計装（log correlation と log sending）と、`@repo/otel` のレベルの絞り込み（D9）。console・silent のロガーは対象外 |
 | メトリクス（自動） | HTTP の数・所要時間、Node のランタイム（イベントループの遅れ・ヒープ・GC） | `http`・`runtime-node` の計装 |
 | メトリクス（ジョブ） | ジョブの完了数・失敗数・処理時間、キューの状態ごとのジョブ数 | bullmq-otel の `enableMetrics` と `recordJobCountsMetric()` |
-| メトリクス（業務） | 行動イベントの名前ごとの数（メモの作成数など）とログイン数（D2・D3） | `EventTracker` を包んで数える（D2） |
+| メトリクス（業務） | 取らない。ログイン数・メモの作成数は、ClickHouse の行動イベントを集計して見る（D2 の回答 d） | ログインは行動イベント `user_logged_in` として送出する（D3） |
 
 **stdout のログは今のまま残す。** 送り先が決まるまで（R1 が a）、AWS でログが残るのは CloudWatch Logs だけだから。送り先が決まったときに、CloudWatch Logs をやめるかを決める（「やらないこと」）。
 
@@ -253,7 +253,7 @@ ECS では、アプリの SDK は間引かずに全部のトレースを Collect
 | 増えるもの | 変えるところ |
 |---|---|
 | API・service・DB や Redis のクエリ・外部 API の呼び出し | なし。自動計装が拾う |
-| 行動イベント | なし。`EVENT_NAMES` に足せば、業務の数にも入る |
+| 行動イベント | なし。行動イベントは OTel に載せず、回数は ClickHouse で集計する |
 | Queue とジョブ | `@repo/queue` で作れば、トレースとジョブのメトリクスは自動。キューの滞留だけ、worker の `src/index.ts` の一覧にキュー名を足す |
 | 新しいライブラリ（別の DB・メッセージングなど） | `@repo/otel` の計装の一覧に、そのライブラリの計装を足す（1 か所） |
 | 新しい Node の app | `src/instrumentation.ts`・`env.ts` の 3 つの env・Dockerfile の `NODE_OPTIONS`・終わり方の `shutdownTelemetry`・Terraform の `otel_collector`。手順は `packages/otel/README.md` に書く |
@@ -287,12 +287,11 @@ sequenceDiagram
 
 ### 業務の数
 
-`@repo/events` に、ほかの `EventTracker` を包む `MeteredEventTracker` を足す（D2 の案 a）。`track`・`trackAll` を中の tracker に渡し、イベント 1 件ごとに、OTel のカウンタ `app.events.tracked` を属性 `event.name`・`event.source` で 1 増やす。api の `src/index.ts` で、今の tracker（`QueueEventTracker` か `NoopEventTracker`）を包む。
+業務の数（ログイン数・メモの作成数など）は、OTel のメトリクスにしない。ClickHouse の行動イベントを集計して見る（D2 の回答 d）。
 
-- service は変えない。業務の数は「送出した行動イベントの数」で、イベント名の正本も今と同じ `EVENT_NAMES` になる
-- イベントそのものは OTel に載せない（要件 8）。OTel に出すのは名前ごとの数だけ
-- 匿名ユーザーの操作はイベントを送出しないので、数にも入らない（今の行動イベントと同じ）
+- 同じ回数は ClickHouse の `events` テーブルから出せ、アラートも作らないので、メトリクスにする利点が無い
 - ログインは今、行動イベントに無い。`user_logged_in` を `EVENT_NAMES` に足し、一般ユーザーの Google ログインが成功したときに送出する（D3）
+- `user_logged_in` は `CLIENT_REPORTABLE_EVENT_NAMES` に足さない。`POST /api/events` からログインを偽って送れないようにするため
 
 ### ローカル（ClickStack）
 
@@ -395,7 +394,7 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | 既存データの移行 | BullMQ 6: Redis に古い繰り返しジョブは無い（使っていない）ので移行しない。待っているジョブはそのまま v6 の worker が処理する |
 | ログと監視 | このタスクそのもの。stdout のログは今のまま CloudWatch Logs に出す |
 | リリースと戻し方 | 依存の更新（Node・BullMQ）は単独の PR にし、問題があればその PR を戻す。計装は env で切り替わる（`OTEL_EXPORTER_OTLP_ENDPOINT` を消すか `OTEL_SDK_DISABLED=true` で止まる）。Collector は `otel_collector.enabled = false` で外れる |
-| テスト | `@repo/otel` は起動の条件と、起動していないときの `shutdownTelemetry`、warn より下のログを捨てて warn・error を渡すことを確かめる。`@repo/queue` は実際の Redis で、積んだときの trace が処理の span の親になることを確かめる。`@repo/events` は `MeteredEventTracker` が中の tracker に渡し、名前ごとに数えることを確かめる。全体はローカルの ClickStack で、api → worker が 1 本のトレースになることを手で確かめる。Collector は `terraform plan` で task definition を確かめ、設定のテンプレートを同じ版の Collector で手元で動かして、エラーのトレースが残ること・ヘルスチェックが捨てられること・email などが伏せられることを確かめる。`@repo/logger` は、伏せる値と伏せない値（ID・時刻の数字、Luhn に通らない 16 桁）をテストで確かめる。`@repo/otel` は `serviceVersion` があるときだけ resource に付くことを確かめる |
+| テスト | `@repo/otel` は起動の条件と、起動していないときの `shutdownTelemetry`、warn より下のログを捨てて warn・error を渡すことを確かめる。`@repo/queue` は実際の Redis で、積んだときの trace が処理の span の親になることを確かめる。api は、Google ログインの成功で `user_logged_in` を送出し、失敗したときは送出しないことを確かめる。全体はローカルの ClickStack で、api → worker が 1 本のトレースになることを手で確かめる。Collector は `terraform plan` で task definition を確かめ、設定のテンプレートを同じ版の Collector で手元で動かして、エラーのトレースが残ること・ヘルスチェックが捨てられること・email などが伏せられることを確かめる。`@repo/logger` は、伏せる値と伏せない値（ID・時刻の数字、Luhn に通らない 16 桁）をテストで確かめる。`@repo/otel` は `serviceVersion` があるときだけ resource に付くことを確かめる |
 
 ### 例外にしてよい条件
 
@@ -427,8 +426,8 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 |---|---|---|
 | C1 | `packages/logger/src/logger-factory.ts:14` | 1 回だけ作って使い回す（`startTelemetry` の 2 回目以降は何もしない） |
 | C2 | `apps/api/src/middleware/flush-events.ts:16` | 待つ時間に上限を置き、超えたら warn を残して返る（`shutdownTelemetry` の 5 秒） |
-| C3 | `packages/events/src/queue-tracker.ts:9` | `EventTracker` の実装の形（`MeteredEventTracker`） |
-| C4 | `apps/api/src/index.ts:116` | tracker を env で選んで組み立てる場所（ここで `MeteredEventTracker` で包む） |
+| C3 | `packages/events/src/queue-tracker.ts:9` | `EventTracker` の実装の形（`MeteredEventTracker`。D2 が d になり、使わなくなった） |
+| C4 | `apps/api/src/index.ts:116` | tracker を env で選んで組み立てる場所（ここで作った tracker を `AuthGoogleController` にも渡す） |
 | C5 | `infra/terraform/aws/modules/ecs-workload/main.tf:31` | `merge` で条件つきの項目を足すコンテナ定義の書き方 |
 | C6 | `docker-compose.yaml` の `postgres` の `ports` | `${POSTGRES_PORT:-5433}:5432` のように、ホスト側のポートを env で変えられる書き方 |
 
@@ -442,7 +441,7 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | 2 | queue: BullMQ を 6 に上げる | なし |
 | 3 | otel: `@repo/otel` を作り、api・worker・cron で起動・終了する（トレース・ログの相関と送出・HTTP とランタイムのメトリクス）。ローカルの ClickStack と `.env.local`。`packages/otel/README.md`・`docs/tech-stack/opentelemetry.md`・ルートの CLAUDE.md のアーキテクチャ戦略 | 1 |
 | 4 | queue・worker: bullmq-otel（api → worker のトレース、ジョブのメトリクス、キューの滞留） | 2, 3 |
-| 5 | events・api: `MeteredEventTracker`（業務の数）と `user_logged_in` の送出 | 3 |
+| 5 | api: `user_logged_in` の送出（業務の数は ClickHouse で集計する。D2 の回答 d） | なし |
 | 6 | infra: ECS の Collector のサイドカー（module と、dev・prd・min の変数。どれも無効）。Collector の `tail_sampling`・`redaction`・`transform` と、SDK で間引くのをやめる（D11・D14） | 3 |
 | 7 | otel・deploy: `service.version`（deploy の build arg、Dockerfile、`env.ts`、`@repo/otel`）（D11・D14） | 3 |
 | 8 | logger: 値で伏せる redact（email・JWT・Bearer トークン・カード番号）（D11・D12・D14） | なし |
@@ -482,6 +481,8 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 
 **回答**: a（2026-12-29。「イメージがついていないので一旦推奨案で」）
 
+2026-12-29 に d へ変えた。a で作った PR 5 を見て「行動イベントの数のメトリクスなんていらないよね？」と質問があり、同じ回数は ClickHouse を集計すれば出せ、アラートも作らないので、a をやめた。ログインの行動イベント（D3）は残す（「user_logged_inだけ残す方針に変更して」）
+
 ### D3 — ログインを行動イベント（`user_logged_in`）として足すか
 
 R5 の c の例の「ログイン数」は、今は行動イベントに無い。D2 が a なら、行動イベントに足さないと数えられない。admin のログインは、`TrackEventInput` の `userId` が一般ユーザーの ID なので、行動イベントにできない。
@@ -494,6 +495,8 @@ R5 の c の例の「ログイン数」は、今は行動イベントに無い�
 > **推奨は a。** R5 の回答（c まで）に沿うため。dev-login は開発用なので数に入れない。
 
 **回答**: a（2026-12-29。「タス」を「足す」と読んだ）
+
+D2 が d になった後も a のまま（2026-12-29）。ログイン数は ClickHouse の `events` テーブルで集計する
 
 ### D4 — ローカルの ClickStack の UI と api の 8080 番のぶつかりを、どちらで避けるか
 
