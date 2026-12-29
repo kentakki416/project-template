@@ -42,7 +42,7 @@ async execute(req: Request, res: Response) {
   /** リクエスト body を検証（戻り値は createMemoRequest 型に確定） */
   const data = parseRequest(createMemoRequestSchema, req.body)
 
-  const result = await service.memo.createMemo(data, this._repo, { ...this._deps, userId: req.userId })
+  const result = await service.memo.createMemo(/* ... */)
   if (!result.ok) return sendError(req, res, result.error)
 
   /** レスポンスも返却前に検証する */

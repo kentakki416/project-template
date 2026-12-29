@@ -25,8 +25,8 @@ export const checkReadiness = async (
   repo: CheckReadinessRepo,
 ): Promise<Result<ReadinessResult>> => {
   const [database, redis] = await Promise.all([
-    checkService("Database", repo.databaseHealthRepository),
-    checkService("Redis", repo.redisHealthRepository),
+    checkService("Database", { healthRepository: repo.databaseHealthRepository }),
+    checkService("Redis", { healthRepository: repo.redisHealthRepository }),
   ])
 
   return ok({
@@ -36,15 +36,15 @@ export const checkReadiness = async (
 }
 
 /**
- * repo に ping して、成否と応答までの時間（ms）を返す。失敗しても throw せず、error のログを残して status: "error" を返す
+ * healthRepository に ping して、成否と応答までの時間（ms）を返す。失敗しても throw せず、error のログを残して status: "error" を返す
  */
 const checkService = async (
   name: string,
-  repo: { ping(): Promise<void> },
+  repo: { healthRepository: DatabaseHealthRepository | RedisHealthRepository },
 ): Promise<ServiceStatus> => {
   const start = Date.now()
   try {
-    await repo.ping()
+    await repo.healthRepository.ping()
     return {
       latency_ms: Date.now() - start,
       status: "ok",
