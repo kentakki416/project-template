@@ -64,7 +64,7 @@ BullMQ の stalled 検出 / リトライ / ECS deploy 時の SIGKILL で **同�
 
 ### データウェアハウスを持たない環境
 
-`DATA_WAREHOUSE_TYPE=none` にすると `NoopDataWarehouse` が DI され、行動イベントの
+`DATA_WAREHOUSE_TYPE=none` にすると何も書き込まない実装が DI され、行動イベントの
 insert がスキップされる（ジョブは成功扱いで completed になる）。AWS では Terraform の
 `enable_data_warehouse = false` の環境（既定は dev / min）がこの設定になる。分析価値の無い環境の
 ために ClickHouse を持たないための逃げ道。

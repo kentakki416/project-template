@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net"
 import express from "express"
 import request from "supertest"
 
-import { LoggerFactory } from "@repo/logger"
+import { logger } from "@repo/logger"
 
 import { unhandledExceptionHandler } from "../../src/middleware/unhandled-exception-handler"
 
@@ -55,7 +55,7 @@ describe("unhandledExceptionHandler", () => {
     })
 
     it("レスポンスを送っている途中の例外は、ログに残して接続を切る", async () => {
-      const error = vi.spyOn(LoggerFactory.getLogger(), "error")
+      const error = vi.spyOn(logger, "error")
 
       await expect(request(buildApp()).get("/while-sending")).rejects.toThrow()
 
@@ -64,7 +64,7 @@ describe("unhandledExceptionHandler", () => {
     })
 
     it("レスポンスを送り終えた後の例外は、ログに残すだけで、同じ接続で次のリクエストも受ける", async () => {
-      const error = vi.spyOn(LoggerFactory.getLogger(), "error")
+      const error = vi.spyOn(logger, "error")
       const server = buildApp().listen(0)
       const agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
       let connectionCount = 0
