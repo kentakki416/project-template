@@ -13,6 +13,7 @@ Redis をバックエンドにしたジョブキュー。api / cron が積んだ
   - [失敗とリトライ](#失敗とリトライ)
   - [Redis との接続](#redis-との接続)
   - [ジョブが無くても Redis にアクセスし続ける](#ジョブが無くても-redis-にアクセスし続ける)
+  - [トレースとメトリクス](#トレースとメトリクス)
 - [差し替えられるようにしている](#差し替えられるようにしている)
 - [関連ドキュメント](#関連ドキュメント)
 
@@ -65,7 +66,7 @@ enqueue に `jobId` を渡すと、同じ `jobId` のジョブが Redis に残�
 
 ### 失敗とリトライ
 
-既定のジョブ設定は `packages/queue/src/bullmq-queue.ts` の `defaultJobOptions`。
+既定のジョブ設定は `packages/queue/src/bullmq/queue.ts` の `defaultJobOptions`。
 
 | 設定 | 値 | 意味 |
 | --- | --- | --- |
@@ -96,10 +97,42 @@ Worker はジョブを待つ間も、取り出しや stalled の検出のため�
 **コマンド数で課金される Redis（Upstash の Pay as You Go）では、ジョブが無くても費用が積み上がる。**
 min で worker を作るときは Upstash を Fixed プランにする。
 
+### トレースとメトリクス
+
+`@repo/queue` は、Queue と Worker に bullmq-otel を渡している。OTel の SDK を起動していない環境では何も記録しない（[`opentelemetry.md`](./opentelemetry.md)）。
+
+```mermaid
+sequenceDiagram
+    participant A as api
+    participant R as Redis
+    participant W as worker
+    A->>A: HTTP のリクエストの span
+    A->>R: ジョブを積む（span「add」。トレースの文脈をジョブに入れる）
+    R->>W: ジョブを取り出す
+    W->>W: ジョブに入った文脈を親にして、処理の span「process」を作る
+    W->>W: 処理の中の DB・ClickHouse の呼び出しは「process」の子になる
+```
+
+- **api のリクエストから worker の処理までが 1 本のトレースになる。** 積むときにトレースの文脈をジョブに入れ、worker はそれを親にして処理の span を作る
+- **失敗したジョブの処理の span は、状態を ERROR にしている。** BullMQ は span に例外を記録するだけで状態を変えないので、`startBullMQWorker` が ERROR にする。リトライされる失敗も ERROR になる
+- **deploy の入れ替わりの間も壊れない。** 計装の無い古い api が積んだジョブも、計装の無い古い worker が計装つきのジョブを処理するのも、そのまま動く。その間のトレースがつながらないだけ
+- worker は止まったジョブ（stalled）を探すたびに、queue ごとに 1 本のトレース（`moveStalledJobsToWait`）を作る。間隔は BullMQ の既定の 30 秒
+
+| メトリクス | 何を | 記録する側 |
+| --- | --- | --- |
+| `bullmq.jobs.added` | 積んだジョブの数 | 積む側（api など） |
+| `bullmq.jobs.completed` | 完了したジョブの数 | worker |
+| `bullmq.jobs.failed` | 最終的に失敗したジョブの数。リトライに回る失敗は数えない | worker |
+| `bullmq.jobs.delayed`・`bullmq.jobs.retried` | リトライに回ったジョブの数。間隔を空けるリトライ（[既定の設定](#失敗とリトライ)はこちら）は `delayed`、すぐやり直すリトライは `retried` に数える | worker |
+| `bullmq.job.duration` | 1 回の処理にかかった時間（ms） | worker |
+| `bullmq.queue.jobs` | queue の状態（waiting・active・delayed・failed など）ごとのジョブの数。滞留に気付くため | worker（`startJobCountsRecorder` が 30 秒ごとに Redis に問い合わせる） |
+
+どのメトリクスにも、queue の名前（`bullmq.queue.name`）が付く。
+
 ## 差し替えられるようにしている
 
 producer もジョブハンドラも `@repo/queue` の interface だけを知っていて、BullMQ に依存するのは
-`packages/queue/src/bullmq-queue.ts` と、Queue / Worker を作る各 app の生成箇所だけ（[`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)）。
+`packages/queue/src/bullmq/` と、Queue / Worker を作る各 app の生成箇所だけ（[`apps/worker/CLAUDE.md`](../../apps/worker/CLAUDE.md)）。
 SQS / Cloud Tasks / pg-boss などに移るときは、同じ interface の実装を足して生成箇所を差し替えれば、ジョブハンドラは変えずに済む。
 その実装でも、`jobId` による重複の防止と at-least-once の前提が同じになるかを確かめる。
 
