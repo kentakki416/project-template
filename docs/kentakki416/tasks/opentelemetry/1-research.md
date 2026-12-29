@@ -38,6 +38,8 @@
 > D2はイメージがついていないので一旦推奨案でOKだけど、clickstackにはログはエラーログとwarnログだけ送ろうと思っている
 > ログはwarnとerrorだけをotelに送信するけど、通常のログには全部出すよ
 
+> あとはサイドカーへの送信と、サイドカーからアプリケーションへの送信の設計
+
 > また、サイドカーにすることで切り替えを簡単にできるのはわかったけど、アプリにメトリクスを送る際に、一件ずつメトリクスを送るのか、それともある程度まとめて送るのかは誰が調整するの、アプリからサイドカー、サイドカーからclickstackと２つで考える必要があるよね？
 
 「それで」は、直前の回答で示した次の方針を指す（回答の要約）。
@@ -104,8 +106,11 @@
 | ECS の task definition | コンテナは 1 つだけ。cron の deploy（dev・prd・min）は `containerDefinitions[0]` の image を書き換える。api・worker の deploy は、コンテナ名を指定して image を書き換える | C21, C22 |
 | Lambda の env | deploy workflow が正本で、Secrets Manager の値に固定の値（`EVENT_TRACKER_TYPE`・`FLUSH_EVENTS_BEFORE_RESPONSE`）を足して設定する。Terraform は `environment` の変更を無視する | C10, C23 |
 | ECS の secret | `secret_keys` に列挙した Secrets Manager のキーを渡す。キーを足すときは、先に Secrets Manager に値が要る（無いとタスクが起動しない） | C24 |
+| ECS のタスクから外への通信（dev・prd） | タスクは private subnet にあり、NAT Gateway を通って外に出る。`ecs` の security group は、外向きの通信をすべて許している | C57 |
+| ECS のタスクから外への通信（min） | NAT Gateway は無い。タスクに public IP を付けて、直接外に出る。外向きの通信をすべて許している | C58 |
+| ECS の task definition の `network_mode` | `awsvpc`。同じタスクのコンテナは同じネットワークを使うので、`localhost` で互いに届く | C59 |
 
-<details><summary>コード（25 件）</summary>
+<details><summary>コード（28 件）</summary>
 
 | # | 場所 | 何をしているか |
 |---|---|---|
@@ -134,6 +139,9 @@
 | C23 | `.github/workflows/deploy-aws-min.yml:402`, `:429` | Lambda の env を組み立てて `update-function-configuration` する |
 | C24 | `infra/terraform/aws/env/dev/main.tf:586` | ECS に渡す secret のキーの一覧 |
 | C25 | `apps/api/src/index.ts:116` | api は `track-event` の Queue だけを作る |
+| C57 | `infra/terraform/aws/env/dev/main.tf:57`, `:153`、`infra/terraform/aws/env/prd/main.tf:60`, `:166` | NAT Gateway を作り、`ecs` の security group の外向きをすべて許す |
+| C58 | `infra/terraform/aws/env/min/main.tf:45`, `:64`, `:316` | NAT Gateway を作らず、`ecs` の外向きを許し、タスクに public IP を付ける |
+| C59 | `infra/terraform/aws/modules/ecs-workload/main.tf:24` | task definition の `network_mode = "awsvpc"` |
 
 </details>
 
@@ -168,6 +176,12 @@ flowchart LR
 | OpenTelemetry JS | 未導入 | traces・metrics・logs の 3 つとも API・SDK が stable。ただし `@opentelemetry/sdk-node` は experimental のパッケージ。保守するのは Node の Active・Maintenance LTS だけ | C32 |
 | OpenTelemetry JS の Node の条件 | 未導入 | 最新（`sdk-node` 0.303.0・`auto-instrumentations-node` 0.85.0・`instrumentation-pino` 0.73.0）は `node >=22.15.0`。Node 20 を許す `sdk-node` の最後は 0.223.0（2026-10-06）。`auto-instrumentations-node` は 0.74.0 まで Node 20 を許すことを確認 | C33 |
 | Node | 20（Docker の `node:20-slim`） | Node 20 は 2026-04 に EOL | — |
+| OTel JS の OTLP の exporter | 未導入 | 1 回の送信を待つのは `OTEL_EXPORTER_OTLP_TIMEOUT`（既定 10000 ms）まで。429・502・503・504 などの一時的な失敗は、その時間の中で最大 5 回まで（初回を含む）、1 秒から 5 秒の間隔で再送する。`Retry-After` があればそれに従う。再送の回数と間隔は変えられない | C52 |
+| OTel JS の診断のログ | 未導入 | `NodeSDK` は、`OTEL_LOG_LEVEL` が無いと診断のロガーを作らない。送信の失敗などの SDK の warn・error は、どこにも出ない | C52 |
+| ECS のコンテナの依存（`dependsOn`） | — | 起動の依存は、止めるときに逆になる。アプリが Collector に依存していれば、アプリが先に止まり、その後で Collector が止まる | C53 |
+| Collector の送信のキュー | — | 既定はメモリのキューで、Collector が止まると溜まっていた分は失われる。ディスクに置くキュー（`storage`）は、Collector が同じディスクで再起動したときに続きを送る仕組みで、止まるときに送り切るものではない | C50, C54 |
+| Collector の `otlphttp` exporter | — | 既定で gzip で圧縮して送る | C55 |
+| Collector の `memory_limiter` | — | `check_interval`（推奨 1 秒）ごとにメモリを測り、`limit_mib` を超えそうなら受け取りを断る。`spike_limit_mib` の既定は `limit_mib` の 20% | C56 |
 | OTel の設定（環境変数） | — | `OTEL_SDK_DISABLED`・`OTEL_EXPORTER_OTLP_ENDPOINT`・`OTEL_EXPORTER_OTLP_HEADERS`・`OTEL_SERVICE_NAME`・`OTEL_RESOURCE_ATTRIBUTES`・`OTEL_TRACES_SAMPLER`（既定 `parentbased_always_on`）・`OTEL_{TRACES,METRICS,LOGS}_EXPORTER`（`none` でその signal を止める）を SDK が読む | C34 |
 | `auto-instrumentations-node` | 未導入 | `node --require @opentelemetry/auto-instrumentations-node/register` で、アプリより先に読み込める。`OTEL_NODE_ENABLED_INSTRUMENTATIONS`・`OTEL_NODE_DISABLED_INSTRUMENTATIONS` で計装を絞れる | C35 |
 | Lambda（コンテナイメージ） | — | コンテナイメージの関数には layer を付けられない。extension はイメージの `/opt/extensions` に入れる（LWA と同じ入れ方） | C36 |
@@ -187,7 +201,7 @@ flowchart LR
 | ログの送るレベルの絞り方 | — | `instrumentation-winston` は `logSeverity` で OTel に送るレベルを絞れる。`instrumentation-pino` のドキュメントには、送るレベルを絞る設定が無い（`disableLogSending` だけ）。SDK 側では、`LogRecordProcessor` の `onEmit` が `severityNumber` を読めるので、自作の processor で捨てられる。`LoggerProvider` の `LoggerConfigurator`（`minimumSeverity`）でも絞れるが experimental で、severity が無いログは絞られない | C29, C44, C51 |
 | tsx の先読み | 4.21.0 | テストで確認: `tsx --require ./pre.ts main.ts` と `tsx watch --require ./pre.ts main.ts` では、`pre.ts` が同じプロセスで 2 回実行された（`main.ts` より前に 1 回、もう 1 回）。`tsx --import ./pre.ts main.ts` では 1 回だけで、`main.ts` より前だった。`node --require ./pre.js main.js`（JS）では 1 回だけで、`main.js` より前だった | テストで確認 |
 
-<details><summary>ドキュメント・パッケージ（26 件）</summary>
+<details><summary>ドキュメント・パッケージ（31 件）</summary>
 
 | # | 場所 | 何が書いてあるか |
 |---|---|---|
@@ -217,6 +231,11 @@ flowchart LR
 | C49 | https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/ | SDK のまとめて送る設定の環境変数と既定値 |
 | C50 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md、https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md | Collector の batch processor、exporter の sending_queue・retry_on_failure |
 | C51 | https://github.com/open-telemetry/opentelemetry-js/blob/main/packages/sdk-logs/README.md、https://github.com/open-telemetry/opentelemetry-js/blob/main/packages/sdk-logs/src/LogRecordProcessor.ts | `LogRecordProcessor` の interface、`LoggerConfigurator` の `minimumSeverity`、`BatchLogRecordProcessor` の既定値（1000 ms・512 件・2048 件） |
+| C52 | https://github.com/open-telemetry/opentelemetry-js/blob/main/experimental/packages/exporter-trace-otlp-proto/README.md、https://github.com/open-telemetry/opentelemetry-js/blob/main/experimental/packages/opentelemetry-sdk-node/README.md | OTLP の exporter の timeout と再送、`OTEL_LOG_LEVEL` |
+| C53 | https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters-managed-instances.html | `dependsOn` は止めるときに逆になる |
+| C54 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/queuebatchprocessor/README.md | メモリのキューは Collector が止まると失われる。`storage` で置くキュー |
+| C55 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/otlphttpexporter/README.md | `otlphttp` の既定の gzip |
+| C56 | https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md | `memory_limiter` の設定 |
 
 </details>
 
@@ -228,6 +247,7 @@ flowchart LR
 - **Cloudflare Workers がメトリクスを OTLP で出せるか。** 見たドキュメントにはトレースとログしか無かった
 - **HTTP のメトリクス（`http.server.request.duration`）に、Express のルート（`http.route`）が入るか。** 実装して ClickStack で見るまで確かめられない
 - **pino の log sending で OTel に送るログが、pino の `redact` を通った後のものか。** 実装してから、`password` を含むログを送って確かめる
+- **Collector が SIGTERM で止まるとき、メモリのキューに残った分を送り切ってから止まるか。** 見たドキュメントには、ディスクに置くキューを送り切らないことしか書いていなかった。送り先を決めて有効にするときに、送り先を止めた状態でタスクを止めて確かめる
 
 ## 質問
 

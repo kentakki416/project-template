@@ -106,6 +106,56 @@ flowchart LR
 - Collector では `batch` processor を使わず、exporter の `sending_queue` の `batch` で束ねる。同じ pipeline で両方を使うと Collector が警告を出す（1-research.md の Collector のまとめて送る設定）
 - ローカルは ClickStack の中の Collector が受けるので、2 段目は ClickStack の設定のまま
 
+### アプリ → Collector の送り方
+
+通信は「アプリ → Collector → 送り先」の一方向で、Collector からアプリへ送るものは無い。
+
+```mermaid
+sequenceDiagram
+    participant app as アプリ（SDK）
+    participant col as Collector（サイドカー）
+    participant dst as 送り先
+    Note over app: span・ログ・メトリクスをメモリに溜める
+    app->>col: OTLP（localhost:4318）。5 秒・1 秒・60 秒ごと
+    col-->>app: 受け取った（失敗なら一時的な失敗を返し、SDK が再送）
+    col->>dst: 束ねて送る（https・gzip）
+    Note over col,dst: 失敗したら 300 秒まで再送
+    Note over app,col: タスクを止めるとき
+    app->>app: SIGTERM（アプリが先）
+    app->>col: 残りを送り切る（5 秒まで）
+    col->>col: SIGTERM（アプリが止まった後）
+    col->>dst: 残りを送る（stopTimeout の 30 秒まで）
+```
+
+| 項目 | 決めたこと |
+|---|---|
+| 送り先の URL | `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`。SDK が signal ごとに `/v1/traces`・`/v1/metrics`・`/v1/logs` を足す。ローカルは ClickStack のコンテナの 4318 番に届く |
+| 形式 | OTLP の http/protobuf |
+| 暗号化・認証 | しない。同じタスクのコンテナは同じネットワークを使い（`awsvpc`）、Collector の receiver は `localhost:4318` だけで待つので、タスクの外からは届かない |
+| 圧縮 | 設定しない（`OTEL_EXPORTER_OTLP_COMPRESSION` を渡さない）。`localhost` なので、通信量よりアプリの CPU を節約する |
+| 1 回の送信の待ち時間と再送 | SDK の既定。1 回の送信を 10 秒まで待ち、その中で一時的な失敗を 5 回まで再送する（変えられない） |
+| Collector が起動していない・落ちている | 送信が失敗し、その分は捨てる。送信はリクエスト・ジョブとは別に動くので、アプリは止まらず遅れもしない（要件 7）。`dependsOn` の `START` はコンテナの起動までしか待たないので、起動の直後の送信は失敗しうるが、再送で吸収する |
+| Collector が受け取りを断る（`memory_limiter`） | 一時的な失敗として返り、SDK が再送する。再送しきれなければ捨てる |
+| 送信の失敗に気づく方法 | D10 |
+| 終了時 | `shutdownTelemetry` が 5 秒まで送り切りを待つ。ECS は `dependsOn` の逆の順に止めるので、アプリが先に止まり、アプリの最後の送信を Collector が受け取ってから Collector が止まる |
+
+### Collector → 送り先の送り方
+
+今回は送り先が無い（D6 の回答 c）ので、作るのはテンプレートの既定（`debug` exporter）だけ。送り先を決めたときの送り方を、ここで決めておく。
+
+| 項目 | 決めたこと |
+|---|---|
+| 経路 | dev・prd は private subnet から NAT Gateway を通ってインターネットへ、min はタスクの public IP から出る。どちらも `ecs` の security group が外向きを許しているので、ネットワークの設定は変えない |
+| 形式 | 送り先が OTLP を受けるなら `otlphttp`（https）。Datadog のように独自の受け口なら、contrib の専用の exporter |
+| 圧縮 | gzip（`otlphttp` の既定）。NAT Gateway は通った量で課金されるので、量を減らす |
+| 認証 | API キーを Secrets Manager に置き、ECS の `secrets` で Collector のコンテナの env にだけ渡し、設定の中で `${env:<変数名>}` で読む。アプリのコンテナには渡さない |
+| 束ね方 | exporter の `sending_queue` の `batch`（「まとめて送る設定」） |
+| 送り先が失敗したとき | `retry_on_failure` の既定（5 秒から 30 秒の間隔で、300 秒まで）で再送する。その間はメモリのキュー（既定 1000 リクエスト）に溜め、溢れた分は捨てる（`block_on_overflow: false`。アプリからの受け取りを止めない） |
+| メモリ | `memory_limiter` は `check_interval: 1s`、`limit_mib: 100`、`spike_limit_mib` は既定（20%）。超えそうなら受け取りを断る |
+| 終了時 | アプリが止まった後に SIGTERM を受け、ECS の `stopTimeout`（既定 30 秒）の中で止まる。キューに残った分を送り切ってから止まるかは未確認（1-research.md の未確認のこと）。送り先を有効にするときに確かめる |
+| キューをディスクに置くか | 置かない。Fargate のディスクはタスクと一緒に消え、次のタスクが続きを送れないため（「やらないこと」） |
+| Collector の送信の失敗に気づく方法 | Collector の stdout（CloudWatch Logs の `otel-collector` の stream）に失敗のログが出る。Collector 自身のメトリクスはどこにも送らない（「やらないこと」） |
+
 ### api → worker のトレース（BullMQ）
 
 `@repo/queue` の `BullMQJobQueue`（Queue）と `startBullMQWorker`（Worker）に、bullmq-otel の `BullMQOtel` を `telemetry` として渡す。
@@ -216,6 +266,7 @@ Fargate のタスクのメモリは今のまま（api は変数、worker・cron 
 |---|---|---|---|---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | api・worker・cron | なし（SDK を起動しない） | `http://localhost:4318` | Collector を有効にしたときだけ `http://localhost:4318`（module が足す） | なし |
 | `OTEL_SDK_DISABLED` | 同上 | `false` | なし | なし | なし |
+| `OTEL_LOG_LEVEL` | SDK | なし（SDK の warn・error をどこにも出さない） | `warn`（D10） | Collector を有効にしたときだけ `warn`（D10） | なし |
 | `TELEMETRY_LOG_LEVEL` | 同上（`@repo/otel` に渡す） | `warn` | なし（`warn`） | なし（`warn`） | なし |
 | `OTEL_RESOURCE_ATTRIBUTES` | SDK | なし | `deployment.environment.name=local` | Collector を有効にしたときだけ `deployment.environment.name=<環境>` | なし |
 | `OTEL_TRACES_SAMPLER`・`OTEL_TRACES_SAMPLER_ARG` | SDK | `parentbased_always_on`（SDK の既定） | なし（全件） | Collector を有効にしたときだけ `parentbased_traceidratio`・dev `1.0`／prd `0.1`（D7 の回答 b） | なし |
@@ -234,7 +285,7 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | 冪等性 | 対象外（送る観測のデータは重複・欠落してもよい。行動イベントの重複排除は今のまま） |
 | 同時実行 | キューの滞留は worker のタスクの台数分記録される（値は同じ） |
 | 権限 | Collector は `localhost` だけで待ち、外から受けない。api は外部から来た `traceparent` も受け入れるので、クライアントがサンプリングを強制できる。送り先の課金が問題になったら、Collector でのサンプリング（tail sampling）で抑える（「やらないこと」）。`pg` のパラメータの値・HTTP のヘッダは記録しない |
-| 失敗したとき | 送り先・Collector に送れなくても、リクエスト・ジョブ・タスクは失敗しない（OTel の exporter は失敗を呼び出し元に伝えない）。終了時の送り切りは 5 秒で打ち切り、ECS の停止の猶予を超えない |
+| 失敗したとき | 送り先・Collector に送れなくても、リクエスト・ジョブ・タスクは失敗しない（OTel の exporter は失敗を呼び出し元に伝えない）。送れなかった分は再送した後に捨てる（「アプリ → Collector の送り方」「Collector → 送り先の送り方」）。終了時の送り切りは 5 秒で打ち切り、ECS の停止の猶予を超えない |
 | 既存データの移行 | BullMQ 6: Redis に古い繰り返しジョブは無い（使っていない）ので移行しない。待っているジョブはそのまま v6 の worker が処理する |
 | ログと監視 | このタスクそのもの。stdout のログは今のまま CloudWatch Logs に出す |
 | リリースと戻し方 | 依存の更新（Node・BullMQ）は単独の PR にし、問題があればその PR を戻す。計装は env で切り替わる（`OTEL_EXPORTER_OTLP_ENDPOINT` を消すか `OTEL_SDK_DISABLED=true` で止まる）。Collector は `otel_collector.enabled = false` で外れる |
@@ -260,6 +311,8 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | `service.version`（イメージのタグ）を resource に入れる | deploy の workflow は image だけを差し替えていて、env を書き換えていない | どの版で起きたかを見分けたくなったとき |
 | ブラウザ・mobile の計装（RUM） | OTel のブラウザ・React Native の対応が server ほど揃っていない | フロントの遅さ・エラーを追いたくなったとき |
 | console・silent のロガーへの `trace_id` | console はローカル用、silent はテスト用 | なし |
+| Collector のキューをディスク（EFS）に置く | Fargate のディスクはタスクと一緒に消える。EFS を足すと費用と構成が増える | 送り先の障害で失うデータが問題になったとき |
+| Collector 自身のメトリクス（送信の失敗数・キューの長さ）を送る | 送り先が無い | 送り先を決めたとき（Collector の `service.telemetry` で送り先に送る） |
 
 <details><summary>真似る既存の実装（6 件）</summary>
 
@@ -409,5 +462,19 @@ ClickStack のローカル用のイメージは、1 GB の RAM と 1 コアを�
 | b | Collector で絞る（contrib の `filter` processor で severity が warn より下のものを捨てる） | Collector の設定だけで変えられる。送り先ごとに変えられる（例: ClickStack には warn 以上、別の送り先には全部） | ローカルはアプリから ClickStack に直接送るので絞られず、info も ClickStack に入る。アプリは全部のログを Collector に送る |
 
 > **推奨は a。** ローカルと AWS で ClickStack に入るログが同じになり、送る量も入口で減らせるため。送り先ごとに分けたくなったら、b を足せる。
+
+**回答**: a（2026-12-29。「基本はaで良さそう」）
+
+### D10 — アプリの SDK が送信に失敗したことを、どこに出すか
+
+`NodeSDK` は、`OTEL_LOG_LEVEL` が無いと SDK の warn・error をどこにも出さない（1-research.md の OTel JS の診断のログ）。Collector が落ちていても、アプリのログには何も出ない。Collector は `essential = false` なので、落ちたままタスクが動き続けうる。
+
+| | 選択肢 | メリット | デメリット |
+|---|---|---|---|
+| a | ECS（Collector を有効にしたとき）とローカルで `OTEL_LOG_LEVEL=warn` を渡し、SDK の warn・error を stdout・stderr（CloudWatch Logs）に出す **（推奨）** | Collector が落ちたことに、アプリのログで気づける。コードは要らない | Collector が落ちている間は、送るたびに（ログは 1 秒ごと）エラーが出続け、CloudWatch Logs の量が増える。SDK が出す形は JSON ではない |
+| b | 出さない（`NodeSDK` の既定） | ログが増えない | Collector が落ちても気づけず、送り先にデータが来ないことで気づくしかない |
+| c | `@repo/otel` が SDK の warn・error を `@repo/logger` に流す | ほかのログと同じ JSON の形になる | `@repo/logger` の warn・error は OTLP にも送るので、「送れなかった」というログを送ろうとしてまた失敗する、という繰り返しを避ける作りが要る |
+
+> **推奨は a。** 送れていないことに気づけない（b）より、ログが増える方がよい。Collector が落ちるのはまれで、落ちたらタスクを入れ替えれば止まる。
 
 **回答**:
