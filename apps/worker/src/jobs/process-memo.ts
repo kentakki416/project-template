@@ -3,7 +3,7 @@ import type { JobProcessor, ProcessMemoJobData } from "@repo/queue"
 
 import type { MemoRepository } from "../repository"
 
-export type ProcessMemoDeps = {
+export type ProcessMemoRepo = {
   memoRepository: MemoRepository
 }
 
@@ -12,10 +12,10 @@ export type ProcessMemoDeps = {
  * 読み取りしかしないので、再実行されても結果は変わらない
  */
 export const processMemo = (
-  deps: ProcessMemoDeps,
+  repo: ProcessMemoRepo,
 ): JobProcessor<ProcessMemoJobData> =>
   async (message) => {
-    const memo = await deps.memoRepository.findById(message.data.memoId)
+    const memo = await repo.memoRepository.findById(message.data.memoId)
     if (!memo) {
       logger.warn("processMemo: memo not found", {
         jobId: message.id,

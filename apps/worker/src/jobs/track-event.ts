@@ -3,7 +3,7 @@ import type { JobProcessor, TrackEventJobData } from "@repo/queue"
 
 import type { EventRepository } from "../repository"
 
-export type TrackEventDeps = {
+export type TrackEventRepo = {
   eventRepository: EventRepository
 }
 
@@ -11,7 +11,7 @@ export type TrackEventDeps = {
  * track-event のジョブの処理を作る。ジョブの行動イベントをまとめてデータウェアハウスに入れ、イベントが無ければ何もしない。入れるのに失敗したら throw する
  */
 export const trackEvent = (
-  deps: TrackEventDeps,
+  repo: TrackEventRepo,
 ): JobProcessor<TrackEventJobData> =>
   async (message) => {
     const { events } = message.data
@@ -21,7 +21,7 @@ export const trackEvent = (
      * 1 ジョブのイベントを 1 回の INSERT にまとめる（ClickHouse は小さな INSERT を大量に受けるとマージの負荷で遅くなる）。
      * 失敗を握りつぶすと BullMQ がジョブを成功として扱いリトライしないので、await して throw させる
      */
-    await deps.eventRepository.insertAll(events)
+    await repo.eventRepository.insertAll(events)
 
     logger.debug("trackEvent: inserted", {
       count: events.length,

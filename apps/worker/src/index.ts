@@ -50,16 +50,8 @@ const startWorkers = (): void => {
   const eventRepository = new DataWarehouseEventRepository(dataWarehouse)
 
   const consumers = [
-    startProcessMemoWorker({
-      concurrency: env.WORKER_CONCURRENCY,
-      memoRepository,
-      redis,
-    }),
-    startTrackEventWorker({
-      concurrency: env.WORKER_CONCURRENCY,
-      eventRepository,
-      redis,
-    }),
+    startProcessMemoWorker({ memoRepository }, { redis }, { concurrency: env.WORKER_CONCURRENCY }),
+    startTrackEventWorker({ eventRepository }, { redis }, { concurrency: env.WORKER_CONCURRENCY }),
   ]
 
   /**
