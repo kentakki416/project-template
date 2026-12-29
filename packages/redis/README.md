@@ -39,7 +39,7 @@ const redis = createRedisClient({
 ## 役割
 
 - `createRedisClient()` factory のみ export（パッケージ側では singleton を持たない）
-- 接続先の URL は env を読まずに引数で受け取る。env の検証は各 app の `src/env.ts` が持つ
+- 接続先の URL は env を読まずに引数で受け取る。env の検証は呼び出す app が行う
 - ioredis の型 (`Redis` / `RedisOptions`) を re-export し、利用側は本パッケージ経由で参照
 - 1 app で複数 Redis 接続が必要なケース（BullMQ / Pub/Sub）にも factory を複数回呼ぶだけで対応
 
