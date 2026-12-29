@@ -95,7 +95,7 @@ Collector は、トレースの span がそろうのを最大 30 秒待ってか
 
 ### 送り先に出す前に Collector でも値を伏せる
 
-Collector は、送り先に出す前に、span・ログ・メトリクスの属性とログの本文、span の status の message のうち、email・JWT・Bearer トークン・カード番号に当たる部分と、キーの名前に `password`・`token`・`secret`・`authorization`・`cookie` を含む属性の値を伏せる。URL のクエリ文字列で `@` が `%40` になった email も伏せる。外への HTTP の URL からは、クエリ文字列を消す。
+Collector は、送り先に出す前に、span・ログ・メトリクスの属性とログの本文、span の status の message のうち、email・JWT・Bearer トークン・カード番号に当たる部分と、キーの名前に `password`・`token`・`secret`・`authorization`・`cookie` を含む属性の値を伏せる。URL のクエリ文字列で `@` が `%40` になった email も伏せる。ログの属性の入れ子（ロガーの metadata のオブジェクト・配列）は、`user.email`・`issues.0.message` のような平らな属性にしてから伏せるので、送り先でもこの形で見える。外への HTTP の URL からは、クエリ文字列を消す。
 計装が作る値（span のイベントに残る例外のメッセージ・外への HTTP の URL など）のように、ロガーを通らない値にも効く。Collector を通らないローカル（ClickStack に直接送る）と stdout のログには効かない。
 
 カード番号は、Collector の正規表現では Luhn の検査ができないので、主なブランドの先頭の数字と桁数で見分ける。16 桁などの数字の ID を伏せることがあるが、観測のデータが読みにくくなるだけで、何も壊れない。

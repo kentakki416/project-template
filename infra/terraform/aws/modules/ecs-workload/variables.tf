@@ -184,7 +184,7 @@ variable "bake_time_in_minutes" {
 #      secrets で渡す。テンプレートの中では、templatefile が展開しないよう $${env:<変数名>} と書いて読む。
 #      secret の ARN は ecs-cluster の secret_arns_readable に足す
 #   3. env の otel_collector の enabled を true にし、traces_sampling_percentage を送り先の課金に合わせて見直す
-#      タスクの memory を、Collector が使う約 150 MiB を足して見直す (worker・cron は 512 MB)
+#      タスクの memory を、Collector が使う約 150 MiB を足して見直す (api・worker・cron とも今は 512 MB。cpu が 256 なら次は 1024 MB)
 #   4. terraform apply の後、cron の次の実行より前に deploy を流す。Terraform が作る task definition のイメージは :latest
 #      (deploy は push しない) で、cron の Scheduler は family の最新の revision で起動するため。
 #      api・worker のサービスは task definition の変更を無視するので、Collector つきで動くのは次の deploy から

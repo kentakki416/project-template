@@ -55,6 +55,12 @@ processors:
       - 'replace_pattern(span.status.message, ${jsonencode(pattern)}, "****")'
 %{ endfor ~}
 
+  # ログの属性の入れ子（ロガーの metadata のオブジェクト・配列）は redaction が中を見ないので、平らにしてから伏せる
+  transform/flatten-log-attributes:
+    error_mode: ignore
+    log_statements:
+      - flatten(log.attributes)
+
   redaction:
     allow_all_keys: true
     blocked_key_patterns:
@@ -85,5 +91,5 @@ service:
       exporters: [debug]
     logs:
       receivers: [otlp]
-      processors: [memory_limiter, redaction]
+      processors: [memory_limiter, transform/flatten-log-attributes, redaction]
       exporters: [debug]
