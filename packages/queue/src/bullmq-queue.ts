@@ -46,7 +46,7 @@ export class BullMQJobQueue<T> implements JobQueue<T> {
    */
   public async enqueue(data: T, options?: EnqueueOptions): Promise<void> {
     /**
-     * BullMQ 5.x の `Queue.add` は jobName / data を discriminated union で絞る
+     * BullMQ の `Queue.add` は jobName / data を discriminated union で絞る
      * 高度な generic (`ExtractNameType<T,...>` / `ExtractDataType<T,...>`) を
      * 要求するが、ここでは generic な `T` をそのまま受ける queue 抽象越しなので
      * 型推論が決まらない。`never` キャストで通す（実行時挙動は変わらない）。
@@ -100,7 +100,7 @@ const isTerminalJobFailure = (params: {
 /**
  * queueName のジョブを processor で処理する BullMQ の Worker を起動し、止めるための JobConsumer を返す。
  * Worker の error・ジョブの失敗（終局は error、リトライされるものは warn）・完了をログに出す。
- * 渡す Redis は `maxRetriesPerRequest: null` が必須（BullMQ 5.x の要件）
+ * 渡す Redis は `maxRetriesPerRequest: null` が必須（BullMQ の要件）
  */
 export const startBullMQWorker = <T>(
   redis: Redis,
