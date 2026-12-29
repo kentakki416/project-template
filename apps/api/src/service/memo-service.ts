@@ -68,7 +68,7 @@ export const createMemo = async (
   repo: MemoRepo,
   deps: EventDeps
 ): Promise<Result<Memo>> => {
-  logger.debug("MemoService: Creating memo", { title: data.title })
+  logger.debug("MemoService: Creating memo")
   const memo = await repo.memoRepository.create(data)
   logger.debug("MemoService: Memo created", { id: memo.id })
 

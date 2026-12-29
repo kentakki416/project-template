@@ -33,6 +33,20 @@ export type TokenGenerators = {
 export const REFRESH_TTL_SECONDS = 60 * 60 * 24 * 7
 
 /**
+ * access token と refresh token を発行し、refresh token の jti を持ち主の ID と有効期限（REFRESH_TTL_SECONDS）付きで保存して、2 つの token を返す
+ */
+export const issueTokens = async (
+  userId: number,
+  repo: { refreshTokenRepository: RefreshTokenRepository },
+  deps: { tokenGenerators: TokenGenerators },
+): Promise<{ accessToken: string; refreshToken: string }> => {
+  const accessToken = deps.tokenGenerators.generateAccessToken(userId)
+  const { jti, token: refreshToken } = deps.tokenGenerators.generateRefreshToken(userId)
+  await repo.refreshTokenRepository.save(jti, userId, REFRESH_TTL_SECONDS)
+  return { accessToken, refreshToken }
+}
+
+/**
  * Google の認可の code でユーザーを認証し、access token・refresh token を発行して返す。Google のアカウントが未登録なら、
  * ユーザーとログイン方法（`auth_accounts` テーブルの行）を 1 つのトランザクションで作り、isNewUser を true にする。
  * ログインできたら、行動イベント `user_logged_in` を送出する
@@ -45,9 +59,6 @@ export const authenticateWithGoogle = async (
   logger.info("AuthService: Starting Google authentication")
 
   const googleUser: GoogleUserInfo = await deps.googleAuthClient.getUserInfo(input.code, input.redirectUri)
-  /**
-   * email (PII) はログに残さず、突合に必要な googleId のみ出力する。
-   */
   logger.debug("AuthService: Retrieved Google user info", {
     googleId: googleUser.id,
   })
@@ -88,9 +99,11 @@ export const authenticateWithGoogle = async (
     logger.info("AuthService: New user created", { userId: user.id })
   }
 
-  const accessToken = deps.tokenGenerators.generateAccessToken(user.id)
-  const { jti, token: refreshToken } = deps.tokenGenerators.generateRefreshToken(user.id)
-  await repo.refreshTokenRepository.save(jti, user.id, REFRESH_TTL_SECONDS)
+  const { accessToken, refreshToken } = await issueTokens(
+    user.id,
+    { refreshTokenRepository: repo.refreshTokenRepository },
+    { tokenGenerators: deps.tokenGenerators },
+  )
 
   logger.debug("AuthService: Tokens issued", { userId: user.id })
 
@@ -121,20 +134,18 @@ export const loginAsDevUser = async (
   },
   tokenGenerators: TokenGenerators
 ): Promise<Result<LoginAsDevUserSuccess>> => {
-  /**
-   * dev-login は dev 専用（seed 済みテストユーザー）だが、email を既定の info
-   * レベルには残さず debug に下げる。
-   */
-  logger.debug("AuthService: dev-login attempt", { email: input.email })
+  logger.debug("AuthService: dev-login attempt")
 
   const user = await repo.userRepository.findByEmail(input.email)
   if (!user) {
     return err(notFoundError("Dev user not found"))
   }
 
-  const accessToken = tokenGenerators.generateAccessToken(user.id)
-  const { jti, token: refreshToken } = tokenGenerators.generateRefreshToken(user.id)
-  await repo.refreshTokenRepository.save(jti, user.id, REFRESH_TTL_SECONDS)
+  const { accessToken, refreshToken } = await issueTokens(
+    user.id,
+    { refreshTokenRepository: repo.refreshTokenRepository },
+    { tokenGenerators },
+  )
 
   logger.info("AuthService: dev-login success", { userId: user.id })
 
@@ -172,9 +183,7 @@ export const refreshTokens = async (
 
   await repo.refreshTokenRepository.delete(payload.jti)
 
-  const accessToken = generators.generateAccessToken(userId)
-  const { jti, token: refreshToken } = generators.generateRefreshToken(userId)
-  await repo.refreshTokenRepository.save(jti, userId, REFRESH_TTL_SECONDS)
+  const { accessToken, refreshToken } = await issueTokens(userId, repo, { tokenGenerators: generators })
 
   logger.debug("AuthService: Tokens rotated", { userId })
 
