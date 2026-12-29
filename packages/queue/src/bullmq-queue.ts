@@ -215,7 +215,7 @@ export const startBullMQWorker = <T>(
  */
 export const startJobCountsRecorder = (
   redis: Redis,
-  options: { intervalMs: number, queueNames: string[] },
+  options: { intervalMs: number, queueNames: readonly string[] },
 ): JobCountsRecorder => {
   const queues = options.queueNames.map((queueName) => {
     const queue = new Queue(queueName, {

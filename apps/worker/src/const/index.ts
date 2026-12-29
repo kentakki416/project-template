@@ -1,0 +1,5 @@
+import { PROCESS_MEMO_QUEUE_NAME, TRACK_EVENT_QUEUE_NAME } from "@repo/queue"
+
+export const JOB_COUNTS_RECORD_INTERVAL_MS = 30_000
+
+export const QUEUE_NAMES: readonly string[] = [PROCESS_MEMO_QUEUE_NAME, TRACK_EVENT_QUEUE_NAME]
