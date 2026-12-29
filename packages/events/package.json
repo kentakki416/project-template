@@ -14,13 +14,11 @@
     "test:ci": "vitest run"
   },
   "dependencies": {
-    "@opentelemetry/api": "^1.10.0",
     "@repo/domain": "workspace:^",
     "@repo/logger": "workspace:^",
     "@repo/queue": "workspace:^"
   },
   "devDependencies": {
-    "@opentelemetry/sdk-metrics": "^3.2.0",
     "@repo/eslint-config": "workspace:^",
     "@repo/typescript-config": "workspace:^",
     "@types/node": "^24.10.1",

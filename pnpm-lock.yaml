@@ -722,9 +722,6 @@ importers:
 
   packages/events:
     dependencies:
-      '@opentelemetry/api':
-        specifier: ^1.10.0
-        version: 1.10.0
       '@repo/domain':
         specifier: workspace:^
         version: link:../../domain/core
@@ -735,9 +732,6 @@ importers:
         specifier: workspace:^
         version: link:../queue
     devDependencies:
-      '@opentelemetry/sdk-metrics':
-        specifier: ^3.2.0
-        version: 3.2.0(@opentelemetry/api@1.10.0)
       '@repo/eslint-config':
         specifier: workspace:^
         version: link:../eslint-config

@@ -1,6 +1,6 @@
 # @repo/events
 
-ユーザー行動イベントの **送出抽象** を提供する共通パッケージ。送出の入力の型（`TrackEventInput`）と `EventTracker` interface を定義し（イベント名の集合 `EVENT_NAMES` と型 `EventName` は `@repo/domain`）、実装として Queue 経由の `QueueEventTracker`、イベントを捨てる `NoopEventTracker`（worker を動かさない環境用。api の `EVENT_TRACKER_TYPE=none`）、ほかの tracker を包んで送出したイベントを数える `MeteredEventTracker`、テスト用の `FakeEventTracker` を持つ。
+ユーザー行動イベントの **送出抽象** を提供する共通パッケージ。送出の入力の型（`TrackEventInput`）と `EventTracker` interface を定義し（イベント名の集合 `EVENT_NAMES` と型 `EventName` は `@repo/domain`）、実装として Queue 経由の `QueueEventTracker`、イベントを捨てる `NoopEventTracker`（worker を動かさない環境用。api の `EVENT_TRACKER_TYPE=none`）、テスト用の `FakeEventTracker` を持つ。
 
 書き込み先（ClickHouse）は knows しない。それは `@repo/data-warehouse` と `apps/worker` の責務。
 
@@ -34,9 +34,6 @@ export interface EventTracker {
 
 > 💡 **なぜ interface を挟むのか**
 > service 層を transport から切り離すため。現状は Queue 経由だが、「アプリケーションログに吐いてログ基盤で ClickHouse に流す」方式へ切り替えても **service 層は無変更**で済む。
-
-> 💡 **業務の数は、送出した行動イベントを数えて出す**
-> ログイン数・メモの作成数のような業務の操作の回数は、`MeteredEventTracker` が送出したイベントをイベント名・送り元ごとに数え、OTel のメトリクス（`app.events.tracked`）にする。service に数えるための呼び出しを足さず、数える名前の正本を `EVENT_NAMES` の 1 か所にするため。OTel に出すのは数だけで、イベントそのものは出さない。
 
 ## 役割
 
@@ -89,8 +86,6 @@ export const deleteMemo = async (id: number, repo: MemoRepo, deps: EventDeps) =>
 ```
 
 テストでは `FakeEventTracker` を DI して `inputs` を検証する。
-
-app では、使う tracker（`QueueEventTracker` か `NoopEventTracker`）を `MeteredEventTracker` で包んで service に渡す。
 
 ## 関連
 
