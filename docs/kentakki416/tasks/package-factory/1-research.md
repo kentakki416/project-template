@@ -6,7 +6,7 @@
 ## 要件
 
 1. events は、package の factory（`createEventTracker`）が config の `type`（`queue`・`none`）で実装を選ぶ。api は env の値を渡して呼ぶだけにする
-2. queue は、積む側の factory（`createJobQueue`）と処理する側の factory（名前は仮に `startJobConsumer`）を持ち、どちらも config を `type` で分ける。api・worker は実装（BullMQ）の名前を書かない
+2. queue は、積む側の factory（`createJobQueue`）と処理する側の factory（名前は仮に `startJobConsumer`）を持ち、どちらも config を `type` で分ける。api・worker は実装の class・関数を直接使わない（config の `type` に実装の種類を書くのは、data-warehouse と同じくよい）
 3. queue のジョブの数の記録（`startJobCountsRecorder`。BullMQ だけのもの）の扱いを決める
 4. data-warehouse・storage・events・logger は実装の class を export しない。redis は `IoRedis` を export しない
 5. 4 を受けて、api のテストで events の fake と logger をどう使うかを決める
@@ -255,7 +255,7 @@ issue #162「packages の factory の形を data-warehouse に揃える（events
 - a. #164 の merge を待ってから、main から切る
 - b. #164 と並べて進め、後から merge する方が conflict を直す
 
-**回答**:
+**回答**: a（2026-12-29）
 
 ### R2. package の CLI（db の migrate・drizzle.config・seed・create-admin、data-warehouse の clickhouse/migrate）は、これまでどおり env を読んでよいか
 
@@ -265,4 +265,4 @@ issue #162「packages の factory の形を data-warehouse に揃える（events
 - b. CLI も、決まった 1 か所（data-warehouse の `env.ts` のように Zod で検証するファイル）でだけ env を読み、そこから factory に渡す
 - c. CLI も含めて、package の中では env を一切読まない
 
-**回答**:
+**回答**: こだわりは無い。実装が綺麗で統一できる方で（2026-12-29）。→ b で進める。data-warehouse の CLI がすでに Zod の `env.ts` 1 か所で env を読んでいて、db の CLI をそれに揃えると、app と CLI のどの入口も「Zod で検証する `env.ts` 1 か所でだけ env を読む」形になるため
