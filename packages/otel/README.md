@@ -42,7 +42,7 @@ startTelemetry({
 | ローカル（`pnpm dev`・cron の task のスクリプト） | `tsx watch --import ./src/instrumentation.ts src/index.ts` |
 | コンテナ（Dockerfile の runner） | `ENV NODE_OPTIONS="--require /app/dist/instrumentation.js"`。ECS の `command` で CMD を差し替えて別の task を動かしても効くように、CMD ではなく `NODE_OPTIONS` に置く |
 
-プロセスを終える前（`process.exit` の直前）に `await shutdownTelemetry()` を呼ぶ。溜めたトレース・ログ・メトリクスを送り切ってから SDK を止める。待つのは 5 秒までで、reject しない。何度呼んでも SDK を止めるのは 1 回だけ。待つのを打ち切っても送っている途中の要求は残り、それが終わるまでプロセスは終わらないので、`process.exit` を呼ばずに終わる処理でも、呼んだ後に `process.exit` で終える。
+プロセスを終える前（`process.exit` の直前）に `await shutdownTelemetry()` を呼ぶ。溜めたトレース・ログ・メトリクスを送り切ってから SDK を止める。待つのは 5 秒までで、過ぎたら送り切れていなくても返り、reject しない。何度呼んでも SDK を止めるのは 1 回だけ。送っている途中の要求は止めないので、そのままではその要求が終わるまでプロセスが残る。`process.exit` を呼ばずに終わる処理でも、呼んだ後に `process.exit` で終える（送り切れなかった分は失われる）。
 
 ## 設定（env）
 
