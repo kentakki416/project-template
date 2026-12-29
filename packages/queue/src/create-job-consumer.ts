@@ -1,6 +1,6 @@
 import { startBullMQWorker } from "./bullmq/queue"
-import type { QueueConnection } from "./queue-connection"
-import type { JobConsumer, StartWorkerOptions } from "./types"
+import type { JobConsumer, StartWorkerOptions } from "./types/job-consumer"
+import type { QueueConnection } from "./types/queue-connection"
 
 export type JobConsumerConfig<T> = StartWorkerOptions<T> & QueueConnection
 

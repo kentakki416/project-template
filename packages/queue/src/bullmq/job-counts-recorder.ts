@@ -4,7 +4,7 @@ import { convertErrorToMessage } from "@repo/errors"
 import { logger } from "@repo/logger"
 import type { Redis } from "@repo/redis"
 
-import type { JobCountsRecorder, JobCountsRecorderOptions } from "../types"
+import type { JobCountsRecorder, JobCountsRecorderOptions } from "../types/job-counts-recorder"
 
 import { createBullMQTelemetry } from "./telemetry"
 

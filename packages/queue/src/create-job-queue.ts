@@ -1,6 +1,6 @@
 import { BullMQJobQueue } from "./bullmq/queue"
-import type { QueueConnection } from "./queue-connection"
-import type { JobQueue } from "./types"
+import type { JobQueue } from "./types/job-queue"
+import type { QueueConnection } from "./types/queue-connection"
 
 export type JobQueueConfig = QueueConnection & {
   queueName: string

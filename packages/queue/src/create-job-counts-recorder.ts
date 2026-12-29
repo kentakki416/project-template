@@ -1,6 +1,6 @@
 import { startJobCountsRecorder } from "./bullmq/job-counts-recorder"
-import type { QueueConnection } from "./queue-connection"
-import type { JobCountsRecorder, JobCountsRecorderOptions } from "./types"
+import type { JobCountsRecorder, JobCountsRecorderOptions } from "./types/job-counts-recorder"
+import type { QueueConnection } from "./types/queue-connection"
 
 export type JobCountsRecorderConfig = JobCountsRecorderOptions & QueueConnection
 
