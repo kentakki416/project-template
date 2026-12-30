@@ -21,7 +21,7 @@ interface CalendarEvent extends EventInput {
 }
 
 /**
- * 予定を画面の中でだけ持つデモのカレンダー（FullCalendar）。日付を選ぶと予定の追加の、予定を押すと編集のダイアログを開く
+ * 予定を画面の中でだけ持つデモのカレンダー（FullCalendar）。日付を選ぶか「Add Event +」を押すと追加のダイアログを、予定を押すと編集のダイアログを開く
  */
 export default function Calendar() {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(
