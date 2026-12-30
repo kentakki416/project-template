@@ -13,9 +13,6 @@ import {
   UserCircleIcon,
 } from "@/icons"
 
-/**
- * デモを消すときは、このファイルと AppSidebar の import を消す
- */
 export const demoNavSection: NavSection = {
   items: [
     {

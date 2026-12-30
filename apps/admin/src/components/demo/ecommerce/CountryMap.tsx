@@ -5,9 +5,7 @@ import React from "react"
 const VectorMap = dynamic(
   async () => {
     const vectorMapModule = await import("@react-jvectormap/core")
-    /**
-     * jvectormap は jQuery の $.isArray を使うが、同梱の jQuery の代用には無いので足す
-     */
+    // jvectormap は jQuery の $.isArray を使うが、jQuery 4 で無くなったので Array.isArray を足す
     const jvectormapWindow = window as unknown as { jvm?: { $?: Record<string, unknown> } }
     if (jvectormapWindow.jvm?.$ && !jvectormapWindow.jvm.$.isArray) {
       jvectormapWindow.jvm.$.isArray = Array.isArray
@@ -54,9 +52,6 @@ export default function CountryMap({ mapColor }: CountryMapProps) {
             fill: "#465FFF",
             r: 4,
           },
-          /**
-           * CSS のプロパティの厳密な型検査を通すための型アサーション
-           */
         } as MarkerStyle
       }
       markersSelectable={true}
