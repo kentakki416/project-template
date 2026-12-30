@@ -88,7 +88,7 @@ const commonRules = {
   "@typescript-eslint/promise-function-async": "warn",
 
   /**
-   * 本体の `no-return-await` は deprecated なので、Promise かを型で見分けるこのルールを使う。既定の `in-try-catch` は、try ブロックと finally のある catch の中では await を求め、それ以外の `return await` を報告する
+   * 本体の `no-return-await` は deprecated なので、Promise かを型で見分けるこのルールを使う
    */
   "@typescript-eslint/return-await": "error",
 

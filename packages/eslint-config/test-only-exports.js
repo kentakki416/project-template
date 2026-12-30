@@ -1,5 +1,5 @@
-// テスト以外のファイルで `forTesting`（テストからだけ使う export）を import・re-export・プロパティ参照したら error にする flat config。
-// `export * from "./x"` で re-export したものは見つけられない
+// テスト以外のファイルで `forTesting`（テストからだけ使う export）を使ったら error にする flat config。
+// `export * from "./x"` の文そのものは報告できない
 
 const FOR_TESTING_NAME = "forTesting"
 
@@ -20,11 +20,11 @@ const TEST_FILE_PATTERNS = [
 const getName = (node) => (node.type === "Identifier" ? node.name : node.value)
 
 /**
- * forTesting の re-export・import・プロパティ参照を報告するルール。no-restricted-syntax・no-restricted-imports は app ごとの設定と上書きし合うので、専用のルールにしている
+ * forTesting を使った箇所を報告するルール。no-restricted-syntax・no-restricted-imports は app ごとの設定と上書きし合うので、専用のルールにしている
  */
 const noForTestingImport = {
   /**
-   * re-export・import・プロパティ参照のうち、forTesting を使う箇所を報告するリスナを返す
+   * forTesting の re-export・import・プロパティ参照を報告するリスナを返す
    */
   create: (context) => {
     /**

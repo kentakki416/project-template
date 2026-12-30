@@ -1,8 +1,5 @@
 // `src/` のうち repository 層の外（service・controller など）から、`@repo/db` の Drizzle のテーブル定義と演算子を import させない flat config
 
-/**
- * `src/` のうち repository 層の外から import してよい `@repo/db` の export
- */
 const ALLOWED_DB_IMPORT_NAMES = [
   // app の起動の処理で client を作る factory と、その config の型
   "createDrizzleClient",
@@ -14,9 +11,6 @@ const ALLOWED_DB_IMPORT_NAMES = [
 const RESTRICTED_IMPORT_MESSAGE =
   "Drizzle のテーブル定義は repository 層の内側に閉じる。業務ロジックでは @repo/domain の型を使う"
 
-/**
- * `@repo/db` の型・テーブル定義を直接扱ってよい層
- */
 const DB_TYPE_ALLOWED_FILES = ["src/repository/**/*.ts"]
 
 module.exports = [

@@ -1,8 +1,5 @@
 // フロント（Next.js・Expo）が import してよい `@repo/*` を `@repo/api-schema` だけにする flat config
 
-/**
- * フロントから import してよい `@repo/*` の package
- */
 const ALLOWED_REPO_PACKAGES = ["@repo/api-schema"]
 
 const RESTRICTED_IMPORT_MESSAGE =
