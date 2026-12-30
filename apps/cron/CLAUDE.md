@@ -24,7 +24,7 @@ pnpm test              # Vitest（DB client を mock するので DB 不要）
 - **`lib/`**（任意）: 業務に依らない、env も DB も知らない小さな補助の純関数のみ。業務の判定と計算は `@repo/domain` に置く（ルートの `CLAUDE.md` の「置き場所の決め方」）
 - **`client/<service>/`**（任意）: 外部 API クライアント。env を直接 import せずコンストラクタ DI
 
-Repository の interface は api / worker と共有しない（理由は [README](./README.md#役割の分け方)）。業務が決める形の型は `@repo/domain` で共有する。
+Repository の interface は api / worker と共有しない（理由はルートの `CLAUDE.md` の「置き場所の決め方」）。業務が決める形の型は `@repo/domain` で共有する。
 
 ## 中断は失敗として扱う
 

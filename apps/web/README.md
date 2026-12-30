@@ -94,7 +94,7 @@ API のリクエスト・レスポンスの型は、ローカルで定義せず 
 - 例外は 2 つだけ:
   - **Zustand セレクタ**（`useCartStore` 等のドメイン状態）→ store と同居させ `features/{feature}/{feature}.store.ts`
   - **SWR/TanStack を包む client-fetch フック**（`useNotifications` 等のドメイン API 依存）→ `features/{feature}/{feature}.hooks.ts`
-- サーバーデータは Zustand や自作フックに溜めない（→ Server Component / SWR。「データフェッチ戦略」を参照）。例外として、画面ごとに作る store（コンポーネントが `useState` で作り、Context で渡すもの）の初期値に、Server Component で取ったデータを渡すのはよい。モジュールに置く store には渡さない。
+- サーバーデータは Zustand や自作フックに溜めない（→ Server Component / SWR。「データフェッチ戦略」を参照）。例外として、画面ごとに作る store（コンポーネントが `useState` で作り、Context で渡すもの）には、Server Component で取ったデータを初期値に渡し、その画面で Route Handler から取り直した結果を入れてよい。画面を離れると store ごと消え、ほかの画面に古いデータが残らないため。モジュールに置く store には溜めない。
 
 ## データフェッチ戦略
 

@@ -107,7 +107,7 @@ export type MemoSummary = Pick<Memo, "id" | "title">
 | 値の集合を表す定数（例: `MEMBERSHIP_TIERS`） | ❌ logger / env / I/O / 外部通信 |
 | | ❌ Node 専用 API（`fs` / `Buffer` など） |
 
-**Repository interface を置いてはいけない。** 必要な操作は app ごとに異なる（api は CRUD 5 メソッド / cron は `deleteOlderThan` のみ / worker は `findById` のみ）ため、共有 interface を作ると不要なメソッドが各 app に漏れ出す。interface は各 app の `src/repository/` に残す（app の間で共通の処理の扱いは、ルートの `CLAUDE.md` の「置き場所の決め方」）。
+**Repository interface を置いてはいけない。** interface は各 app の `src/repository/` に置く（理由はルートの `CLAUDE.md` の「置き場所の決め方」）。
 
 **依存ゼロを保つ。** `dependencies` は空のまま維持する。型・定数・純粋関数だけなので runtime 依存は不要で、これが「api / cron / worker のどこからでも安全に import できる」根拠になる。
 

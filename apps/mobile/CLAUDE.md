@@ -15,7 +15,7 @@ pnpm ios          # iOS で起動
 - ファイルベースルーティング: `src/app/` ディレクトリ
 - ナビゲーション: React Navigation（bottom tabs）
 - テーマ: `@react-navigation/native`
-- 型・スキーマは `@repo/api-schema` から import（**ローカル独自定義は禁止**：API 側の変更に追従できず型不整合バグが発生するため）
+- 型・スキーマは `@repo/api-schema` から import し、**ローカルで定義しない**（理由は [README](./README.md#api型の利用ルール)）
 
 ## 環境変数
 
