@@ -77,13 +77,13 @@ enqueue に `jobId` を渡すと、同じ `jobId` のジョブが Redis に残�
 
 - **ハンドラは失敗を throw する。** catch して握りつぶすと BullMQ は成功とみなし、リトライされない
 - リトライしても直らない失敗は `UnrecoverableError` を投げる。回数の上限を待たずに失敗が確定する
-- ログは、まだリトライされる失敗を `warn`、もうリトライされない失敗（終局）を `error` に分けている。アラートを終局だけに絞るため
+- ログは、まだリトライされる失敗を `warn`、もうリトライされない失敗を `error` に分けている。アラートをもうリトライされない失敗だけに絞るため
 
-終局かの判定（`isTerminalJobFailure`）に条件が 2 つあるのは、試行回数だけでは判定できないため。
+もうリトライされない失敗かの判定（`isTerminalJobFailure`）に条件が 2 つあるのは、試行回数だけでは判定できないため。
 
 | 条件 | 理由 |
 | --- | --- |
-| `attemptsMade >= maxAttempts` | `attemptsMade` は `failed` イベントの発火時点で**既に加算済み**（1 オリジン）。`JobProcessor` に渡る値は初回 0 なので混同しないこと |
+| `attemptsMade >= maxAttempts` | `failed` イベントの `attemptsMade` は、失敗した回を数えた後の値（初回の失敗で 1）。`JobProcessor` に渡る値は初回の実行で 0 なので、混同しないこと |
 | `error instanceof UnrecoverableError` | BullMQ はこれを `attempts` の上限を待たず即 failed set に移すため、回数で見ると初回失敗を「リトライされる」と誤判定する |
 
 ### Redis との接続

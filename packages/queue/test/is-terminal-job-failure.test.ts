@@ -6,7 +6,7 @@ const { isTerminalJobFailure } = forTesting
 
 describe("isTerminalJobFailure", () => {
   describe("正常系", () => {
-    it("試行を使い切っていなければ終局ではない", () => {
+    it("試行が残っていれば false", () => {
       const result = isTerminalJobFailure({
         attemptsMade: 1,
         error: new Error("transient"),
@@ -16,7 +16,7 @@ describe("isTerminalJobFailure", () => {
       expect(result).toBe(false)
     })
 
-    it("試行を使い切ったら終局", () => {
+    it("試行を使い切ったら true", () => {
       const result = isTerminalJobFailure({
         attemptsMade: 3,
         error: new Error("transient"),
@@ -26,7 +26,7 @@ describe("isTerminalJobFailure", () => {
       expect(result).toBe(true)
     })
 
-    it("UnrecoverableError は初回失敗でも終局", () => {
+    it("UnrecoverableError なら初回の失敗でも true", () => {
       const result = isTerminalJobFailure({
         attemptsMade: 1,
         error: new UnrecoverableError("cannot recover"),
@@ -38,7 +38,7 @@ describe("isTerminalJobFailure", () => {
   })
 
   describe("境界値", () => {
-    it("最終試行の 1 つ前は終局ではない", () => {
+    it("最後の試行の 1 つ前の失敗なら false", () => {
       const result = isTerminalJobFailure({
         attemptsMade: 2,
         error: new Error("transient"),
@@ -48,7 +48,7 @@ describe("isTerminalJobFailure", () => {
       expect(result).toBe(false)
     })
 
-    it("attempts が 1 なら初回失敗が終局", () => {
+    it("attempts が 1 なら初回の失敗で true", () => {
       const result = isTerminalJobFailure({
         attemptsMade: 1,
         error: new Error("transient"),
@@ -58,10 +58,8 @@ describe("isTerminalJobFailure", () => {
       expect(result).toBe(true)
     })
 
-    /**
-     * job が取れず attemptsMade が 0 に落ちるケースでも終局扱いにしない
-     */
-    it("attemptsMade が 0 なら終局ではない", () => {
+    // failed イベントで job が取れないと、attemptsMade は 0 になる
+    it("attemptsMade が 0 なら false", () => {
       const result = isTerminalJobFailure({
         attemptsMade: 0,
         error: new Error("transient"),
