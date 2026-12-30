@@ -21,6 +21,8 @@ export class ClickHouseDataWarehouse implements DataWarehouse {
     this._client = createClient({
       clickhouse_settings: {
         async_insert: 1,
+        // `basic` だと、末尾に `Z` や時差の付いた時刻（toISOString の文字列など）を読めずに INSERT が失敗する
+        date_time_input_format: "best_effort",
         // 確定を待たないと、ClickHouse で書き込みに失敗しても insertAll が成功で返る
         wait_for_async_insert: 1,
       },
