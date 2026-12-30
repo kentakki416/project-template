@@ -33,7 +33,6 @@ export class PinoLogger implements ILogger {
         },
         timestamp: pino.stdTimeFunctions.isoTime,
       },
-      // test で pino-pretty を使うと、起動する worker thread で vitest のプロセスが exit しなくなるため、development だけで使う
       env === NODE_ENV.DEV
         ? pino.transport({
           options: {

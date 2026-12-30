@@ -24,7 +24,7 @@ const REDACT_KEYS_LOWER = new Set<string>(
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}/g
 
 /**
- * 英数字の並びの途中からは始めない（始めると、`eyJ` を繰り返す長い文字列で、開始位置ごとに末尾まで読み直して遅くなる）。
+ * JWT に使う文字（英数字・`_`・`-`）の並びの途中からは始めない（始めると、`eyJ` を繰り返す長い文字列で、開始位置ごとに末尾まで読み直して遅くなる）。
  * URL エンコードした文字列（`token%3DeyJ…`）の JWT も伏せるため、`%` と 16 進 2 桁の後からは始める
  */
 const JWT_PATTERN = /(?:(?<![A-Za-z0-9_-])|(?<=%[0-9A-Fa-f]{2}))eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g
@@ -143,7 +143,7 @@ export const buildPinoRedactPaths = (): string[] =>
 
 /**
  * 配列・オブジェクトの中までたどり、機密キー（REDACT_KEYS。大文字小文字を区別しない）の値を `[REDACTED]` に、文字列の中の email・JWT などを
- * 伏せた写しを返す。ancestors（たどっている途中のオブジェクト）へ戻る参照は `[Circular]` にする
+ * 伏せた写しを返す。Error は message と stack だけを写し、ancestors（たどっている途中のオブジェクト）へ戻る参照は `[Circular]` にする
  */
 const redactValue = (value: unknown, ancestors: Set<object>): unknown => {
   if (typeof value === "string") {
