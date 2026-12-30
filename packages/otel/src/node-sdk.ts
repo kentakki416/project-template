@@ -67,6 +67,7 @@ const createResource = (serviceVersion: string | undefined): Resource => {
       hostDetector,
       osDetector,
       awsEcsDetector,
+      // 後ろの detector の値が優先されるので、OTEL_RESOURCE_ATTRIBUTES の値を使うように最後に置く
       resourceAttributesEnvDetector,
     ],
   })
