@@ -68,11 +68,12 @@ logger・storage・data-warehouse・events・errors・otel の `src/` の型と�
 ルートの `CLAUDE.md` の「packages/ の決まり」の 6 の後:
 
 ```markdown
-7. `src/` の型と定数は、次のものを `types/`・`const/` に置き、1 つのファイルでしか使わないものは、そのファイルに書く。どちらも 1 トピック 1 ファイルにし（logger なら `types/logger.ts`）、`index.ts` は置かない（`domain/core` と同じ）。置くものが無い package には作らない。理由は [`packages/README.md`](packages/README.md)
-   - `types/`：interface と、package の外に export する型。package の中の 2 つ以上のファイルで使う型。`const/` の定数から作る型。interface の名前に `I` を付けない
-   - `const/`：package の外に export する定数。package の中の 2 つ以上のファイルで使う定数。enum 的な定数（取りうる値を並べたもの）
-   - factory の config の型（`StorageConfig` など）は factory のファイルに、config に含める実装ごとの config（`ClickHouseConfig`）はその実装のファイルに置く
-   - package が正本を持つ定義（queue のジョブの定義・db のテーブルの定義）は、定数・型・関数をまとめて専用のディレクトリに置く。redis・db がライブラリの client から作る型（`DrizzleClient` など）は client のファイルに置く
+7. `src/` の型と定数は、次のように置く。理由は [`packages/README.md`](packages/README.md)
+   - `types/` に置く型：interface と、package の外に export する型。package の中の 2 つ以上のファイルで使う型。`const/` の定数から作る型。interface の名前に `I` を付けない
+   - `const/` に置く定数：package の外に export する定数。package の中の 2 つ以上のファイルで使う定数。enum 的な定数（取りうる値を並べ、そこから型を作るもの。型を作らない値の並び〈logger の伏せるキーの一覧など〉は含めない）
+   - 上の 2 つに当たっても `types/`・`const/` に置かないもの：factory の config の型（`StorageConfig` など）は factory のファイルに、config に含める実装ごとの config（`ClickHouseConfig`）はその実装のファイルに置く。package が正本を持つ定義（queue のジョブの定義・db のテーブルの定義）は、定数・型・関数をまとめて専用のディレクトリに置く。redis・db がライブラリの client から作る型（`DrizzleClient` など）は client のファイルに置く
+   - どれにも当たらないもの（1 つのファイルでしか使わず、export もしない型・定数）は、使うファイルに書く
+   - `types/`・`const/` は 1 トピック 1 ファイルにし、ファイル名は interface かトピックの名前を kebab-case にする（`EventTracker` なら `types/event-tracker.ts`、logger の定数なら `const/logger.ts`）。`index.ts` は置かない（`domain/core` と同じ）。置くものが無い package には作らない
 ```
 
 `packages/README.md` の「設計思想」の「factory で作らせる」の後:
