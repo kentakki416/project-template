@@ -67,7 +67,7 @@ const isTerminalJobFailure = (params: {
 
 /**
  * queueName のジョブを processor で処理する BullMQ の Worker を起動し、止めるための JobConsumer を返す。
- * processor が throw したら処理の span をエラーにし、Worker の error・ジョブの失敗（もうリトライされない失敗は error、まだリトライされる失敗は warn）・完了をログに出す
+ * ジョブを積んだときのトレースを親にして処理の span を作り、processor が throw したらその span をエラーにし、Worker の error・ジョブの失敗（もうリトライされない失敗は error、まだリトライされる失敗は warn）・完了をログに出す
  */
 export const startBullMQWorker = <T>(
   redis: Redis,
@@ -83,7 +83,7 @@ export const startBullMQWorker = <T>(
           id: job.id ?? "",
         })
       } catch (err) {
-        // BullMQ は span に例外を記録するだけで状態を ERROR にしないので、エラーのトレースとして数えられ、エラーを残す間引きで捨てられないよう ERROR にする。
+        // ERROR にしないと、エラーのトレースとして数えられず、エラーのトレースを残す間引きでも捨てられる（BullMQ は span に例外を記録するだけで、状態を変えない）。
         // メッセージは BullMQ が記録する例外に入っているので、状態には付けない
         trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR })
         throw err
