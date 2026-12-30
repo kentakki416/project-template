@@ -16,9 +16,7 @@ const NODE_BUILTIN_PATHS = builtinModules.filter((name) => !name.startsWith("_")
  * no-restricted-imports の patterns に入れる、`@repo/*` のうち allowedRepoPackages 以外の import を禁じる設定を作る
  */
 const buildRepoPackagePattern = (allowedRepoPackages) => ({
-  /**
-   * 禁止リストではなく許可リストにしている。`packages/` に package を足したときに、ここを直さなくても制限の対象になるようにするため
-   */
+  // `packages/` に package を足したときに直さなくても制限の対象になるよう、禁止リストではなく許可リストにしている
   group: ["@repo/*", ...allowedRepoPackages.map((name) => `!${name}`)],
   message: "domain/ は packages/（外部サービスにつなぐもの・業務に依らない道具）と app に依存しない。domain/ の中でも、package ごとに許可したものだけを import する",
 })

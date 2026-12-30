@@ -1,23 +1,9 @@
 /**
- * フロント（Next.js / Expo）が import してよい `@repo/*` パッケージを制限する
- * flat config フラグメント
- *
- * 目的: server 専用パッケージが client bundle に混入するのを防ぐ。
- * これらの app は DB を直接触らず必ず Express API を経由する設計なので、
- * 共有すべき契約は `@repo/api-schema` だけになる。
+ * フロント（Next.js・Expo）が import してよい `@repo/*` を `@repo/api-schema` だけにする flat config。server 専用の package が client のバンドルに入らないようにする
  */
 
 /**
- * フロントから import してよい `@repo/*` パッケージ。
- *
- * **禁止リストではなく許可リストにしている理由**: `packages/` に新しいパッケージを
- * 追加したときに、この設定を触らなくても自動的に制限対象になるようにするため
- * （fail-closed）。禁止リストだと追加を忘れた瞬間に保護が外れる。
- *
- * `@repo/domain` を含めていないのは意図的。domain 型は `createdAt: Date` だが
- * API のワイヤーフォーマットは `created_at: string` なので、API 境界の外側にいる
- * フロントが使うべき型は `@repo/api-schema` 側になる。
- * `@repo/errors` の `Result<T>` / `ApiError` も service 層のパターンで、フロントは使わない。
+ * フロントから import してよい `@repo/*`（package を足しても直さずに済む許可リスト）。`@repo/domain` は日時を `Date` で持ち API の形（文字列）と違い、`@repo/errors` は service 層で使うものなので入れない
  */
 const ALLOWED_REPO_PACKAGES = ["@repo/api-schema"]
 
