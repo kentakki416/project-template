@@ -6,7 +6,9 @@ import rateLimit from "express-rate-limit"
  */
 export const apiRateLimiter = rateLimit({
   legacyHeaders: false,
-  // 画面が複数の API を並べて呼んでも超えず、機械的な連打は止める値
+  /**
+   * 画面が複数の API を並べて呼んでも超えず、機械的な連打は止める値
+   */
   limit: 300,
   message: { error: "Too many requests", status_code: 429 },
   standardHeaders: "draft-7",

@@ -76,6 +76,9 @@ const databaseHealthRepository = new DrizzleDatabaseHealthRepository(db)
 const redisHealthRepository = new IoRedisHealthRepository(redis)
 const refreshTokenRepository = new IoRedisRefreshTokenRepository(redis)
 const adminRepository = new DrizzleAdminRepository(db)
+/**
+ * 一般ユーザーと同じ Redis に置くので、keyPrefix を分けて jti が混ざらないようにする
+ */
 const adminRefreshTokenRepository = new IoRedisRefreshTokenRepository(redis, "admin_refresh_token")
 
 const googleOAuthClient = new GoogleOAuthClient(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET)
