@@ -34,6 +34,7 @@
 | `domain/api-schema/CLAUDE.md` | 変更 | 「コメントルール」の節を消す。enum のコード例のコメントを消す |
 | `apps/cron/CLAUDE.md` | 変更 | 「コメント」の項目を消す。「関数とコメント」を「関数」にする |
 | `README.md` | 変更 | 「コーディング規約」の文から「コメント・」を外す |
+| `domain/api-schema/README.md` | 変更 | `CLAUDE.md` を指す案内から「コメントの形・」を外す（セルフレビューで足した） |
 
 <details><summary>コード例</summary>
 
