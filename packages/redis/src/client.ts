@@ -4,13 +4,13 @@ export type RedisClientConfig = {
   url: string
   options?: RedisOptions
   /**
-   * 接続のエラーを受け取る関数。省略すると console.error に出す
+   * client が emit する `error`（接続のエラーなど）を受け取る関数。省略すると console.error に出す
    */
   onError?: (error: Error) => void
 }
 
 /**
- * config の URL と options で Redis への新しい接続を作り、接続のエラーを onError に渡すリスナを登録する。呼ぶたびに別の接続を作る
+ * config の URL と options で、呼ぶたびに Redis への新しい接続を作り、`error` を onError に渡すリスナを登録する
  */
 export const createRedisClient = (config: RedisClientConfig): Redis => {
   const client = new Redis(config.url, config.options ?? {})
