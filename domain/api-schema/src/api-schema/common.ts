@@ -1,13 +1,7 @@
 import { z } from "zod"
 
-// ========================================================
 // 共通: エラーレスポンス
-// ========================================================
 
-/**
- * エラーレスポンススキーマ（全エンドポイント共通）
- * `{ error: "...", status_code: 400 }`
- */
 export const errorResponseSchema = z.object({
   error: z.string(),
   status_code: z.number(),
@@ -15,27 +9,16 @@ export const errorResponseSchema = z.object({
 
 export type ErrorResponse = z.infer<typeof errorResponseSchema>
 
-// ========================================================
 // 共通: 成功メッセージレスポンス
-// ========================================================
 
-/**
- * メッセージのみを返す成功レスポンススキーマ
- */
 export const messageResponseSchema = z.object({
   message: z.string(),
 })
 
 export type MessageResponse = z.infer<typeof messageResponseSchema>
 
-// ========================================================
 // 共通: カーソルベースページネーション
-// ========================================================
 
-/**
- * カーソルベースページネーションのクエリ文字列スキーマ
- * `?cursor=10&limit=20`
- */
 export const cursorPaginationQueryStringSchema = z.object({
   cursor: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).default(20),
@@ -43,9 +26,6 @@ export const cursorPaginationQueryStringSchema = z.object({
 
 export type CursorPaginationQueryString = z.infer<typeof cursorPaginationQueryStringSchema>
 
-/**
- * カーソルベースページネーションのレスポンスメタ部
- */
 export const cursorPaginationMetaSchema = z.object({
   has_more: z.boolean(),
   next_cursor: z.number().nullable(),
@@ -55,9 +35,6 @@ export type CursorPaginationMeta = z.infer<typeof cursorPaginationMetaSchema>
 
 /**
  * 要素のスキーマから、カーソルで次のページを取る一覧のレスポンスのスキーマ（data・has_more・next_cursor）を作る
- *
- * @example
- * const getStreamListResponseSchema = paginatedResponseSchema(streamSchema)
  */
 export const paginatedResponseSchema = <ItemSchema extends z.ZodTypeAny>(itemSchema: ItemSchema) =>
   z.object({

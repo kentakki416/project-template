@@ -39,13 +39,13 @@ import { createMemoRequestSchema, createMemoResponseSchema } from "@repo/api-sch
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 
 async execute(req: Request, res: Response) {
-  /** リクエスト body を検証（戻り値は createMemoRequest 型に確定） */
+  // リクエスト body を検証（戻り値は CreateMemoRequest 型に確定）
   const data = parseRequest(createMemoRequestSchema, req.body)
 
   const result = await service.memo.createMemo(/* ... */)
   if (!result.ok) return sendError(req, res, result.error)
 
-  /** レスポンスも返却前に検証する */
+  // レスポンスも返却前に検証する
   const response = parseResponse(createMemoResponseSchema, { /* ... */ })
   return res.status(201).json(response)
 }
@@ -58,17 +58,17 @@ API のレスポンスは `.parse()` してから使う（ローカル独自定�
 admin は `/api/admin/` の下を呼び、`admin/` のスキーマで parse する（web の `/api/user` は admin の token を受け付けない）。
 
 ```typescript
-/** web の features/*.api.ts: apiClient の戻り値を parse する */
+// web の features/*.api.ts: apiClient の戻り値を parse する
 import { GetUserResponse, getUserResponseSchema } from "@repo/api-schema"
 const raw = await apiClient.get("/api/user")
 const user: GetUserResponse = getUserResponseSchema.parse(raw)
 
-/** admin の features/*.api.ts */
+// admin の features/*.api.ts
 import { GetAdminMeResponse, getAdminMeResponseSchema } from "@repo/api-schema"
 const raw = await apiClient.get("/api/admin/me")
 const admin: GetAdminMeResponse = getAdminMeResponseSchema.parse(raw)
 
-/** apiClient を通さずに api を呼ぶ Route Handler（OAuth の callback など）も parse する。admin は adminAuthGoogleResponseSchema */
+// apiClient を通さずに api を呼ぶ Route Handler（OAuth の callback など）も parse する。admin は adminAuthGoogleResponseSchema
 import { authGoogleResponseSchema } from "@repo/api-schema"
 const json = authGoogleResponseSchema.parse(await apiRes.json())
 ```
