@@ -83,6 +83,7 @@ module.exports = defineConfig([
     },
   },
   {
-    ignores: ["dist/*"],
+    // app-example は tsconfig.json で型検査から外しているので、lint からも外す
+    ignores: ["app-example/*", "dist/*"],
   },
 ])
