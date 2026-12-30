@@ -3,6 +3,7 @@ import express from "express"
 import helmet from "helmet"
 
 import { createDrizzleClient } from "@repo/db"
+import { convertThrownValueToError } from "@repo/errors"
 import { createEventTracker } from "@repo/events"
 import { logger } from "@repo/logger"
 import { shutdownTelemetry } from "@repo/otel"
@@ -261,12 +262,16 @@ const exitOnFatalError = (message: string, uncaughtValue: unknown): void => {
   // ログの書き込みが例外を起こす壊れ方だと、ログを出すたびに次の例外が来て、送り切るのを待つ間ずっと止まらないので、2 回目からはログも出さない
   if (isExitingOnFatalError) return
   isExitingOnFatalError = true
-  logger.error(message, uncaughtValue instanceof Error ? uncaughtValue : new Error(String(uncaughtValue)))
-  // 送り切るのを待つ間に、壊れているかもしれない状態でリクエストを処理しないように、接続も切る。
-  // close だけでは、keep-alive の接続で来る次のリクエストを受けてしまう
-  server.close()
-  server.closeAllConnections()
-  void shutdownTelemetry().then(() => process.exit(1))
+  // ログを出すところで投げても、2 回目として捨てられて終えられなくならないよう、終える処理は finally に置く
+  try {
+    logger.error(message, convertThrownValueToError(uncaughtValue))
+  } finally {
+    // 送り切るのを待つ間に、壊れているかもしれない状態でリクエストを処理しないように、接続も切る。
+    // close だけでは、keep-alive の接続で来る次のリクエストを受けてしまう
+    server.close()
+    server.closeAllConnections()
+    void shutdownTelemetry().then(() => process.exit(1))
+  }
 }
 
 // setTimeout やイベントのコールバックの中など、unhandledExceptionHandler に届かない場所で投げられ、どこでも catch されなかった例外が来る

@@ -9,7 +9,9 @@
     "clean": "rm -rf dist",
     "dev": "tsc --watch",
     "lint": "eslint 'src/**/*.ts'",
-    "lint:fix": "eslint 'src/**/*.ts' --fix"
+    "lint:fix": "eslint 'src/**/*.ts' --fix",
+    "test": "vitest run",
+    "test:ci": "vitest run"
   },
   "dependencies": {},
   "devDependencies": {
@@ -17,6 +19,7 @@
     "@repo/typescript-config": "workspace:^",
     "@types/node": "^24.10.1",
     "eslint": "^9.39.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.5"
   }
 }

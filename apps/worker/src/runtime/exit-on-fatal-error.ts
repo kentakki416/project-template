@@ -1,3 +1,4 @@
+import { convertThrownValueToError } from "@repo/errors"
 import { logger } from "@repo/logger"
 import { shutdownTelemetry } from "@repo/otel"
 import type { JobConsumer } from "@repo/queue"
@@ -15,11 +16,14 @@ export const setupExitOnFatalError = (deps: { consumers: JobConsumer[] }): void 
   const exitOnFatalError = (message: string, uncaughtValue: unknown): void => {
     if (isExiting) return
     isExiting = true
-    logger.error(message, uncaughtValue instanceof Error ? uncaughtValue : new Error(String(uncaughtValue)))
     process.exitCode = 1
-    // 壊れているかもしれない状態でジョブを続けないよう、処理中のジョブは待たない
-    void Promise.allSettled(deps.consumers.map(async (consumer) => consumer.close()))
-    void shutdownTelemetry().then(() => process.exit())
+    try {
+      logger.error(message, convertThrownValueToError(uncaughtValue))
+    } finally {
+      // 壊れているかもしれない状態でジョブを続けないよう、処理中のジョブは待たない
+      void Promise.allSettled(deps.consumers.map(async (consumer) => consumer.close()))
+      void shutdownTelemetry().then(() => process.exit())
+    }
   }
   process.on("uncaughtException", (error) => exitOnFatalError("Uncaught exception", error))
   process.on("unhandledRejection", (reason) => exitOnFatalError("Unhandled rejection", reason))

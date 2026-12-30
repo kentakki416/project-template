@@ -63,5 +63,6 @@ const memo = result.value
 
 - `convertErrorToMessage(error)`: メッセージだけを返す
 - `describeError(error)`: `エラーの種類: メッセージ` の形で返す（種類で失敗を見分けたいとき）
+- `convertThrownValueToError(thrownValue)`: logger の `error` に渡せる Error にする。String にすると投げる値でも投げないので、`uncaughtException`・`unhandledRejection` を受けて終える処理のように、ここで投げると終えられなくなる場所で使う
 
 api での返し方（Controller が `sendError` を通して返す・try/catch を書かない）は [`apps/api/CLAUDE.md`](../../apps/api/CLAUDE.md) の「エラーハンドリング」。

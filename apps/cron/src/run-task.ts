@@ -1,4 +1,5 @@
 import { createDrizzleClient, type DrizzleClient } from "@repo/db"
+import { convertThrownValueToError } from "@repo/errors"
 import { logger } from "@repo/logger"
 import { shutdownTelemetry } from "@repo/otel"
 
@@ -70,9 +71,12 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
   const exitOnFatalError = (message: string, uncaughtValue: unknown): void => {
     if (isExitingOnFatalError) return
     isExitingOnFatalError = true
-    logger.error(message, uncaughtValue instanceof Error ? uncaughtValue : new Error(String(uncaughtValue)))
     process.exitCode = 1
-    void shutdownTelemetry().then(() => process.exit())
+    try {
+      logger.error(message, convertThrownValueToError(uncaughtValue))
+    } finally {
+      void shutdownTelemetry().then(() => process.exit())
+    }
   }
   process.on("uncaughtException", (error) => exitOnFatalError(`${name} uncaught exception`, error))
   process.on("unhandledRejection", (reason) => exitOnFatalError(`${name} unhandled rejection`, reason))
