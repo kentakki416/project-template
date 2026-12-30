@@ -15,9 +15,7 @@ const { createInstrumentations, createResource } = forTesting
  */
 const createDisabledInstrumentations = () => {
   const instrumentations = createInstrumentations()
-  /**
-   * 作った時点で計装が有効になり、このファイルで後から読み込むモジュールにも掛かるので、すぐ止める
-   */
+  // 作った時点で計装が有効になり、このファイルで後から読み込むモジュールにも掛かるので、すぐ止める
   instrumentations.forEach((instrumentation) => instrumentation.disable())
   return instrumentations
 }
@@ -35,9 +33,7 @@ describe("createInstrumentations", () => {
   })
 
   it("トレースが止められている間（SDK が送る間）の HTTP の呼び出しだけを、http と undici の計装から外す", () => {
-    /**
-     * context.with で渡したコンテキストを context.active() で読めるように、SDK と同じ AsyncLocalStorage のコンテキストの管理を登録する
-     */
+    // context.with で渡したコンテキストを context.active() で読めるように、SDK と同じ AsyncLocalStorage のコンテキストの管理を登録する
     context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
     try {
       const instrumentations = createDisabledInstrumentations()

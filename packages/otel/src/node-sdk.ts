@@ -47,9 +47,7 @@ const isTracingSuppressedInActiveContext = (): boolean => isTracingSuppressed(co
 const createInstrumentations = () => [
   new ExpressInstrumentation(),
   new HttpInstrumentation({
-    /**
-     * http・undici の計装は、トレースが止められている間の呼び出しでも、span を作らないだけで外への HTTP の時間のメトリクスには数える
-     */
+    // http・undici の計装は、トレースが止められている間の呼び出しでも、span を作らないだけで外への HTTP の時間のメトリクスには数える
     ignoreOutgoingRequestHook: isTracingSuppressedInActiveContext,
   }),
   new IORedisInstrumentation({
@@ -63,9 +61,7 @@ const createInstrumentations = () => [
   new PinoInstrumentation(),
   new RuntimeNodeInstrumentation(),
   new UndiciInstrumentation({
-    /**
-     * 今の OTLP の exporter は http で送るが、fetch で送るように変わっても、SDK の送信を数えないようにする
-     */
+    // 今の OTLP の exporter は http で送るが、fetch で送るように変わっても、SDK の送信を数えないようにする
     ignoreRequestHook: isTracingSuppressedInActiveContext,
   }),
   new WinstonInstrumentation(),
