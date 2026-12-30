@@ -86,7 +86,7 @@ export const verifyViewsMatchCdcTables = (cdcTables: string[], viewTables: strin
  * pg_cdc を参照する migration を検査し、問題の一覧を返す（問題が無ければ空）。SQL のコメントと `DROP TABLE IF EXISTS pg_cdc.<table>` の参照は数えない
  */
 export const verifyMigrationsDoNotReferenceCdc = (migrations: MigrationDefinition[]): string[] =>
-  // CDC の無い環境と ClickPipe の初回の取り込みの前には pg_cdc が無く、参照する migration が失敗して deploy-worker まで止まるので、流す前に止める
+  // CDC の無い環境と ClickPipe の初回の取り込みの前には pg_cdc が無く、参照する migration が失敗するので、流す前に止める
   migrations
     .filter(({ sql }) => CDC_REFERENCE.test(sql.replace(SQL_COMMENT, "").replace(ALLOWED_CDC_STATEMENT, "")))
     .map(({ fileName }) => `migration must not reference ${CDC_DATABASE} (except DROP TABLE IF EXISTS ${CDC_DATABASE}.<table>): ${fileName}`)

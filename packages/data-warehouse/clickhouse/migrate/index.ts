@@ -31,7 +31,7 @@ const closeClient = async (client: ClickHouseClient): Promise<void> => {
 
 /**
  * 定義ファイルを検査してから、ClickHouse に版管理する migration を適用し、CDC があれば view を作り直す。
- * ローカルでは先に、migration を流す database があるかを確かめ、CDC を作り直すか、前に作った CDC が残っていれば警告する
+ * ローカルでは先に migration を流す database があるかを確かめ、materialized_postgresql なら CDC を作り直し、none なら前に作った CDC が残っていれば警告する
  */
 const migrateClickHouse = async (): Promise<void> => {
   const [migrations, cdcTables, views] = await Promise.all([

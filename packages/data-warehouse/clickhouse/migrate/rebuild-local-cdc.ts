@@ -40,6 +40,7 @@ export const rebuildLocalCdc = async (client: ClickHouseClient, params: LocalCdc
       ENGINE = MaterializedPostgreSQL('${host}', '${database}', '${user}', '${password}')
       SETTINGS materialized_postgresql_tables_list = '${params.tables.join(",")}'`,
   })
+  // CREATE DATABASE はすぐに返り、テーブルは後から非同期に現れるので、全部現れるまで待つ
   await waitForCdcTables(client, params.tables, params.timeoutMs)
 }
 
@@ -64,7 +65,7 @@ const findCdcEngineFull = async (client: ClickHouseClient): Promise<string | und
 }
 
 /**
- * 既にある pg_cdc が、このプロジェクトの Postgres を取り込むものか確かめる。違えば何もせずに止める（throw する）。pg_cdc が無ければ何もしない
+ * 既にある pg_cdc が、このプロジェクトの Postgres を取り込むものか確かめ、違えば throw する。pg_cdc が無ければ何もしない
  */
 export const verifyExistingCdcDatabaseIsOwn = async (
   client: ClickHouseClient,
@@ -86,7 +87,6 @@ export const verifyExistingCdcDatabaseIsOwn = async (
  */
 const waitForCdcTables = async (client: ClickHouseClient, tables: string[], timeoutMs: number): Promise<void> => {
   const deadline = Date.now() + timeoutMs
-  // CREATE DATABASE はすぐに返り、テーブルは後から非同期に現れる
   for (;;) {
     const existingTables = await findExistingTables(client, CDC_DATABASE, tables)
     const missingTables = tables.filter((table) => !existingTables.includes(table))

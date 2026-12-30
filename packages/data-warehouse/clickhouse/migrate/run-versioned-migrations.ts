@@ -9,7 +9,7 @@ type VersionedMigrationParams = {
 }
 
 /**
- * 未適用の migration を clickhouse-migrations の CLI（子プロセス）で適用する。database が無ければ作る（ENGINE は指定しない）。
+ * 未適用の migration を clickhouse-migrations の CLI（子プロセス）で適用し、database が無ければ作る（ENGINE は指定しない）。
  * CLI が 0 以外で終わったら reject する
  */
 export const runVersionedMigrations = async (params: VersionedMigrationParams): Promise<void> =>

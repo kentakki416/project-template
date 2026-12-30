@@ -20,11 +20,11 @@ const readUrlProtocol = (value: string): string | undefined => {
 const envSchema = z
   .object({
     /**
-     * CDC の実装。view の定義に埋める値と、ローカルの CDC を作り直すかを決め、none なら view を作らない。
-     * ローカルも既定は none にする。取り込むテーブルが変わらない間、MaterializedPostgreSQL は replication slot を進めず、WAL とシステムカタログの古い行を残し続けるため（docs/tech-stack/clickhouse/cdc.md）
+     * CDC の実装。view の定義に埋める値と、ローカルの CDC を作り直すかを決め、none なら view を作らない
      */
     DATA_WAREHOUSE_CDC: z
       .enum(["materialized_postgresql", "clickpipes", "none"])
+      // 取り込むテーブルが変わらない間、MaterializedPostgreSQL は replication slot を進めず、止まった slot が Postgres に WAL とシステムカタログの古い行を残し続けるので、ローカルも既定は none にする（docs/tech-stack/clickhouse/cdc.md）
       .default("none"),
     /**
      * migration と view を置く database。clickhouse-migrations が CREATE DATABASE に埋め込むため、識別子に限る
@@ -34,10 +34,13 @@ const envSchema = z
     DATA_WAREHOUSE_URL: z.string().url().default("http://localhost:8124"),
     DATA_WAREHOUSE_USER: z.string().default("default"),
     /**
-     * ローカルの MaterializedPostgreSQL が ClickHouse のコンテナからつなぐ Postgres で、ホストは docker compose のサービス名にする。CDC を作るときと、前に作った pg_cdc がこのプロジェクトのものかを見分けるときに使う
+     * ローカルの MaterializedPostgreSQL がつなぐ Postgres の DB。CDC を作るときと、前に作った pg_cdc がこのプロジェクトのものかを見分けるときに使う
      * TODO: DB 名は docker-compose.yaml の POSTGRES_DB と合わせてプロジェクト名に変更
      */
     LOCAL_CDC_POSTGRES_DATABASE: z.string().default("project-template_dev"),
+    /**
+     * ローカルの MaterializedPostgreSQL がつなぐ Postgres のホスト。ClickHouse のコンテナから見た接続先なので、docker compose のサービス名にする
+     */
     LOCAL_CDC_POSTGRES_HOST: z.string().default("postgres:5432"),
     LOCAL_CDC_POSTGRES_PASSWORD: z.string().default("password"),
     LOCAL_CDC_POSTGRES_USER: z.string().default("postgres"),

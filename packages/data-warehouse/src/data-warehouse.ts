@@ -1,5 +1,5 @@
 /**
- * 分析用のデータウェアハウスに行を書き込む。クエリ・DDL・migration はバックエンドごとに方言が違うので持たない
+ * 分析用のデータウェアハウスに行を書き込む
  */
 export interface DataWarehouse {
   /**

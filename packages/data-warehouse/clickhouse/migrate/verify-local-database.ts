@@ -10,8 +10,7 @@ export const verifyLocalDatabaseExists = async (client: ClickHouseClient, databa
     query_params: { name: database },
   })
   const rows = await result.json<{ name: string }>()
-  // ローカルの ClickHouse は初回の起動時にこの database を作るので、無ければ同じポートの別のプロジェクトの ClickHouse につないでいる可能性が高い。
-  // そのまま流すと、そちらに database と events テーブルを作ってしまう
+  // ローカルの ClickHouse は初回の起動時にこの database を作るので、無ければ同じポートの別のプロジェクトの ClickHouse につないでいる可能性が高い
   if (rows.length === 0) {
     throw new Error(
       `database ${database} does not exist on the local ClickHouse. DATA_WAREHOUSE_URL may point to another project's ClickHouse. `
