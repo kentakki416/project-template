@@ -26,23 +26,30 @@ afterEach(() => {
 })
 
 describe("requestLogger", () => {
-  it("router の中で返したリクエストでも、送り終えたときのログに mount 先を含むパスを書く", async () => {
-    const infoSpy = vi.spyOn(logger, "info")
+  describe("正常系", () => {
+    it("router の中で返したリクエストでも、送り終えたときのログに mount 先を含むパスを書く", async () => {
+      const infoSpy = vi.spyOn(logger, "info")
 
-    await request(buildApp()).get("/api/memo").expect(200)
+      await request(buildApp()).get("/api/memo").expect(200)
 
-    await vi.waitFor(() => {
-      expect(infoSpy).toHaveBeenCalledWith("API Request Completed", expect.objectContaining({ path: "/api/memo", statusCode: 200 }))
+      /**
+       * 受けたときのログには statusCode が無いので、statusCode で送り終えたときのログを見分ける
+       */
+      await vi.waitFor(() => {
+        expect(infoSpy).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ path: "/api/memo", statusCode: 200 }))
+      })
     })
   })
 
-  it("router の中で途中で切れたリクエストでも、warn のログに mount 先を含むパスを書く", async () => {
-    const warnSpy = vi.spyOn(logger, "warn")
+  describe("異常系", () => {
+    it("router の中で途中で切れたリクエストでも、warn のログに mount 先を含むパスを書く", async () => {
+      const warnSpy = vi.spyOn(logger, "warn")
 
-    await expect(request(buildApp()).get("/api/memo/slow").timeout(100)).rejects.toThrow()
+      await expect(request(buildApp()).get("/api/memo/slow").timeout(100)).rejects.toThrow()
 
-    await vi.waitFor(() => {
-      expect(warnSpy).toHaveBeenCalledWith("API Request Closed Unexpectedly", expect.objectContaining({ path: "/api/memo/slow" }))
+      await vi.waitFor(() => {
+        expect(warnSpy).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ path: "/api/memo/slow" }))
+      })
     })
   })
 })

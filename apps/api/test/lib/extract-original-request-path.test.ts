@@ -21,13 +21,15 @@ const buildApp = (): express.Express => {
 }
 
 describe("extractOriginalRequestPath", () => {
-  it.each([
-    ["/api/memo", "/api/memo"],
-    ["/api/memo/8", "/api/memo/8"],
-    ["/api/memo/8?q=taro.yamada%40example.com", "/api/memo/8"],
-  ])("router の中で %s を受けたとき、mount 先を含みクエリ文字列を除いた %s を返す", async (url, expectedPath) => {
-    const res = await request(buildApp()).get(url).expect(200)
+  describe("正常系", () => {
+    it.each([
+      ["/api/memo", "/api/memo"],
+      ["/api/memo/8", "/api/memo/8"],
+      ["/api/memo/8?q=taro.yamada%40example.com", "/api/memo/8"],
+    ])("router の中で %s を受けたとき、mount 先を含みクエリ文字列を除いた %s を返す", async (url, expectedPath) => {
+      const res = await request(buildApp()).get(url).expect(200)
 
-    expect(res.body).toEqual({ path: expectedPath })
+      expect(res.body).toEqual({ path: expectedPath })
+    })
   })
 })
