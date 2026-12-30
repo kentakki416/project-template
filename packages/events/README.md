@@ -21,7 +21,7 @@
 > `Promise` を返すと呼び出し側が `await` できてしまい、Redis が落ちているときにメモの保存が遅延したり失敗したりする。**戻り値を `void` にすることで型レベルで await を不可能にしている。** 失敗は実装側が catch して `logger.error` に落とす（欠落は許容し、検知はログで行う）。
 
 ```ts
-/** tracker.ts ── 戻り値が void なのは意図的 */
+// tracker.ts ── 戻り値が void なのは意図的
 export interface EventTracker {
   flush(): Promise<void>
   track(input: TrackEventInput): void
@@ -64,12 +64,15 @@ web / mobile から `POST /api/events` で送るイベントは、同じファ�
 tracker は app の起動の処理で `createEventTracker` に `type` を渡して作る（`queue` なら `createJobQueue` で作った queue も渡す）。service 層は `EventTracker` を deps で受け取り、**操作が成功したときだけ**記録する。失敗も記録したい場合は別イベントにする（成功イベントに成否フラグを混ぜると集計時に事故る）。
 
 ```ts
-/** apps/api/src/service/memo-service.ts */
-/** 未ログイン時は記録しない（匿名追跡をしない方針） */
+// apps/api/src/service/memo-service.ts
+/**
+ * メモの操作のイベントを、ログインしているユーザー（event.userId がある）のときだけ送る
+ */
 const trackIfSignedIn = (
   deps: { eventTracker: EventTracker },
   event: { memoId: number; name: EventName; userId: number | undefined },
 ): void => {
+  // 匿名のユーザーは追跡しない方針
   if (event.userId === undefined) return
   deps.eventTracker.track({
     name: event.name,
