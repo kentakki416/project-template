@@ -7,7 +7,7 @@ import { RequestSchemaMismatchError, ResponseSchemaMismatchError } from "../lib/
 
 /**
  * Controller・middleware が投げた例外を受け、リクエストのスキーマ違反は warn を残して 400、それ以外は error を残して 500 を返す。
- * レスポンスを送り始めた後なら error を残すだけにし、送っている途中のときは Express の既定のエラーハンドラに渡す
+ * レスポンスを送り始めた後は error を残し、送っている途中なら Express の既定のエラーハンドラにも渡す
  */
 export const unhandledExceptionHandler = (err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) {

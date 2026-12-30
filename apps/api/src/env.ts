@@ -65,7 +65,8 @@ const apiEnvSchema = z.object({
    */
   TELEMETRY_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("warn"),
 })
-  // JWT の鍵 4 つのうち同じ値のものがあれば起動を止める。同じ鍵だと、別の種類のトークンが署名の検証を通ってしまう
+  // JWT の鍵 4 つのうち同じ値のものがあれば起動を止める。verifyAccessToken は payload の形を確かめないので、
+  // 同じ鍵だと一般ユーザーの refresh token が access token として通ってしまう
   .superRefine((env, ctx) => {
     const keys = ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET", "JWT_ADMIN_ACCESS_SECRET", "JWT_ADMIN_REFRESH_SECRET"] as const
     keys.forEach((key, index) => {

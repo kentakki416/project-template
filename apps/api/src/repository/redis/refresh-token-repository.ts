@@ -3,6 +3,7 @@ import type { Redis } from "@repo/redis"
 import type { RefreshTokenRepository } from "../refresh-token-repository"
 
 /**
+ * refresh token の持ち主の ID を、jti ごとに期限付きで Redis に記録する。
  * keyPrefix を一般ユーザーと admin で分けて、同じ Redis の中で jti が混ざらないようにする
  */
 export class IoRedisRefreshTokenRepository implements RefreshTokenRepository {

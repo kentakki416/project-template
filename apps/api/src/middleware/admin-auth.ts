@@ -46,6 +46,6 @@ export const adminAuthMiddleware = (req: AdminAuthRequest, res: Response, next: 
   }
 
   req.adminId = payload.adminId
-  // 先に動く requestLogger が作ったログのコンテキストには userId しか無いので、adminId を足して以降のログに付ける
+  // 先に動く requestLogger が作ったログのコンテキストには adminId が無いので、足して以降のログに付ける
   return logContext.run({ ...logContext.getStore(), adminId: payload.adminId }, () => next())
 }

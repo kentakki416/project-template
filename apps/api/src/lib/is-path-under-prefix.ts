@@ -6,6 +6,6 @@ export const isPathUnderPrefix = (path: string, prefix: string): boolean => {
   // 区別すると、`/API/Health` が Router には届くのに、公開のパスと判定されずに 401 になる
   const normalizedPath = path.toLowerCase()
   const normalizedPrefix = prefix.toLowerCase()
-  // `path.startsWith(prefix)` だけだと、prefix が `/api/auth/github` のときに `/api/auth/github-foo` も通してしまう
+  // `path.startsWith(prefix)` だけだと、prefix が `/api/admin` のときに `/api/admin-foo` も通してしまう
   return normalizedPath === normalizedPrefix || normalizedPath.startsWith(`${normalizedPrefix}/`)
 }
