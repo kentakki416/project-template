@@ -27,8 +27,6 @@ export const setupGracefulShutdown = (
     shuttingDown = true
     logger.warn("worker shutdown initiated", { signal })
     try {
-      // 処理中のジョブが ECS の `stop_timeout_seconds` までに終わらず SIGKILL で止められたときは、
-      // BullMQ の stalled 検出で別の worker がもう一度実行する
       await Promise.all(deps.consumers.map(async (consumer) => consumer.close()))
       await deps.jobCountsRecorder?.close()
       await Promise.all([
