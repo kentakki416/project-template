@@ -4,8 +4,6 @@ import { z } from "zod"
  * URL の protocol を返す。URL として読めなければ undefined
  */
 const readUrlProtocol = (value: string): string | undefined => {
-  // 形式の誤りは z.string().url() が報告する。Zod 3 は url() が失敗しても superRefine を実行するので、
-  // ここで new URL() の例外を投げると、検証のエラーにならずに落ちる
   try {
     return new URL(value).protocol
   } catch {
@@ -46,8 +44,9 @@ const envSchema = z
     LOCAL_CDC_POSTGRES_USER: z.string().default("postgres"),
   })
   .superRefine((env, ctx) => {
-    // materialized_postgresql は pg_cdc を消して作り直すローカル用のモードなので、ClickHouse Cloud（https）に向けたときは止める
+    // Zod 3 は url() が失敗しても superRefine を実行するので、読めない URL でも throw しない readUrlProtocol で読む（形式の誤りは url() が報告する）
     const protocol = readUrlProtocol(env.DATA_WAREHOUSE_URL)
+    // materialized_postgresql は pg_cdc を消して作り直すローカル用のモードなので、ClickHouse Cloud（https）に向けたときは止める
     if (env.DATA_WAREHOUSE_CDC === "materialized_postgresql" && protocol !== undefined && protocol !== "http:") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

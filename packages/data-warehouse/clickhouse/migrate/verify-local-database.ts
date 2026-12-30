@@ -1,7 +1,7 @@
 import type { ClickHouseClient } from "@clickhouse/client"
 
 /**
- * ローカルの ClickHouse に、migration を流す database が既にあるか確かめる。無ければ何もせずに止める（throw する）。
+ * ローカルの ClickHouse に、migration を流す database が既にあるか確かめ、無ければ throw する
  */
 export const verifyLocalDatabaseExists = async (client: ClickHouseClient, database: string): Promise<void> => {
   const result = await client.query({

@@ -83,6 +83,7 @@ const migrateClickHouse = async (): Promise<void> => {
   } else if (env.DATA_WAREHOUSE_CDC === "none" && isLocalClickHouse) {
     const client = createClient(connection)
     try {
+      // 警告は pg_cdc を消すよう促すので、別のプロジェクトの pg_cdc なら先に止める
       await verifyExistingCdcDatabaseIsOwn(client, {
         database: env.LOCAL_CDC_POSTGRES_DATABASE,
         host: env.LOCAL_CDC_POSTGRES_HOST,

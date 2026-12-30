@@ -28,6 +28,7 @@ export const rebuildLocalCdc = async (client: ClickHouseClient, params: LocalCdc
     throw new Error("LOCAL_CDC_POSTGRES_* must not contain a single quote or a backslash")
   }
 
+  // 別のプロジェクトの pg_cdc なら、消す前に止める
   await verifyExistingCdcDatabaseIsOwn(client, params.postgres)
   // MaterializedPostgreSQL は Postgres で列が変わるとそのテーブルの同期を止める。テーブル単位で付け直しても（DETACH PERMANENTLY → ATTACH）、
   // ClickHouse 24.10 では付け直した後の変更が取り込まれなかったので、database ごと作り直す
@@ -72,7 +73,7 @@ export const verifyExistingCdcDatabaseIsOwn = async (
   postgres: Pick<LocalCdcParams["postgres"], "database" | "host">,
 ): Promise<void> => {
   const engineFull = await findCdcEngineFull(client)
-  // 同じテンプレートから作った別のプロジェクトの ClickHouse が同じポートで動いていると、そのプロジェクトの CDC を消したり、消すよう警告したりしてしまう
+  // 同じテンプレートから作った別のプロジェクトの ClickHouse が同じポートで動いていると、そのプロジェクトの pg_cdc が見える
   if (engineFull !== undefined && !isLocalCdcDatabaseOf(engineFull, postgres)) {
     throw new Error(
       `refusing to touch ${CDC_DATABASE}: it does not replicate ${postgres.host}/${postgres.database} (${engineFull}). `
