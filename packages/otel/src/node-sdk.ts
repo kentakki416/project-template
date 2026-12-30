@@ -48,7 +48,7 @@ const createInstrumentations = () => [
   new ExpressInstrumentation(),
   new HttpInstrumentation({
     /**
-     * http の計装は、トレースが止められている間の呼び出しでも、span を作らないだけで外への HTTP の時間のメトリクスには数える
+     * http・undici の計装は、トレースが止められている間の呼び出しでも、span を作らないだけで外への HTTP の時間のメトリクスには数える
      */
     ignoreOutgoingRequestHook: isTracingSuppressedInActiveContext,
   }),
@@ -64,7 +64,7 @@ const createInstrumentations = () => [
   new RuntimeNodeInstrumentation(),
   new UndiciInstrumentation({
     /**
-     * undici（fetch）の計装も、トレースが止められている間の呼び出しを外への HTTP の時間のメトリクスに数える
+     * 今の OTLP の exporter は http で送るが、fetch で送るように変わっても、SDK の送信を数えないようにする
      */
     ignoreRequestHook: isTracingSuppressedInActiveContext,
   }),
