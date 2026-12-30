@@ -10,7 +10,7 @@ import { admins } from "../src/drizzle/schema"
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/
 
 /**
- * admins に email を登録する。既にあれば何もしない（何度流しても同じ結果になる）
+ * 引数の --email を admins に登録する。既にあれば何もしない
  */
 const main = async () => {
   const { values } = parseArgs({ options: { email: { type: "string" } } })
@@ -26,9 +26,7 @@ const main = async () => {
       .values({ email })
       .onConflictDoNothing({ target: admins.email })
       .returning({ id: admins.id })
-    /**
-     * Actions のログに入力の email は残るが、コマンドの出力には重ねない
-     */
+    // email はコマンドの引数としてログに残るので、ここでは重ねて出さず、作った admin の id だけを出す
     console.log(created ? `Created admin (id=${created.id})` : "Admin already exists")
   } finally {
     await db.$disconnect()

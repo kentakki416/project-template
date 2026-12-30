@@ -33,9 +33,7 @@ const seedDevUsers = async () => {
       .returning()
     if (!user) throw new Error(`Failed to upsert dev user: ${devUser.email}`)
 
-    /**
-     * provider を "dev" にして、Google のアカウントと衝突させずに dev ユーザーを識別する
-     */
+    // provider を "dev" にして、Google のアカウントと衝突させずに dev ユーザーを識別する
     await db
       .insert(authAccounts)
       .values({ provider: "dev", providerAccountId: devUser.email, userId: user.id })
