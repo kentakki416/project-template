@@ -70,10 +70,7 @@ describe("MemoRepository", () => {
 })
 
 describe("MemoRepository の日時", () => {
-  /**
-   * created_at は DB の default（now()）で入る。Postgres のタイムゾーンが UTC 以外
-   * （ローカルの docker-compose は Asia/Tokyo）でも、現在時刻（UTC）とずれないこと。
-   */
+  // created_at は DB の default（now()）で入るので、Postgres のタイムゾーンが UTC 以外（ローカルの docker-compose は Asia/Tokyo）でもずれないことを確かめる
   it("create した memo の createdAt が現在時刻と一致する", async () => {
     const before = Date.now()
 
@@ -82,10 +79,8 @@ describe("MemoRepository の日時", () => {
     expect(Math.abs(created.createdAt.getTime() - before)).toBeLessThan(60_000)
   })
 
-  /**
-   * timestamp（タイムゾーン無し）を UTC として扱う前提を、Postgres のタイムゾーン設定に依らず守る。
-   * CI の Postgres は UTC なので、上の createdAt のテストだけではこの設定の欠落に気付けない。
-   */
+  // timestamp（タイムゾーン無し）の列を、Postgres のタイムゾーンの設定に依らず UTC として読み書きするための設定。
+  // CI の Postgres は UTC なので、上の createdAt のテストだけでは、この設定が抜けても気付けない
   it("Drizzle の接続はセッションのタイムゾーンが UTC になっている", async () => {
     const result = await testDb.execute<{ timezone: string }>(sql`SELECT current_setting('TimeZone') AS timezone`)
 

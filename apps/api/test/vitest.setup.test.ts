@@ -1,13 +1,11 @@
 /**
- * DATABASE_URL・REDIS_URL を env にして vitest.setup.ts を読み直し、env の書き換えを流す
+ * DATABASE_URL・REDIS_URL を引数の値にしてから vitest.setup.ts を読み直し、env を書き換えさせる
  */
 const runVitestSetupWith = async (env: { DATABASE_URL?: string, REDIS_URL?: string }): Promise<void> => {
   vi.stubEnv("DATABASE_URL", env.DATABASE_URL)
   vi.stubEnv("REDIS_URL", env.REDIS_URL)
   vi.resetModules()
-  /**
-   * vitest.setup.ts は env を書き換えるだけなので、読み直しても DB・Redis には繋がない
-   */
+  // vitest.setup.ts は env を書き換えるだけなので、読み直しても DB・Redis には繋がない
   await import("./vitest.setup.js")
 }
 
@@ -17,9 +15,7 @@ const runVitestSetupWith = async (env: { DATABASE_URL?: string, REDIS_URL?: stri
 const readErrorPrintedByVitestSetup = async (env: { DATABASE_URL?: string, REDIS_URL?: string }): Promise<string | undefined> => {
   const thrown = await runVitestSetupWith(env).then(() => undefined, (error: unknown) => error)
   if (!(thrown instanceof Error)) return undefined
-  /**
-   * vitest はエラーの message と独自のプロパティ（new URL の TypeError なら input）をログに出すので、そのすべてを並べる
-   */
+  // vitest はエラーの message と独自のプロパティ（new URL の TypeError なら input）をログに出すので、そのすべてを並べる
   return Object.getOwnPropertyNames(thrown).map((key) => String(Reflect.get(thrown, key))).join("\n")
 }
 

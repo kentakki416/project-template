@@ -6,9 +6,8 @@ import { logger } from "@repo/logger"
 import { RequestSchemaMismatchError, ResponseSchemaMismatchError } from "../lib/parse-schema"
 
 /**
- * Controller・middleware が投げた、業務エラー（Result 型で返すもの）以外の例外（DB の障害など）を受けてレスポンスにする middleware。
- * リクエストのスキーマ違反は 400（warn）、レスポンスのスキーマ違反とそれ以外は 500（error）を返す。レスポンスを送り始めた後は
- * error のログを残し、送っている途中なら Express の既定のエラーハンドラに渡す
+ * Controller・middleware が投げた例外を受け、リクエストのスキーマ違反は warn を残して 400、それ以外は error を残して 500 を返す。
+ * レスポンスを送り始めた後なら error を残すだけにし、送っている途中のときは Express の既定のエラーハンドラに渡す
  */
 export const unhandledExceptionHandler = (err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) {
@@ -20,16 +19,11 @@ export const unhandledExceptionHandler = (err: unknown, req: Request, res: Respo
         path: req.path,
       },
     )
-    /**
-     * 送り終えていれば、クライアントにはもう届いている。既定のエラーハンドラに渡すと接続が切られ、
-     * 同じ接続で続くリクエストが失敗するので、何もしない
-     */
+    // 送り終えていればもう届いている。既定のエラーハンドラに渡すと接続が切られ、同じ接続で続くリクエストが失敗する
     if (res.writableEnded) {
       return
     }
-    /**
-     * 送っている途中なら、もう書き換えられない。Express の既定のエラーハンドラに渡して、接続を切らせる
-     */
+    // 送っている途中ならもう書き換えられないので、Express の既定のエラーハンドラに渡して接続を切らせる
     return next(err)
   }
 
@@ -59,9 +53,7 @@ export const unhandledExceptionHandler = (err: unknown, req: Request, res: Respo
     return res.status(500).json(errorResponse)
   }
 
-  /**
-   * Service が外部 API のレスポンスを Zod で検証して投げる素の ZodError も、ここで 500 にする
-   */
+  // client が外部 API のレスポンスを Zod で検証して投げる ZodError も、ここで 500 にする
   logger.error(
     "Unhandled exception",
     err instanceof Error ? err : new Error(String(err)),

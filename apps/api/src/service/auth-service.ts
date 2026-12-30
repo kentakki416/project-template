@@ -43,9 +43,8 @@ export const issueTokens = async (
 }
 
 /**
- * Google の認可の code でユーザーを認証し、access token・refresh token を発行して返す。Google のアカウントが未登録なら、
- * ユーザーとログイン方法（`auth_accounts` テーブルの行）を 1 つのトランザクションで作り、isNewUser を true にする。
- * ログインできたら、行動イベント `user_logged_in` を送出する
+ * Google の認可の code でユーザーを認証し、行動イベント `user_logged_in` を送出して、access token・refresh token を返す。
+ * Google のアカウントが未登録なら、ユーザーとログイン方法（`auth_accounts` テーブルの行）を作り、isNewUser を true にする
  */
 export const authenticateWithGoogle = async (
   input: { code: string; redirectUri: string },
@@ -75,9 +74,7 @@ export const authenticateWithGoogle = async (
   } else {
     isNewUser = true
     logger.info("AuthService: Creating new user")
-    /**
-     * User と AuthAccount を 1 トランザクションで作成。どちらか片方だけが残る不整合を防ぐ。
-     */
+    // ユーザーとログイン方法の片方だけが残らないように、1 つのトランザクションで作る
     user = await repo.transactionRunner.run(async (tx) => {
       const newUser = await repo.userRepository.create(
         {
@@ -195,9 +192,7 @@ export const logout = async (
   logger.info("AuthService: Logout")
 
   const payload = deps.refreshVerifier(input.refreshToken)
-  /**
-   * 何度呼ばれても同じ結果になるように、Refresh Token の検証に失敗してもエラーにしない
-   */
+  // 何度呼ばれても同じ結果になるように、refresh token を検証できなくてもエラーにしない
   if (!payload) {
     return ok({ ok: true })
   }

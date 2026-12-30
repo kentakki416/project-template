@@ -59,11 +59,9 @@ const db = createDrizzleClient({
   replicaUrl: env.DATABASE_REPLICA_URL,
   url: env.DATABASE_URL,
 })
-/**
- * Redis は refresh token と queue の両方を載せているため、障害は error として残す。
- */
 const redis = createRedisClient({
   onError: (error) => {
+    // Redis には refresh token と queue を載せているので、接続の障害は error で残す
     logger.error("redis connection error", error)
   },
   url: env.REDIS_URL,
@@ -133,17 +131,12 @@ const memoDeleteController = new MemoDeleteController({ memoRepository }, { even
 
 const app = express()
 
-/**
- * ALB 越しの X-Forwarded-For から実 IP を取る。設定しないと全ユーザーが
- * プロキシの内部 IP として扱われ、IP 単位のレート制限が機能しない。
- * 値はプロキシの段数（プロキシが無い環境では false）。
- */
+// 間にあるプロキシ 1 段（ALB など）が付けた X-Forwarded-For から、クライアントの IP を取る。
+// 取らないと全員がプロキシの IP になり、IP ごとのレート制限が効かない
 app.set("trust proxy", 1)
 
-/**
- * 別オリジンのフロントから <img> 等で読む場合は crossOriginResourcePolicy を
- * cross-origin に緩める。
- */
+// helmet は Cross-Origin-Resource-Policy を same-origin にするので、別のオリジンの画面から <img> などで読ませるときは
+// crossOriginResourcePolicy を cross-origin にする
 app.use(helmet())
 
 app.use(
@@ -170,10 +163,7 @@ app.use(
     readiness: healthReadinessController,
   })
 )
-/**
- * ヘルスチェック（/api/health）はロードバランサの死活監視で高頻度に叩かれるため、本ミドル
- * ウェアより前に登録して対象外にしている（制限に巻き込むと target が unhealthy 判定される恐れ）。
- */
+// /api/health はロードバランサーが死活監視で頻繁に呼ぶので、レート制限より前に登録して外す。制限に掛かると target が unhealthy になる
 app.use(apiRateLimiter)
 app.use(
   "/api/auth",
@@ -219,9 +209,8 @@ app.use(
   })
 )
 
-/**
- * Express は handler の throw と、handler が返した Promise の reject を next(err) に渡し、後ろに登録された引数が 4 つの middleware を呼ぶ。そのため、すべてのルートの後に登録する
- */
+// Express は handler の throw と、handler が返した Promise の reject を、後ろに登録された引数が 4 つの middleware に渡すので、
+// すべてのルートの後に登録する
 app.use(unhandledExceptionHandler)
 
 const server = app.listen(env.PORT, (error) => {
@@ -241,9 +230,8 @@ let isShuttingDown = false
 let isExitingOnFatalError = false
 
 /**
- * API サーバーを止める。新しい接続を受け付けなくし、処理中のリクエストが終わってから DB と Redis の接続を閉じ、
- * 溜めたトレース・ログ・メトリクスを送り切って、exit 0 でプロセスを終える。待つ間に致命的なエラーが来ていたら exit 1 にする。受けた signal はログに残す。
- * シグナルを何度受けても 1 回しか動かない
+ * 新しい接続を受け付けなくし、処理中のリクエストが終わってから DB と Redis の接続を閉じ、溜めたトレース・ログ・メトリクスを送り切ってプロセスを終える。
+ * 待つ間に致命的なエラーが来ていれば exit 1、来ていなければ exit 0 で終え、何度呼んでも 1 回しか動かない
  */
 const shutdown = async (signal: string): Promise<void> => {
   if (isShuttingDown) return
@@ -263,30 +251,23 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"))
 process.on("SIGINT", () => void shutdown("SIGINT"))
 
 /**
- * どこでも catch されなかった例外・reject を error のログに出し、接続をすべて切って、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
- * 何度呼ばれても、ログを出して終えるのは 1 回目だけ
+ * error を message と一緒に error のログに出し、HTTP の接続をすべて切って、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
+ * 何度呼ばれても、動くのは 1 回目だけ
  */
 const exitOnFatalError = (message: string, error: Error): void => {
-  /**
-   * 送り切るのを待つ間に来た例外は捨てる。ログの書き込みが例外を起こす壊れ方だと、ログを出すたびに次の例外が来て、待つ間ずっと止まらないため
-   */
+  // ログの書き込みが例外を起こす壊れ方だと、ログを出すたびに次の例外が来て、送り切るのを待つ間ずっと止まらないので、2 回目からはログも出さない
   if (isExitingOnFatalError) return
   isExitingOnFatalError = true
   logger.error(message, error)
-  /**
-   * 送り切るのを待つ間に、壊れているかもしれない状態でリクエストを処理しないため。close だけでは、keep-alive の接続で来る次のリクエストを受けてしまう
-   */
+  // 送り切るのを待つ間に、壊れているかもしれない状態でリクエストを処理しないように、接続も切る。
+  // close だけでは、keep-alive の接続で来る次のリクエストを受けてしまう
   server.close()
   server.closeAllConnections()
   void shutdownTelemetry().then(() => process.exit(1))
 }
 
-/**
- * setTimeout やイベントのコールバックの中など、リクエストの処理の外で投げられ、どこでも catch されなかった例外が来る（unhandledExceptionHandler には届かない）
- */
+// setTimeout やイベントのコールバックの中など、unhandledExceptionHandler に届かない場所で投げられ、どこでも catch されなかった例外が来る
 process.on("uncaughtException", (error) => exitOnFatalError("Uncaught exception", error))
 
-/**
- * await していない Promise など、リクエストの処理の await のつながりの外で reject され、どこでも catch されなかったものが来る（unhandledExceptionHandler には届かない）
- */
+// await していない Promise など、unhandledExceptionHandler に届かない場所で reject され、どこでも catch されなかったものが来る
 process.on("unhandledRejection", (reason) => exitOnFatalError("Unhandled rejection", reason as Error))

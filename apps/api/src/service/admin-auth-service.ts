@@ -37,9 +37,7 @@ export const authenticateAdminWithGoogle = async (
   }
 
   const admin = await repo.adminRepository.findByEmail(normalizeEmail(googleUser.email))
-  /**
-   * admin は事前登録制（admin:create コマンドで作る）なので、ここでは admins の行を作らない
-   */
+  // admin は事前登録制（admin:create コマンドで作る）なので、ここでは admins の行を作らない
   if (!admin) {
     logger.info("AdminAuthService: Google account is not an admin", { googleId: googleUser.id })
     return err(forbiddenError("Not an admin"))
@@ -68,9 +66,7 @@ export const loginAsDevAdmin = async (
   logger.debug("AdminAuthService: dev-login attempt")
 
   const email = normalizeEmail(input.email)
-  /**
-   * production 以外でも、admin:create で登録した実在の admin には、Google を通さずになれないようにする
-   */
+  // production 以外でも、admin:create で登録した実在の admin には、Google を通さずになれないようにする
   if (!email.endsWith(DEV_ADMIN_EMAIL_DOMAIN)) {
     return err(notFoundError("Dev admin not found"))
   }
@@ -98,9 +94,7 @@ export const refreshAdminTokens = async (
   deps: { refreshVerifier: RefreshVerifier; tokenGenerators: TokenGenerators },
 ): Promise<Result<IssuedTokens>> => {
   const payload = deps.refreshVerifier(input.refreshToken)
-  /**
-   * admins から消した admin が refresh のたびに期限を延ばして使い続けられないように、refreshTokens の前に admin が admins にいるかを確かめる
-   */
+  // admins から消した admin が、refresh のたびに期限を延ばして使い続けられないようにする
   if (payload && !(await repo.adminRepository.findById(payload.userId))) {
     logger.info("AdminAuthService: Admin no longer exists", { adminId: payload.userId })
     await repo.refreshTokenRepository.delete(payload.jti)

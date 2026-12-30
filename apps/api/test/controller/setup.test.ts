@@ -31,9 +31,7 @@ const importSetupConnectedToGuardCheckDatabase = async () => {
   const guardCheckDatabaseUrl = new URL(env.DATABASE_URL)
   guardCheckDatabaseUrl.pathname = `/${GUARD_CHECK_DATABASE_NAME}`
   vi.stubEnv("DATABASE_URL", guardCheckDatabaseUrl.toString())
-  /**
-   * setup.ts は読み込んだときの env で client を作るので、モジュールを読み直す
-   */
+  // setup.ts は読み込んだときの env で client を作るので、モジュールを読み直す
   vi.resetModules()
   try {
     return await import("./setup.js")
@@ -59,9 +57,7 @@ describe("cleanupTestData", () => {
       await createGuardCheckDatabase()
       const setup = await importSetupConnectedToGuardCheckDatabase()
       try {
-        /**
-         * DB への接続の失敗では通らないよう、守りが投げる型で確かめる
-         */
+        // DB への接続の失敗では通らないよう、守りが投げる型で確かめる
         await expect(setup.cleanupTestData()).rejects.toBeInstanceOf(setup.forTesting.NotTestDatabaseError)
       } finally {
         await setup.disconnectTestDb()

@@ -75,17 +75,8 @@ describe("memo-service の行動イベント送出", () => {
       expect(eventTracker.inputs).toHaveLength(0)
     })
 
-    /**
-     * service は track() を try/catch で包まない。
-     *
-     * 「分析イベントの失敗でユーザーのリクエストを失敗させない」という不変条件は
-     * **EventTracker の実装側が守る**（queue に入れる実装は内部で catch する。
-     * 検証は packages/events のテスト）。service まで防御的に書くと全呼び出しが
-     * try/catch だらけになるため、契約で担保する方針にしている。
-     *
-     * このテストはその契約を明示するためのもの。実装が契約を破ると
-     * リクエストが失敗する、という事実を記録しておく。
-     */
+    // 分析のイベントの失敗でリクエストを失敗させないのは EventTracker の実装が守る契約で、service は track() を try/catch で包まない。
+    // 実装が契約を破るとリクエストまで失敗することを、このテストで残す
     it("EventTracker の実装が throw するとリクエストまで失敗する（契約違反の場合）", async () => {
       const contractViolatingTracker = {
         flush: async () => undefined,

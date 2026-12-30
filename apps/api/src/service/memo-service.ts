@@ -12,9 +12,7 @@ const trackIfSignedIn = (
   deps: { eventTracker: EventTracker },
   event: { memoId: number; name: "memo_created" | "memo_deleted" | "memo_updated"; userId: number | undefined },
 ): void => {
-  /**
-   * 匿名ユーザーは追跡しない方針なので、未ログインなら記録しない
-   */
+  // 匿名のユーザーは追跡しない方針
   if (event.userId === undefined) return
   deps.eventTracker.track({
     name: event.name,
@@ -108,9 +106,7 @@ export const deleteMemo = async (
   await repo.memoRepository.deleteById(input.id)
   logger.debug("MemoService: Memo deleted", { id: input.id })
 
-  /**
-   * 物理削除なので DB からは復元できない。ここで記録しないと永久に失われる
-   */
+  // 物理削除なので DB からは復元できない。ここで記録しないと永久に失われる
   trackIfSignedIn(deps, { memoId: input.id, name: "memo_deleted", userId: input.userId })
 
   return ok({ deleted: true })
