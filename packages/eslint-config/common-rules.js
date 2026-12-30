@@ -1,7 +1,7 @@
 const stylistic = require("@stylistic/eslint-plugin")
 
 /**
- * commonRules の formatting のルールが使う plugin（`@stylistic`）。commonRules を spread する config は、同じ config の `plugins` にこれも展開する（登録していない plugin のルールを書くと ESLint が起動時に落ちる）
+ * commonRules の formatting のルールが使う plugin（`@stylistic`）
  */
 const commonPlugins = {
   "@stylistic": stylistic,
@@ -32,9 +32,6 @@ const commonNamingConvention = [
 ]
 
 const commonRules = {
-  /**
-   * SwitchCase の既定値が本体は 0、@stylistic は 1 なので、本体と同じ 0 を渡す
-   */
   "@stylistic/indent": ["error", 2, { SwitchCase: 0 }],
 
   "no-console": ["warn", { allow: ["warn", "error"] }],
@@ -91,7 +88,7 @@ const commonRules = {
   "@typescript-eslint/promise-function-async": "warn",
 
   /**
-   * 本体の `no-return-await` は deprecated なので、型情報で Promise だけを見るこのルールを使う。既定の `in-try-catch` は、try の外の `return await` を報告し、try の中では await を求める
+   * 本体の `no-return-await` は deprecated なので、Promise かを型で見分けるこのルールを使う。既定の `in-try-catch` は、try ブロックと finally のある catch の中では await を求め、それ以外の `return await` を報告する
    */
   "@typescript-eslint/return-await": "error",
 

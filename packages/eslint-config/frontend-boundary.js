@@ -1,9 +1,7 @@
-/**
- * フロント（Next.js・Expo）が import してよい `@repo/*` を `@repo/api-schema` だけにする flat config。server 専用の package が client のバンドルに入らないようにする
- */
+// フロント（Next.js・Expo）が import してよい `@repo/*` を `@repo/api-schema` だけにする flat config
 
 /**
- * フロントから import してよい `@repo/*`（package を足しても直さずに済む許可リスト）。`@repo/domain` は日時を `Date` で持ち API の形（文字列）と違い、`@repo/errors` は service 層で使うものなので入れない
+ * フロントから import してよい `@repo/*` の package
  */
 const ALLOWED_REPO_PACKAGES = ["@repo/api-schema"]
 
