@@ -1,5 +1,5 @@
-import { SeverityNumber } from "@opentelemetry/api"
-import { getNumberFromEnv } from "@opentelemetry/core"
+import { context, SeverityNumber } from "@opentelemetry/api"
+import { getNumberFromEnv, isTracingSuppressed } from "@opentelemetry/core"
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-proto"
 import { ExpressInstrumentation } from "@opentelemetry/instrumentation-express"
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http"
@@ -36,11 +36,22 @@ const MIN_SEVERITY_BY_LOG_LEVEL = {
 } as const satisfies Record<TelemetryLogLevel, SeverityNumber>
 
 /**
- * SDK に組み込むライブラリの計装を作る。Redis の span には、コマンドの引数を残さず名前だけを残す
+ * いまのコンテキストでトレースが止められているかを返す
+ */
+const isTracingSuppressedInActiveContext = (): boolean => isTracingSuppressed(context.active())
+
+/**
+ * SDK に組み込むライブラリの計装を作る。Redis の span には、コマンドの引数を残さず名前だけを残す。トレースが止められている間の
+ * HTTP の呼び出し（SDK がトレース・メトリクス・ログを Collector に送る通信）は、HTTP の計装で数えない
  */
 const createInstrumentations = () => [
   new ExpressInstrumentation(),
-  new HttpInstrumentation(),
+  new HttpInstrumentation({
+    /**
+     * http の計装は、トレースが止められている間の呼び出しでも、span を作らないだけで外への HTTP の時間のメトリクスには数える
+     */
+    ignoreOutgoingRequestHook: isTracingSuppressedInActiveContext,
+  }),
   new IORedisInstrumentation({
     /**
      * 既定では EVALSHA などの引数を全部残し、BullMQ のジョブの中身と、失敗したジョブのエラーのメッセージ・stack が span に入る。
@@ -51,7 +62,12 @@ const createInstrumentations = () => [
   new PgInstrumentation(),
   new PinoInstrumentation(),
   new RuntimeNodeInstrumentation(),
-  new UndiciInstrumentation(),
+  new UndiciInstrumentation({
+    /**
+     * undici（fetch）の計装も、トレースが止められている間の呼び出しを外への HTTP の時間のメトリクスに数える
+     */
+    ignoreRequestHook: isTracingSuppressedInActiveContext,
+  }),
   new WinstonInstrumentation(),
 ]
 
