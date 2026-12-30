@@ -1,8 +1,7 @@
 import { createRedisClient, type Redis } from "@repo/redis"
 
 /**
- * **実 Redis を使い、モックしない。** キー名・BullMQ の状態遷移・リトライの
- * 挙動は mock では検出できない（`apps/api/CLAUDE.md` のテスト方針）。
+ * テストで使う、REDIS_URL の Redis につなぐ client を作る
  */
 export const createTestRedis = (): Redis =>
   createRedisClient({
@@ -14,10 +13,7 @@ export const createTestRedis = (): Redis =>
  * テストで使った queue のキー（`bull:{queueName}:*`）だけを削除する
  */
 export const cleanupQueueKeys = async (redis: Redis, queueName: string): Promise<void> => {
-  /**
-   * **FLUSHDB は絶対に使わない。** ローカルの Redis は他プロジェクトと共有されうるため、
-   * 過去に別プロジェクトのデータを消す事故を起こしている。必ず prefix で絞る。
-   */
+  // ローカルの Redis はほかのプロジェクトと共有していることがあるので、FLUSHDB を使わず、この queue のキーだけを消す
   const keys = await redis.keys(`bull:${queueName}:*`)
   if (keys.length > 0) await redis.del(...keys)
 }

@@ -86,10 +86,7 @@ describe("BullMQJobQueue / startBullMQWorker", () => {
         queueName: QUEUE_NAME,
       })
 
-      /**
-       * BullMQJobQueue を使わず生の BullMQ Queue で enqueue する。BullMQJobQueue の既定の backoff は
-       * 5 秒の exponential でテストが遅くなるが、`EnqueueOptions` では attempts / backoff を渡せない。
-       */
+      // BullMQJobQueue の既定の backoff（5 秒から）ではテストが遅く、EnqueueOptions では backoff を変えられないので、BullMQ の Queue で直接積む
       const rawQueue = new Queue(QUEUE_NAME, { connection: redis })
       await rawQueue.add(QUEUE_NAME, { value: "retry-me" }, {
         attempts: 3,

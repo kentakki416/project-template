@@ -43,9 +43,7 @@ const meterProvider = new MeterProvider({ readers: [metricReader] })
 let redis: Redis
 let consumer: JobConsumer | undefined
 
-/**
- * NodeSDK が起動時に登録するものをそろえる。propagator が無いと、積んだジョブにトレースの文脈が入らない
- */
+// NodeSDK が起動時に登録するものをそろえる。propagator が無いと、積んだジョブにトレースの文脈が入らない
 beforeAll(() => {
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
   propagation.setGlobalPropagator(new W3CTraceContextPropagator())
@@ -228,9 +226,7 @@ describe("BullMQ の OTel の計装", () => {
 
     it("startJobCountsRecorder を close した後は記録せず、Redis の接続を増やしたまま残さず、渡した接続は閉じない", async () => {
       const recordSpy = vi.spyOn(Queue.prototype, "recordJobCountsMetric")
-      /**
-       * 並んで動くほかのテストファイルの接続を数えないよう、recorder に渡す接続にだけ名前を付け、その名前で数える
-       */
+      // 並んで動くほかのテストファイルの接続を数えないよう、recorder に渡す接続にだけ名前を付け、その名前で数える
       const connectionName = `test-job-counts-recorder-${process.pid}`
       const recorderRedis = redis.duplicate({ connectionName })
       try {
