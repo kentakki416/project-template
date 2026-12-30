@@ -69,7 +69,7 @@ const requestTokenRefresh = async (refreshToken: string): Promise<RefreshResult>
 }
 
 /**
- * サインイン画面へ、今のパスを戻り先（`?redirect=`）に付けて redirect する応答を返す
+ * サインイン画面へ、今のパスを `?redirect=` に付けて redirect する応答を返す
  */
 const redirectToSignIn = (req: NextRequest): NextResponse => {
   const signInUrl = new URL("/sign-in", req.url)

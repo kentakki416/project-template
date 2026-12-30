@@ -1,7 +1,7 @@
 import Link from "next/link"
 
 /**
- * 開いた URL の画面が無いときに、404 と「ページが見つかりません」の知らせ、ホームへ戻るリンクを表示する
+ * 開いた URL の画面が無いときと、画面が notFound() を呼んだとき（メモが無いときなど）に、404 と「ページが見つかりません」の知らせ、ホームへ戻るリンクを表示する
  */
 export default function NotFound() {
   // 見た目は error.tsx と揃える

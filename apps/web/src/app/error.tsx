@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useEffect } from "react"
 
 /**
- * 画面の読み込みに失敗したときに、エラーの知らせ（digest があればエラー ID も）と「再読み込み」ボタン、ホームへ戻るリンクを表示する。
+ * 画面の表示中か、form から呼んだ Server Action でエラーが起きたときに、エラーの知らせ（digest があればエラー ID も）と「再読み込み」ボタン、ホームへ戻るリンクを表示する。
  * エラーはコンソールに出し、再読み込みを押すと reset でやり直す
  */
 export default function Error({
