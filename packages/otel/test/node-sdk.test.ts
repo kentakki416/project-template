@@ -8,9 +8,7 @@ const { createInstrumentations, createResource } = forTesting
 describe("createInstrumentations", () => {
   it("Redis の span には、コマンドの引数を残さず名前だけを残す", () => {
     const instrumentations = createInstrumentations()
-    /**
-     * 作った時点で計装が有効になり、このファイルで後から読み込むモジュールにも掛かるので、すぐ止める
-     */
+    // 作った時点で計装が有効になり、このファイルで後から読み込むモジュールにも掛かるので、すぐ止める
     instrumentations.forEach((instrumentation) => instrumentation.disable())
     const ioredisInstrumentation = instrumentations.find(
       (instrumentation): instrumentation is IORedisInstrumentation => instrumentation instanceof IORedisInstrumentation,
