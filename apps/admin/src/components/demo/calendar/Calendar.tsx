@@ -72,12 +72,13 @@ export default function Calendar() {
   }
 
   /**
-   * カレンダーで選んだ期間を開始日・終了日に入れ、ほかの入力を空にして予定の追加のダイアログを開く
+   * カレンダーで選んだ期間の開始と終了の日付（端末のタイムゾーン）を開始日・終了日に入れ、ほかの入力を空にして予定の追加のダイアログを開く
    */
   const openNewEventModal = (selectInfo: DateSelectArg) => {
     resetModalFields()
-    setEventStartDate(selectInfo.startStr)
-    setEventEndDate(selectInfo.endStr || selectInfo.startStr)
+    // 週・日の表示で時間を選ぶと startStr・endStr は時刻付きになり、<input type="date"> が受け付けずに空になる
+    setEventStartDate(formatLocalDate(selectInfo.start))
+    setEventEndDate(formatLocalDate(selectInfo.end))
     openModal()
   }
 
