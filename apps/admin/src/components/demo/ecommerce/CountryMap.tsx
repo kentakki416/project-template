@@ -19,13 +19,6 @@ interface CountryMapProps {
   mapColor?: string;
 }
 
-type MarkerStyle = {
-  initial: {
-    fill: string;
-    r: number;
-  };
-}
-
 type Marker = {
   latLng: [number, number];
   name: string;
@@ -46,14 +39,12 @@ export default function CountryMap({ mapColor }: CountryMapProps) {
     <VectorMap
       map={worldMill}
       backgroundColor="transparent"
-      markerStyle={
-        {
-          initial: {
-            fill: "#465FFF",
-            r: 4,
-          },
-        } as MarkerStyle
-      }
+      markerStyle={{
+        initial: {
+          fill: "#465FFF",
+          r: 4,
+        },
+      }}
       markersSelectable={true}
       markers={
         [
