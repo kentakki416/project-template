@@ -1,8 +1,7 @@
 import { AuthProvider } from "./auth-provider"
 
 /**
- * (provider, providerAccountId) で一意。
- * サインインの後は自前の JWT で認証してプロバイダの API を呼ばないので、プロバイダの access token・refresh token は持たない
+ * ユーザーのログイン方法 1 件（どの provider のどのアカウントでログインするか）
  */
 export type AuthAccount = {
   createdAt: Date
