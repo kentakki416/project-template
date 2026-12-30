@@ -1,6 +1,5 @@
 /**
- * サービス層が呼び出し元に返す「業務エラー」の型
- * 例外 (throw) ではなく、戻り値として返すことで呼び出し側が型安全に扱える
+ * `Result` の `ok: false` で返す業務エラー
  */
 export type ApiError = {
   /**
@@ -8,9 +7,6 @@ export type ApiError = {
    */
   statusCode: number
   type: ApiErrorType
-  /**
-   * ユーザー向けのエラーメッセージ
-   */
   message: string
 }
 
