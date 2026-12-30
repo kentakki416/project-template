@@ -32,9 +32,7 @@ describe("requestLogger", () => {
 
       await request(buildApp()).get("/api/memo").expect(200)
 
-      /**
-       * 受けたときのログには statusCode が無いので、statusCode で送り終えたときのログを見分ける
-       */
+      // 受けたときのログには statusCode が無いので、statusCode で送り終えたときのログを見分ける
       await vi.waitFor(() => {
         expect(infoSpy).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ path: "/api/memo", statusCode: 200 }))
       })
