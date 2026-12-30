@@ -64,7 +64,8 @@ export const GET = async (req: NextRequest) => {
 
     const json = adminAuthGoogleResponseSchema.parse(await apiRes.json())
     await setAuthCookies(json.access_token, json.refresh_token)
-  } catch {
+  } catch (error) {
+    console.error("Google のサインインの code を api で確かめられませんでした", error)
     return redirectToSignInWithError(req, "auth_failed", redirectTo)
   }
 
