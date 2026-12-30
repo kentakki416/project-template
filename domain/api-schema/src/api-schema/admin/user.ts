@@ -10,8 +10,8 @@ export const ADMIN_USER_LIST_DEFAULT_PER_PAGE = 20
 export const ADMIN_USER_LIST_MAX_PER_PAGE = 100
 
 /**
- * ユーザー一覧で指定できるページ番号の上限。
- * offset（(page - 1) × per_page）を int4 の範囲に収め、大きすぎる page で DB のエラーにならないようにする
+ * ユーザー一覧で指定できるページ番号の上限。offset（(page - 1) × per_page）が bigint に入らないほど大きい page で
+ * DB のエラーにならないよう、offset が int4 の最大値に収まるところまでにする
  */
 export const ADMIN_USER_LIST_MAX_PAGE = Math.floor(2_147_483_647 / ADMIN_USER_LIST_MAX_PER_PAGE)
 
@@ -23,11 +23,11 @@ export const ADMIN_USER_LIST_MAX_QUERY_LENGTH = 100
 export const ADMIN_USER_ID_MAX = 2_147_483_647
 
 /**
- * 日時の文字列が、DB の timestamp に入れられる 1970 年 1 月 1 日から 9999 年 12 月 31 日までの日時かを返す
+ * 日時の文字列が、1970 年 1 月 1 日から 9999 年 12 月 31 日までの日時かを返す
  */
 const isStorableDateTime = (value: string): boolean => {
   const time = Date.parse(value)
-  // 0001 年などは UTC にすると 0 年になり、Postgres が受け付けない
+  // 0001 年は UTC にすると 0 年に、10000 年は `+010000-` の形になり、どちらも Postgres が受け付けない
   return time >= Date.UTC(1970, 0, 1) && time < Date.UTC(10000, 0, 1)
 }
 
@@ -78,7 +78,7 @@ export const getAdminUserPathParamSchema = z.object({
 export type GetAdminUserPathParam = z.infer<typeof getAdminUserPathParamSchema>
 
 /**
- * auth_accounts は紐付けた順に並べる。provider_account_id（Google の ID）は画面で使わないので返さない
+ * auth_accounts は紐付けた順に並べる
  */
 export const getAdminUserResponseSchema = z.object({
   id: z.number(),

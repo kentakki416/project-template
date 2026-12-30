@@ -5,7 +5,7 @@ import { CLIENT_REPORTABLE_EVENT_NAMES } from "@repo/domain"
 // POST /api/events - 行動イベントの受信
 
 /**
- * `userId` と `source` は、他人の ID を名乗って記録させないために、クライアントから受け取らずに server が決める
+ * `userId` と `source` はクライアントから受け取らずに server が決める。`userId` は、他人の ID を名乗って記録させないため
  */
 const eventSchema = z.object({
   name: z.enum(CLIENT_REPORTABLE_EVENT_NAMES),

@@ -39,7 +39,7 @@ import { createMemoRequestSchema, createMemoResponseSchema } from "@repo/api-sch
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
 
 async execute(req: Request, res: Response) {
-  // リクエスト body を検証（戻り値は createMemoRequest 型に確定）
+  // リクエスト body を検証（戻り値は CreateMemoRequest 型に確定）
   const data = parseRequest(createMemoRequestSchema, req.body)
 
   const result = await service.memo.createMemo(/* ... */)
