@@ -15,9 +15,7 @@ export function ExternalLink({ href, ...rest }: Props) {
       href={href}
       onPress={async (event) => {
         if (process.env.EXPO_OS !== "web") {
-          /**
-           * native では既定のブラウザで開く動作を止めて、アプリ内ブラウザで開く
-           */
+          // native では既定のブラウザで開く動作を止めて、アプリ内ブラウザで開く
           event.preventDefault()
           await openBrowserAsync(href, {
             presentationStyle: WebBrowserPresentationStyle.AUTOMATIC,
