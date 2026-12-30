@@ -3,13 +3,13 @@ import { z } from "zod"
 import { MIGRATIONS_DIR } from "./paths"
 
 /**
- * 既定値はローカルの docker compose で動く値にする（.env を置かずに migrate だけで動くように）。
- * AWS では ECS のタスク定義が secret で上書きする。
- *
- * TODO: DB 名は docker-compose.yaml の POSTGRES_DB と合わせてプロジェクト名に変更
+ * 既定値は、.env を置かずにローカルの docker compose の DB へ流せる値にする。AWS では ECS のタスク定義が secret で上書きする
  */
 const envSchema = z
   .object({
+    /**
+     * TODO: DB 名は docker-compose.yaml の POSTGRES_DB と合わせてプロジェクト名に変更
+     */
     DATABASE_URL: z.string().url().default("postgresql://postgres:password@localhost:5433/project-template_dev"),
     /**
      * 指定すると、DATABASE_URL の DB 名をこの名前に置き換える
