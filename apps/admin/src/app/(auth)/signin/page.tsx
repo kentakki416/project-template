@@ -3,10 +3,10 @@ import { redirect } from "next/navigation"
 
 import GoogleSignInButton from "@/components/features/auth/GoogleSignInButton"
 import Alert from "@/components/ui/alert/Alert"
-import { SIGN_IN_ERROR_MESSAGES, SignInError } from "@/features/auth/sign-in-errors"
+import { SIGN_IN_ERROR_MESSAGES, SIGN_IN_ERROR_PARAM, SignInError } from "@/features/auth/sign-in-errors"
 import { getAccessToken } from "@/libs/auth"
 import { isAccessTokenExpiringSoon } from "@/libs/auth-cookies"
-import { resolveSafeRedirectPath } from "@/libs/safe-redirect"
+import { REDIRECT_PARAM, resolveSafeRedirectPath } from "@/libs/safe-redirect"
 
 import { startGoogleOAuth } from "./actions"
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 const isProduction = process.env.NODE_ENV === "production"
 
 type Props = {
-  searchParams: Promise<{ error?: string; redirect?: string }>
+  searchParams: Promise<Partial<Record<typeof REDIRECT_PARAM | typeof SIGN_IN_ERROR_PARAM, string>>>
 }
 
 /**
@@ -25,8 +25,9 @@ type Props = {
  * 期限の近くない access token の cookie があれば、画面を出さずに戻り先（`?redirect=`）に送る
  */
 export default async function SignIn({ searchParams }: Props) {
-  const { error, redirect: redirectParam } = await searchParams
-  const redirectPath = resolveSafeRedirectPath(redirectParam)
+  const params = await searchParams
+  const error = params[SIGN_IN_ERROR_PARAM]
+  const redirectPath = resolveSafeRedirectPath(params[REDIRECT_PARAM])
 
   // proxy の更新が同時に来た別のリクエストに先を越されて失敗しても、新しい cookie はそのリクエストで届いているので、使える access token があれば元の画面に戻す
   const accessToken = await getAccessToken()
@@ -60,7 +61,7 @@ export default async function SignIn({ searchParams }: Props) {
         )}
 
         <form action={startGoogleOAuth}>
-          <input name="redirect" type="hidden" value={redirectPath} />
+          <input name={REDIRECT_PARAM} type="hidden" value={redirectPath} />
           <GoogleSignInButton />
         </form>
 

@@ -11,7 +11,7 @@ const webEnvSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().default("dummy"),
 
   /**
-   * web 自身の origin（OAuth の redirect_uri を組み立てるのに使う）
+   * web 自身の origin（OAuth の redirect_uri と、サインイン後の戻り先の検査に使う）
    */
   NEXT_PUBLIC_APP_URL: z.string().url(),
 

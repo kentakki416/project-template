@@ -30,7 +30,7 @@ src/
       {feature}.entity.ts     #   型・エンティティ
       {feature}.store.ts      #   状態管理（zustand）
   hooks/                      # 共有カスタムフック
-  constants/                  # 定数
+  const/                      # 定数
 ```
 
 ### 依存の方向
@@ -38,7 +38,7 @@ src/
 ```
 app/ → components/ → features/(ロジック)
                    → hooks/
-                   → constants/
+                   → const/
 ```
 
 上位から下位への一方向のみ。`features/`（ロジック）はUIに依存しない。

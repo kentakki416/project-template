@@ -34,6 +34,7 @@ pnpm start        # 本番サーバー起動
 
 - access token の更新（refresh）は `proxy.ts` だけが行う。`apiClient` で refresh しない（Server Component の中では cookie を書けず、セッションが切れる）
 - `apiClient` は api の 401 で `/api/auth/signout`（cookie を消してサインイン画面へ送る）に redirect する。redirect は例外で実現しているので、**認証必須の API の呼び出しを try/catch で囲むときは catch の先頭で `unstable_rethrow(error)` する**（握りつぶすと遷移しない）
+- サインイン後の戻り先は `src/libs/safe-redirect.ts` の `resolveSafeRedirectPath` を必ず通す（外のサイトに飛ばさない）
 - 流れと理由は `docs/auth.md` の「access token の更新」
 
 ### 禁止事項

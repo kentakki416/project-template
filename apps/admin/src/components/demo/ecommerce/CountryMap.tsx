@@ -19,25 +19,6 @@ interface CountryMapProps {
   mapColor?: string;
 }
 
-type MarkerStyle = {
-  initial: {
-    fill: string;
-    r: number;
-  };
-}
-
-type Marker = {
-  latLng: [number, number];
-  name: string;
-  style?: {
-    fill: string;
-    borderWidth: number;
-    borderColor: string;
-    stroke?: string;
-    strokeOpacity?: number;
-  };
-}
-
 /**
  * デモの世界地図（jvectormap）。国を mapColor（無ければグレー）で塗り、決めた国の位置に印を置く
  */
@@ -46,14 +27,12 @@ export default function CountryMap({ mapColor }: CountryMapProps) {
     <VectorMap
       map={worldMill}
       backgroundColor="transparent"
-      markerStyle={
-        {
-          initial: {
-            fill: "#465FFF",
-            r: 4,
-          },
-        } as MarkerStyle
-      }
+      markerStyle={{
+        initial: {
+          fill: "#465FFF",
+          r: 4,
+        },
+      }}
       markersSelectable={true}
       markers={
         [
@@ -87,7 +66,7 @@ export default function CountryMap({ mapColor }: CountryMapProps) {
               strokeOpacity: 0,
             },
           },
-        ] as Marker[]
+        ]
       }
       zoomOnScroll={false}
       zoomMax={12}

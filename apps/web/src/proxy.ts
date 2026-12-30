@@ -10,6 +10,7 @@ import {
   REFRESH_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE_OPTIONS,
 } from "@/libs/auth"
+import { REDIRECT_PARAM, resolveSafeRedirectPath } from "@/libs/safe-redirect"
 
 const DEV_ONLY_PUBLIC_PATHS = process.env.NODE_ENV !== "production"
   ? ["/api/dev/login"]
@@ -69,11 +70,11 @@ const requestTokenRefresh = async (refreshToken: string): Promise<RefreshResult>
 }
 
 /**
- * サインイン画面へ、今のパスを `?redirect=` に付けて redirect する応答を返す
+ * サインイン画面へ、今のパスとクエリを戻り先（`?redirect=`）に付けて redirect する応答を返す
  */
 const redirectToSignIn = (req: NextRequest): NextResponse => {
   const signInUrl = new URL("/sign-in", req.url)
-  signInUrl.searchParams.set("redirect", req.nextUrl.pathname)
+  signInUrl.searchParams.set(REDIRECT_PARAM, resolveSafeRedirectPath(`${req.nextUrl.pathname}${req.nextUrl.search}`))
   return NextResponse.redirect(signInUrl)
 }
 

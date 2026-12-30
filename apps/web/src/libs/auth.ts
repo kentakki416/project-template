@@ -4,6 +4,7 @@ import { cookies } from "next/headers"
 
 export const ACCESS_TOKEN_COOKIE = "app_access_token"
 export const REFRESH_TOKEN_COOKIE = "app_refresh_token"
+export const OAUTH_REDIRECT_COOKIE = "app_oauth_redirect"
 export const OAUTH_STATE_COOKIE = "app_oauth_state"
 
 const isProduction = process.env.NODE_ENV === "production"
