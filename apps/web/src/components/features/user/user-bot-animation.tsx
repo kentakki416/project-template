@@ -3,9 +3,7 @@
 import dynamic from "next/dynamic"
 
 /**
- * Lottie アニメーションは DOM/Canvas に依存するため client でのみ描画する。
- * `dynamic(..., { ssr: false })` は Client Component 内でのみ許可されるため、
- * この島だけを "use client" に切り出し、ページ本体は Server Component に保つ。
+ * DOM と Canvas を使う Lottie のプレイヤーを、ブラウザでだけ読み込む。`ssr: false` は Client Component の中でしか使えないので、この部品だけを Client Component にしている
  */
 const DotLottieReact = dynamic(
   async () => import("@lottiefiles/dotlottie-react").then((mod) => mod.DotLottieReact),

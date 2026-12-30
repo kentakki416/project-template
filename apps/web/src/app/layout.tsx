@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 }
 
 /**
- * 全部の頁の共通の枠。Geist の書体を CSS 変数で渡した body の中に頁を表示し、タブが隠れたときに溜めた行動イベントを送る購読を置く
+ * すべての画面に共通の枠。Geist の書体を CSS 変数で渡した body の中に画面を表示し、タブが隠れたときにためた行動イベントを送る購読を置く
  */
 export default function RootLayout({
   children,

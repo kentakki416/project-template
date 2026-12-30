@@ -18,17 +18,12 @@ const STATE_COOKIE_MAX_AGE = 60 * 5
 export const startGoogleOAuth = async () => {
   const state = randomBytes(16).toString("hex")
   const cookieStore = await cookies()
-  /**
-   * コールバックで照合する CSRF 対策
-   */
+  // state は callback で照合して、CSRF を防ぐ
   cookieStore.set(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
     maxAge: STATE_COOKIE_MAX_AGE,
     path: "/",
-    /**
-     * Google からのトップレベルリダイレクトで Cookie を送信させるため
-     * lax にする（state 照合のみに使うため攻撃対象は限定的）
-     */
+    // Google から callback へ戻る遷移は外のサイトから始まるので、strict だと cookie が送られない
     sameSite: "lax",
     secure: isProduction,
   })

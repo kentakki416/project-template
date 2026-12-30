@@ -11,7 +11,7 @@ const API_BASE_URL = env.API_URL
 const SIGN_OUT_PATH = "/api/auth/signout"
 
 /**
- * status とボディを保持するので、呼び出し側が元の status をそのまま返せる
+ * api が失敗のレスポンスを返したときに投げるエラー。status と本文を持つ
  */
 export class ApiClientError extends Error {
   constructor(
@@ -36,22 +36,13 @@ const buildHeaders = async (extra?: HeadersInit): Promise<HeadersInit> => {
 }
 
 /**
- * cookie の access token を付けて api の path にリクエストし、レスポンスを返す。access token の更新（refresh）はしない。
- * 401 なら cookie を消す Route Handler（SIGN_OUT_PATH）に redirect し、それ以外の失敗は ApiClientError を投げる。
- *
- * redirect は例外（NEXT_REDIRECT）で実現しているので、呼び出し側の try/catch が握りつぶすと遷移しない。
- * 認証必須の API の呼び出しを try/catch で囲むときは、catch の先頭で unstable_rethrow する。
+ * cookie の access token を付けて api の path にリクエストし、レスポンスを返す。401 なら cookie を消す Route Handler に redirect し（NEXT_REDIRECT の例外を投げる）、ほかの失敗では ApiClientError を投げる
  */
 const requestApi = async (path: string, init: RequestInit): Promise<Response> => {
-  /**
-   * access token の更新は proxy が画面の描画の前に済ませている
-   */
+  // access token の更新は、proxy が画面の描画の前に済ませている
   const headers = await buildHeaders(init.headers)
   const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers })
-  /**
-   * 401（proxy で更新した後でも弾かれた = 鍵の作り直しなどで access token が無効）は、cookie を消す Route Handler に送る。
-   * cookie を消さずにサインイン画面へ送ると、サインイン画面が「有効な access の cookie がある」と見てトップに戻し、往復が止まらなくなる
-   */
+  // cookie を消さずにサインイン画面へ送ると、サインイン画面が access token の cookie を見てトップに戻し、往復が止まらなくなる
   if (res.status === 401) {
     redirect(SIGN_OUT_PATH)
   }
@@ -63,10 +54,7 @@ const requestApi = async (path: string, init: RequestInit): Promise<Response> =>
 }
 
 /**
- * 「ブラウザから Express を直接叩かない」原則の実体。cookies() に依存するため
- * Server Component / Server Action / Route Handler からのみ使う。
- *
- * 戻り値は検証せずに unknown で返すので、`@repo/api-schema` のスキーマで parse して使う。
+ * cookie の access token を付けて api を呼ぶ client
  */
 export const apiClient = {
   /**

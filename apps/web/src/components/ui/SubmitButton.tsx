@@ -11,9 +11,7 @@ type SubmitButtonProps = {
  * 囲んでいる form を送信するボタン。送信中は「送信中...」を出して押せなくする
  */
 export function SubmitButton({ children }: SubmitButtonProps) {
-  /**
-   * pending は、このボタンを子孫に持つ form の送信中だけ true になる。form の外に置くと常に false
-   */
+  // pending は、このボタンを囲む form の送信中だけ true になり、form の外に置くと常に false
   const { pending } = useFormStatus()
   return (
     <button

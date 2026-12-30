@@ -19,9 +19,7 @@ export function SearchableMemoList({ initialMemos }: Props) {
   const results = useMemoStore((s) => s.results)
   const setStoreResults = useMemoStore((s) => s.setStoreResults)
 
-  /**
-   * 初回表示ではサーバー取得済みの一覧をそのまま出す（空クエリ時のちらつき防止）
-   */
+  // 検索の結果が届くまでの間も、サーバーで取ったメモを一覧に出す
   useEffect(() => {
     setStoreResults(initialMemos)
   }, [initialMemos, setStoreResults])

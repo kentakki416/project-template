@@ -31,7 +31,7 @@ async function loadMemo(params: Props["params"]) {
 }
 
 /**
- * メモの詳細の頁のタイトルを、メモのタイトルにする。id が不正なときとメモを取れないときは「メモが見つかりません」にする
+ * メモの詳細の画面のタイトルを、メモのタイトルにする。id が不正なときとメモを取れないときは「メモが見つかりません」にする
  */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const parsed = getMemoPathParamSchema.safeParse(await params)
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * メモの詳細の頁。タイトル・本文・更新日時と、編集へのリンク・削除のボタンを表示し、表示したことを行動イベント（memo_viewed）で送る
+ * メモの詳細の画面。タイトル・本文・更新日時と、編集へのリンク・削除のボタンを表示し、表示したことを行動イベント（memo_viewed）で送る
  */
 export default async function MemoDetailPage({ params }: Props) {
   const memo = await loadMemo(params)

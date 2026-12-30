@@ -7,7 +7,7 @@ type Props = {
 }
 
 /**
- * 一覧の 1 件のメモ。タイトルと本文を出し、押すとメモの詳細の頁へ移る
+ * 一覧の 1 件のメモ。タイトルと本文を出し、押すとメモの詳細の画面へ移る
  */
 export function MemoListItem({ memo }: Props) {
   return (
