@@ -14,7 +14,7 @@ import { startProcessMemoWorker } from "./workers/process-memo-worker"
 import { startTrackEventWorker } from "./workers/track-event-worker"
 
 /**
- * DB・Redis・データウェアハウスにつなぎ、process-memo・track-event の queue の worker を起動して、
+ * DB・Redis・データウェアハウスにつなぎ、queue ごとの worker を起動して、
  * OTel の SDK を起動していれば queue ごとのジョブの数の記録も始め、終了のシグナルで閉じるように登録する
  */
 const startWorkers = (): void => {

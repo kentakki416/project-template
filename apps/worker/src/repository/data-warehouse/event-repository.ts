@@ -43,7 +43,7 @@ export class DataWarehouseEventRepository implements EventRepository {
    * Date を、DateTime64(3) が受け付ける `YYYY-MM-DD HH:mm:ss.SSS` 形式の文字列に変える
    */
   private _toClickHouseDateTime(date: Date): string {
-    // toISOString の末尾の `Z` を残すと、ClickHouse がパースに失敗する
+    // `date_time_input_format` が `basic`（ClickHouse 26.4 までの既定）のときは、toISOString の末尾の `Z` を残すとパースに失敗する
     return date.toISOString().replace("T", " ").slice(0, 23)
   }
 }
