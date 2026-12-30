@@ -39,6 +39,24 @@ describe("requestLogger", () => {
         expect(infoSpy).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ path: "/api/memo", statusCode: 200 }))
       })
     })
+
+    it.each(["/api/health", "/api/health?probe=1"])("ログを書かないパスの %s では、アクセスログを書かない", async (url) => {
+      const infoSpy = vi.spyOn(logger, "info")
+
+      await request(buildApp()).get(url)
+
+      expect(infoSpy).not.toHaveBeenCalled()
+    })
+
+    it("ログを書かないパスの下の /api/health/x では、アクセスログを書く", async () => {
+      const infoSpy = vi.spyOn(logger, "info")
+
+      await request(buildApp()).get("/api/health/x")
+
+      await vi.waitFor(() => {
+        expect(infoSpy).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ path: "/api/health/x", statusCode: 404 }))
+      })
+    })
   })
 
   describe("異常系", () => {
