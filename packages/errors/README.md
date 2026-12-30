@@ -51,7 +51,7 @@ export const getMemoById = async (
 ```ts
 const result = await getMemoById(id, { memoRepository })
 if (!result.ok) {
-  /** result.error は ApiError。別の型の Result で返し直すときは err に渡す */
+  // result.error は ApiError。別の型の Result で返し直すときは err に渡す
   return err(result.error)
 }
 const memo = result.value
