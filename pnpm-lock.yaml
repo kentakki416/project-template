@@ -241,9 +241,6 @@ importers:
       '@repo/db':
         specifier: workspace:^
         version: link:../../packages/db
-      '@repo/errors':
-        specifier: workspace:^
-        version: link:../../packages/errors
       '@repo/logger':
         specifier: workspace:^
         version: link:../../packages/logger
