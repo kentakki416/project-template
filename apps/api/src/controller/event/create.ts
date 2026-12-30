@@ -4,10 +4,12 @@ import { createEventRequestSchema, createEventResponseSchema } from "@repo/api-s
 import type { EventTracker } from "@repo/events"
 
 import { parseRequest, parseResponse } from "../../lib/parse-schema"
+import { sendError } from "../../lib/send-error"
 import { AuthRequest } from "../../middleware/auth"
+import * as service from "../../service"
 
 export class EventCreateController {
-  constructor(private _eventTracker: EventTracker) {}
+  constructor(private _deps: { eventTracker: EventTracker }) {}
 
   /**
    * web から送られた行動イベントを、ログイン中のユーザーのものとして記録に回し、受け付けた件数を返す
@@ -20,17 +22,26 @@ export class EventCreateController {
     }
 
     const { events } = parseRequest(createEventRequestSchema, req.body)
+    const receivedAt = new Date()
 
-    this._eventTracker.trackAll(
-      events.map((event) => ({
-        name: event.name,
-        properties: event.properties,
-        source: "web" as const,
+    const result = await service.event.trackClientEvents(
+      {
+        events: events.map((event) => ({
+          name: event.name,
+          properties: event.properties,
+          reportedOccurredAt: new Date(event.occurredAt),
+        })),
+        receivedAt,
         userId,
-      })),
+      },
+      this._deps,
     )
 
-    const response = parseResponse(createEventResponseSchema, { accepted: events.length })
+    if (!result.ok) {
+      return sendError(req, res, result.error)
+    }
+
+    const response = parseResponse(createEventResponseSchema, { accepted: result.value })
     return res.status(200).json(response)
   }
 }

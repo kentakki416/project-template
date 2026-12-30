@@ -121,6 +121,7 @@ export type MemoSummary = Pick<Memo, "id" | "title">
 | `src/types/` | ドメイン型。**型だけ**を置き、実行時のコードを持たない | `membership-tier.ts`（`MembershipTier`） / `memo.ts` / `user.ts` |
 | `src/rules/` | 純粋関数。業務ルールと type guard | `memo.ts`（`canShareMemo`） / `membership-tier.ts`（`isMembershipTier`） |
 | `src/index.ts` | バレル。re-export はファイル名順に並べる | |
+| `test/` | `rules/` の単体テスト。`src/` の下と同じ構成で置く | `rules/event.test.ts` |
 
 ```mermaid
 graph LR
