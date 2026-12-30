@@ -17,7 +17,7 @@ const interpolateLinearly = (start: number, end: number, ratio: number) =>
   Math.round(start + (end - start) * ratio)
 
 /**
- * 左端の青 (#465fff) から右端のグレー (#d1d5db) へ、棒ごとに色を割り当てる
+ * 棒の数だけの色。#465fff から #d1d5db へ少しずつ変える
  */
 const barColors = Array.from({ length: BAR_COUNT }, (_, index) => {
   const ratio = index / (BAR_COUNT - 1)
