@@ -22,6 +22,7 @@ export class EventCreateController {
     }
 
     const { events } = parseRequest(createEventRequestSchema, req.body)
+    const receivedAt = new Date()
 
     const result = await service.event.trackClientEvents(
       {
@@ -30,6 +31,7 @@ export class EventCreateController {
           properties: event.properties,
           reportedOccurredAt: new Date(event.occurredAt),
         })),
+        receivedAt,
         userId,
       },
       this._deps,

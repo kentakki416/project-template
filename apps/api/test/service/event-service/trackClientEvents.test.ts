@@ -15,13 +15,7 @@ const buildClientEvent = (reportedOccurredAt: Date) => ({
 })
 
 describe("trackClientEvents", () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-    vi.setSystemTime(RECEIVED_AT)
-  })
-
   afterEach(() => {
-    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -31,7 +25,10 @@ describe("trackClientEvents", () => {
       const warnSpy = vi.spyOn(logger, "warn")
       const reportedOccurredAt = new Date(RECEIVED_AT.getTime() - 30 * 1000)
 
-      const result = await trackClientEvents({ events: [buildClientEvent(reportedOccurredAt)], userId: 42 }, { eventTracker })
+      const result = await trackClientEvents(
+        { events: [buildClientEvent(reportedOccurredAt)], receivedAt: RECEIVED_AT, userId: 42 },
+        { eventTracker },
+      )
 
       expect(result).toEqual({ ok: true, value: 1 })
       expect(eventTracker.inputs).toEqual([
@@ -54,6 +51,7 @@ describe("trackClientEvents", () => {
             buildClientEvent(new Date("1800-01-01T00:00:00.000Z")),
             buildClientEvent(inRangeOccurredAt),
           ],
+          receivedAt: RECEIVED_AT,
           userId: 42,
         },
         { eventTracker },
