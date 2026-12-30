@@ -10,9 +10,7 @@ export const resolveDrizzleClient = (
   db: DrizzleClient,
   tx?: TransactionContext,
 ): DrizzleClient | DrizzleTransaction =>
-  /**
-   * TransactionContext は構造を持たない brand 型なので、中身の Drizzle のトランザクションの型に戻す
-   */
+  // TransactionContext は中身の無い型なので、Drizzle のトランザクションの型に戻す
   (tx as unknown as DrizzleTransaction | undefined) ?? db
 
 export class DrizzleTransactionRunner implements TransactionRunner {

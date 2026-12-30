@@ -16,9 +16,7 @@ let cachedTableNames: string[] | null = null
  */
 const fetchTableNames = async (): Promise<string[]> => {
   if (cachedTableNames) return cachedTableNames
-  /**
-   * Drizzle の管理テーブルは drizzle スキーマにあるので、public スキーマだけを見れば対象から外れる
-   */
+  // Drizzle の管理テーブルは drizzle スキーマにあるので、public スキーマだけを見れば対象から外れる
   const result = await db.execute<{ tablename: string }>(sql`
     SELECT tablename FROM pg_tables
     WHERE schemaname = 'public'
@@ -30,13 +28,10 @@ const fetchTableNames = async (): Promise<string[]> => {
 class NotTestDatabaseError extends Error {}
 
 /**
- * 実際に繋いでいる DB の名前が、テスト用の DB の名前（`_test` で終わり `_dev` を含まない）かを確かめ、違えば NotTestDatabaseError を throw する
+ * 実際に繋いでいる DB の名前が、テスト用の DB の名前（`_test` で終わる）かを確かめ、違えば NotTestDatabaseError を throw する
  */
 const assertConnectedToTestDatabase = async (): Promise<void> => {
-  /**
-   * DATABASE_URL は test/vitest.setup.ts でテスト用の DB に置き換えているが、置き換えを通らずに読み込まれても
-   * 開発用の DB を空にしないよう、TRUNCATE の前に実際の接続先で確かめる
-   */
+  // test/vitest.setup.ts の DATABASE_URL の置き換えを通らずに読み込まれても開発用の DB を空にしないよう、実際の接続先で確かめる
   const result = await db.execute<{ name: string }>(sql`SELECT current_database() AS name`)
   const name = result.rows[0]?.name
   if (!name?.endsWith("_test")) {
@@ -44,9 +39,6 @@ const assertConnectedToTestDatabase = async (): Promise<void> => {
   }
 }
 
-/**
- * 接続先はテストファイルごとに一度だけ確かめる
- */
 let isTestDatabaseVerified = false
 
 /**
@@ -67,10 +59,7 @@ export const cleanupTestData = async (): Promise<void> => {
  * テスト用の Redis の、接続中の DB 番号のキーをすべて消す
  */
 export const cleanupTestRedis = async (): Promise<void> => {
-  /**
-   * FLUSHDB は接続中の DB 番号だけを消す。test/vitest.setup.ts が REDIS_URL を設定されていても DB 1 に置き換えるので、
-   * 開発用の DB 0 には影響しない
-   */
+  // test/vitest.setup.ts が REDIS_URL を DB 1 に置き換えるので、開発用の DB 0 は消えない
   await redis.flushdb()
 }
 

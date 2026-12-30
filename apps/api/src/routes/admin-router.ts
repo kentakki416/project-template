@@ -68,10 +68,7 @@ export const adminRouter = (controllers: AdminRouterControllers): Router => {
  * admin の router を ADMIN_PATH_PREFIX に mount し、router の前で adminAuthMiddleware を通す
  */
 export const mountAdminApi = (app: Express, router: Router): void => {
-  /**
-   * adminAuthMiddleware は全体ではなく mount の中に置く。Express 5 の mount と Router は大文字小文字を区別しないので、
-   * 全体に適用して req.path を文字列で比べると、/API/Admin/... が admin の判定をすり抜けて Router に届くため。
-   * mount の中なら、Router に届くリクエストは必ず adminAuthMiddleware を通る
-   */
+  // Express 5 の mount と Router は大文字小文字を区別しないので、adminAuthMiddleware を全体に掛けて req.path を文字列で比べると、
+  // /API/Admin/... が判定をすり抜けて Router に届く。mount の中に置けば、Router に届くリクエストは必ず adminAuthMiddleware を通る
   app.use(ADMIN_PATH_PREFIX, adminAuthMiddleware, router)
 }

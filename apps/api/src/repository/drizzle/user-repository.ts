@@ -24,7 +24,7 @@ import { resolveDrizzleClient } from "./transaction-runner"
 type UserRow = typeof users.$inferSelect
 
 /**
- * LIKE の特殊文字（\ % _）を文字そのものとして扱う。Postgres の LIKE の既定のエスケープ文字は \
+ * LIKE の特殊文字（\ % _）の前に、Postgres の LIKE の既定のエスケープ文字の \ を付け、文字そのものとして一致させる
  */
 const escapeLikePattern = (value: string): string => value.replace(/[\\%_]/g, (c) => `\\${c}`)
 
@@ -49,9 +49,7 @@ export class DrizzleUserRepository implements UserRepository {
 
   public async search(input: SearchUsersInput): Promise<SearchUsersResult> {
     const pattern = input.query ? `%${escapeLikePattern(input.query)}%` : undefined
-    /**
-     * and() は undefined の条件を無視する
-     */
+    // and() は undefined の条件を無視する
     const where = and(
       pattern ? or(ilike(users.name, pattern), ilike(users.email, pattern)) : undefined,
       input.provider
@@ -77,9 +75,6 @@ export class DrizzleUserRepository implements UserRepository {
         .offset(input.offset),
     ])
 
-    /**
-     * そのページのユーザーのログイン方法をまとめて引く（行ごとに引かない）
-     */
     const accounts = rows.length === 0
       ? []
       : await this._db
@@ -88,9 +83,7 @@ export class DrizzleUserRepository implements UserRepository {
         .where(inArray(authAccounts.userId, rows.map((row) => row.id)))
         .orderBy(authAccounts.createdAt, authAccounts.id)
 
-    /**
-     * ユーザーごとのログイン方法。同じ方法を 2 つ紐付けていても（Google のアカウントを 2 つなど）1 つにまとめる
-     */
+    // 同じログイン方法を 2 つ紐付けていても（Google のアカウントを 2 つなど）1 つにまとめる
     const providersByUserId = new Map<number, Set<AuthProvider>>()
     for (const account of accounts) {
       const providers = providersByUserId.get(account.userId) ?? new Set<AuthProvider>()

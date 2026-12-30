@@ -1,13 +1,14 @@
 import rateLimit from "express-rate-limit"
 
 /**
- * 上限（1 分あたり 300 リクエスト）は、フロントが複数の API を並列に呼んでも超えず、機械的な連打は止まる値にしている。
- *
- * カウントは in-memory でインスタンスごとに持つので、複数インスタンスでは実効の上限がインスタンス数倍になる。
- * 厳密に制限するなら Redis ストアか WAF を使う
+ * IP ごとのリクエストを 1 分に 300 までにし、超えたら 429 を返す。
+ * カウントはインスタンスごとのメモリに持つので、複数のインスタンスでは上限がインスタンス数倍になる（厳密に絞るなら Redis のストアか WAF を使う）
  */
 export const apiRateLimiter = rateLimit({
   legacyHeaders: false,
+  /**
+   * 画面が複数の API を並べて呼んでも超えず、機械的な連打は止める値
+   */
   limit: 300,
   message: { error: "Too many requests", status_code: 429 },
   standardHeaders: "draft-7",
