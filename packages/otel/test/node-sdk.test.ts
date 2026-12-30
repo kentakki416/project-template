@@ -106,7 +106,6 @@ describe("readLogBatchProcessorConfigFromEnv", () => {
     expect(config.maxQueueSize).toBeUndefined()
     expect(invalidEnvNames).toEqual(["OTEL_BLRP_MAX_QUEUE_SIZE"])
   })
-
 })
 
 describe("createLogBatchProcessorFromEnv", () => {

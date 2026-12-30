@@ -37,13 +37,14 @@ const main = async () => {
 
 /**
  * 投げられた値を `エラーの種類: メッセージ` の文字列にする。drizzle-orm のクエリのエラーは、メッセージの代わりに
- * バインド値を除いた SQL と原因のエラーの code を使う
+ * バインド値を除いた SQL を使い、原因のエラーに code があれば足す
  */
 const describeErrorWithoutQueryParams = (error: unknown): string => {
   if (!(error instanceof DrizzleQueryError)) return describeError(error)
-  // drizzle-orm のクエリのエラーは、message に失敗したクエリのバインド値（入力した email）を入れる
   const causeCode = (error as { cause?: { code?: unknown } }).cause?.code
-  return `${error.name}: Failed query: ${error.query} (cause code: ${String(causeCode)})`
+  // drizzle-orm のクエリのエラーは、message に失敗したクエリのバインド値（入力した email）を入れるので、message の代わりに query を使う
+  const summary = `${error.name}: Failed query: ${error.query}`
+  return causeCode === undefined ? summary : `${summary} (cause code: ${String(causeCode)})`
 }
 
 main().catch((error: unknown) => {

@@ -138,12 +138,12 @@ export const createNodeSdk = (
   options: Pick<StartTelemetryOptions, "exportLogLevel" | "serviceName" | "serviceVersion">,
 ): NodeSDK => {
   // NodeSDK は、ログの processor を渡すと `OTEL_BLRP_*` を読まなくなる。トレース・メトリクスと同じく env で変えられるように、ここで読む
-  const logBatchProcessor = createLogBatchProcessorFromEnv(new OTLPLogExporter())
+  const { invalidEnvNames, processor: logBatchProcessor } = createLogBatchProcessorFromEnv(new OTLPLogExporter())
 
   const sdk = new NodeSDK({
     instrumentations: createInstrumentations(),
     logRecordProcessors: [
-      new SeverityFilterLogRecordProcessor(MIN_SEVERITY_BY_LOG_LEVEL[options.exportLogLevel], logBatchProcessor.processor),
+      new SeverityFilterLogRecordProcessor(MIN_SEVERITY_BY_LOG_LEVEL[options.exportLogLevel], logBatchProcessor),
     ],
     // detector は createResource で動かし、NodeSDK には動かさせない。resource の値を重ねる順を 1 か所に置き、
     // SDK を起動しなくても確かめられるようにするため
@@ -152,7 +152,7 @@ export const createNodeSdk = (
     serviceName: options.serviceName,
   })
   // diag の出力先は NodeSDK のコンストラクタが `OTEL_LOG_LEVEL` で決め、それより前の warn はどこにも出ないので、作った後に出す
-  for (const envName of logBatchProcessor.invalidEnvNames) {
+  for (const envName of invalidEnvNames) {
     diag.warn(`${envName} (${process.env[envName]}) is invalid, expected number greater than 0, using default.`)
   }
   return sdk
