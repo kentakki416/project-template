@@ -6,8 +6,9 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 
 import { env } from "@/env"
+import { GOOGLE_REDIRECT_URI } from "@/libs/app-origin"
 import { OAUTH_REDIRECT_COOKIE, OAUTH_STATE_COOKIE } from "@/libs/auth"
-import { resolveSafeRedirectPath } from "@/libs/safe-redirect"
+import { REDIRECT_PARAM, resolveSafeRedirectPath } from "@/libs/safe-redirect"
 
 const isProduction = env.NODE_ENV === "production"
 
@@ -27,7 +28,7 @@ const OAUTH_COOKIE_OPTIONS = {
  */
 export const startGoogleOAuth = async (formData: FormData) => {
   const state = randomBytes(16).toString("hex")
-  const redirectValue = formData.get("redirect")
+  const redirectValue = formData.get(REDIRECT_PARAM)
 
   const cookieStore = await cookies()
   // state は callback で照合して、CSRF を防ぐ
@@ -41,7 +42,7 @@ export const startGoogleOAuth = async (formData: FormData) => {
   const params = new URLSearchParams({
     access_type: "offline",
     client_id: env.GOOGLE_CLIENT_ID,
-    redirect_uri: `${env.NEXT_PUBLIC_APP_URL}/api/auth/callback/google`,
+    redirect_uri: GOOGLE_REDIRECT_URI,
     response_type: "code",
     scope: "openid email profile",
     state,

@@ -66,7 +66,7 @@ export default function Calendar() {
   /**
    * 入力と選んでいる予定を空にして、予定の追加のダイアログを開く
    */
-  const openAddEventModal = () => {
+  const openEmptyAddEventModal = () => {
     resetModalFields()
     openModal()
   }
@@ -165,7 +165,7 @@ export default function Calendar() {
           customButtons={{
             addEventButton: {
               text: "Add Event +",
-              click: openAddEventModal,
+              click: openEmptyAddEventModal,
             },
           }}
         />

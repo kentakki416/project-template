@@ -10,7 +10,7 @@ import {
   REFRESH_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE_OPTIONS,
 } from "@/libs/auth"
-import { resolveSafeRedirectPath } from "@/libs/safe-redirect"
+import { REDIRECT_PARAM, resolveSafeRedirectPath } from "@/libs/safe-redirect"
 
 const DEV_ONLY_PUBLIC_PATHS = process.env.NODE_ENV !== "production"
   ? ["/api/dev/login"]
@@ -74,7 +74,7 @@ const requestTokenRefresh = async (refreshToken: string): Promise<RefreshResult>
  */
 const redirectToSignIn = (req: NextRequest): NextResponse => {
   const signInUrl = new URL("/sign-in", req.url)
-  signInUrl.searchParams.set("redirect", resolveSafeRedirectPath(`${req.nextUrl.pathname}${req.nextUrl.search}`))
+  signInUrl.searchParams.set(REDIRECT_PARAM, resolveSafeRedirectPath(`${req.nextUrl.pathname}${req.nextUrl.search}`))
   return NextResponse.redirect(signInUrl)
 }
 

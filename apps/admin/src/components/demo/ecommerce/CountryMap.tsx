@@ -19,18 +19,6 @@ interface CountryMapProps {
   mapColor?: string;
 }
 
-type Marker = {
-  latLng: [number, number];
-  name: string;
-  style?: {
-    fill: string;
-    borderWidth: number;
-    borderColor: string;
-    stroke?: string;
-    strokeOpacity?: number;
-  };
-}
-
 /**
  * デモの世界地図（jvectormap）。国を mapColor（無ければグレー）で塗り、決めた国の位置に印を置く
  */
@@ -78,7 +66,7 @@ export default function CountryMap({ mapColor }: CountryMapProps) {
               strokeOpacity: 0,
             },
           },
-        ] as Marker[]
+        ]
       }
       zoomOnScroll={false}
       zoomMax={12}

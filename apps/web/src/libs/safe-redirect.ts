@@ -1,12 +1,11 @@
 import "server-only"
 
-import { env } from "@/env"
+import { APP_ORIGIN } from "./app-origin"
 
 /**
- * NEXT_PUBLIC_APP_URL から末尾の / やパスを落とした、web の origin（`https://example.com`）。
- * 末尾に / が残ると、戻り先の origin の比較が必ず失敗する
+ * サインイン後の戻り先を渡す、クエリとフォームの項目の名前
  */
-const APP_ORIGIN = new URL(env.NEXT_PUBLIC_APP_URL).origin
+export const REDIRECT_PARAM = "redirect"
 
 /**
  * サインイン後の戻り先を、自分の origin の中のパスとクエリにして返す。外を指すもの・解釈できないものは "/" にする

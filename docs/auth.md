@@ -146,7 +146,7 @@ Google の `redirect_uri` を直接 Express api に向けず、web が前段で�
 | `localhost:3000/api/auth/callback/google` | **Next.js Route Handler** | web (:3000) | `apps/web/src/app/api/auth/callback/google/route.ts` |
 | `localhost:8080/api/auth/google` | **Express の POST エンドポイント** | api (:8080) | `apps/api/src/controller/auth/google.ts` |
 
-Google に渡す `redirect_uri`（`apps/web/src/app/sign-in/actions.ts`）は `${NEXT_PUBLIC_APP_URL}/api/auth/callback/google` で、`NEXT_PUBLIC_APP_URL` は web の URL。
+Google に渡す `redirect_uri`（`apps/web/src/libs/app-origin.ts` の `GOOGLE_REDIRECT_URI`）は、`NEXT_PUBLIC_APP_URL` の origin に `/api/auth/callback/google` を付けたもので、`NEXT_PUBLIC_APP_URL` は web の URL。
 Next.js は `app/api/foo/route.ts` があると `/api/foo` を HTTP エンドポイントとして公開するので、この `/api/...` は web の Route Handler を指す。
 
 ## セキュリティ設計のまとめ

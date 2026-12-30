@@ -4,9 +4,10 @@ import { NextRequest, NextResponse } from "next/server"
 import { authGoogleResponseSchema } from "@repo/api-schema"
 
 import { env } from "@/env"
-import { SignInError } from "@/features/auth/sign-in-errors"
+import { SIGN_IN_ERROR_PARAM, SignInError } from "@/features/auth/sign-in-errors"
+import { GOOGLE_REDIRECT_URI } from "@/libs/app-origin"
 import { OAUTH_REDIRECT_COOKIE, OAUTH_STATE_COOKIE, setAuthCookies } from "@/libs/auth"
-import { resolveSafeRedirectPath } from "@/libs/safe-redirect"
+import { REDIRECT_PARAM, resolveSafeRedirectPath } from "@/libs/safe-redirect"
 
 const API_BASE_URL = env.API_URL
 
@@ -15,9 +16,9 @@ const API_BASE_URL = env.API_URL
  */
 const redirectToSignInWithError = (req: NextRequest, error: SignInError, redirectTo: string): NextResponse => {
   const url = new URL("/sign-in", req.url)
-  url.searchParams.set("error", error)
+  url.searchParams.set(SIGN_IN_ERROR_PARAM, error)
   // サインインし直した後に元の画面へ戻れるよう、戻り先も付ける
-  if (redirectTo !== "/") url.searchParams.set("redirect", redirectTo)
+  if (redirectTo !== "/") url.searchParams.set(REDIRECT_PARAM, redirectTo)
   return NextResponse.redirect(url)
 }
 
@@ -49,21 +50,24 @@ export const GET = async (req: NextRequest) => {
     return redirectToSignInWithError(req, "state_mismatch", redirectTo)
   }
 
-  const apiRes = await fetch(`${API_BASE_URL}/api/auth/google`, {
-    body: JSON.stringify({
-      code,
-      redirect_uri: `${env.NEXT_PUBLIC_APP_URL}/api/auth/callback/google`,
-    }),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-  })
+  // api の障害（通信エラー・想定外の応答）でも素の 500 にせず、サインイン画面に戻す
+  try {
+    const apiRes = await fetch(`${API_BASE_URL}/api/auth/google`, {
+      // Google は code を token に換えるときに、redirect_uri が認可のリクエストと完全に一致するかを確かめる
+      body: JSON.stringify({ code, redirect_uri: GOOGLE_REDIRECT_URI }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    })
 
-  if (!apiRes.ok) {
+    if (!apiRes.ok) {
+      return redirectToSignInWithError(req, "auth_failed", redirectTo)
+    }
+
+    const json = authGoogleResponseSchema.parse(await apiRes.json())
+    await setAuthCookies(json.access_token, json.refresh_token)
+  } catch {
     return redirectToSignInWithError(req, "auth_failed", redirectTo)
   }
-
-  const json = authGoogleResponseSchema.parse(await apiRes.json())
-  await setAuthCookies(json.access_token, json.refresh_token)
 
   return NextResponse.redirect(new URL(redirectTo, req.url))
 }

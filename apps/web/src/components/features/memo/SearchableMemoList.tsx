@@ -14,7 +14,7 @@ type Props = {
 }
 
 /**
- * 検索欄とメモの一覧。メモの検索の store を作って検索欄に渡し、一覧には store の検索の結果を出す。検索の結果はサーバーで取ったメモ（initialMemos）から始める
+ * 検索欄とメモの一覧を出す。メモの検索の store を作って検索欄に渡し、一覧には store の検索の結果を、サーバーで取ったメモ（initialMemos）から始めて出す
  */
 export function SearchableMemoList({ initialMemos }: Props) {
   // zustand の useStore は、サーバーの描画と hydration では store を作ったときの値（getInitialState）を返すので、サーバーで取ったメモは作るときに渡す。
