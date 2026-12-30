@@ -9,8 +9,8 @@ import { OAUTH_STATE_COOKIE, setAuthCookies } from "@/libs/auth"
 const API_BASE_URL = env.API_URL
 
 /**
- * Google のログインから戻ったときに、cookie の state と照合して code を api で検証し、返ってきた access token と refresh token を cookie に保存してホームへ移す。
- * 拒否・パラメータ不足・state の不一致・api の失敗は、理由をクエリに付けてログイン画面へ移す
+ * Google のサインインから戻ったリクエストを受け、cookie の state と照合してから code を api で検証し、返ってきた access token と refresh token を cookie に保存してトップに送る。
+ * Google での拒否・パラメータの不足・state の不一致・api の失敗は、理由を `?error=` に付けてサインイン画面に送る
  */
 export const GET = async (req: NextRequest) => {
   const url = new URL(req.url)

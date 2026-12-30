@@ -1,7 +1,7 @@
 import Link from "next/link"
 
 /**
- * メモが 1 件も無いときに、「まだメモがありません」と最初のメモを作る頁へのリンクを表示する
+ * メモが 1 件も無いときに、「まだメモがありません」と最初のメモを作る画面へのリンクを表示する
  */
 export function MemoEmptyState() {
   return (

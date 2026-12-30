@@ -7,7 +7,7 @@ import { UserBotAnimation } from "@/components/features/user/user-bot-animation"
 import { userApi } from "@/features/user/user.api"
 
 /**
- * トップの頁。ログイン中のユーザーの情報（ID・名前・メール・作成日時）と、取り直すボタンを表示する。取得に失敗したらエラーの知らせを出す
+ * トップの画面。ログイン中のユーザーの情報（ID・名前・メール・作成日時）と、取り直すボタンを表示する。取得に失敗したらエラーの知らせを出す
  */
 export default async function Home() {
   let user: GetUserResponse | null = null

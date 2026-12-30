@@ -29,14 +29,11 @@ type Props = {
 }
 
 /**
- * サインインの頁。サインインの失敗の理由（error クエリがあれば）と、Google でサインインするボタン（startGoogleOAuth を呼ぶ）を表示する。
- * 本番でなければ開発用のログインのリンクも出す。使える access token の cookie があれば、頁を出さずにトップへ移る
+ * サインイン画面。失敗の理由（`?error=` があれば）と Google でサインインするボタン、production でなければ開発用のログインのリンクを表示し、
+ * 期限の近くない access token の cookie があれば、画面を出さずにトップに送る
  */
 export default async function SignInPage({ searchParams }: Props) {
-  /**
-   * 有効な access の cookie があればトップに戻す。proxy の更新が、同時に来た別のリクエストに
-   * 先を越されて 401 になった場合（新しい cookie は先のリクエストで届いている）の受け口
-   */
+  // proxy の更新が同時に来た別のリクエストに先を越されて失敗しても、新しい cookie はそのリクエストで届いているので、使える access token があればトップに戻す
   const accessToken = await getAccessToken()
   if (accessToken && !isAccessTokenExpiringSoon(accessToken)) {
     redirect("/")

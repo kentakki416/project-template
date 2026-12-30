@@ -27,9 +27,7 @@ export function MemoSearch() {
         const searchResponse = (await res.json()) as { memos: GetMemoListResponse["memos"] }
         setStoreResults(searchResponse.memos)
       } catch (err) {
-        /**
-         * 入力が変わって前のリクエストを中断したときの AbortError は、失敗として扱わない
-         */
+        // 入力が変わって前のリクエストを中断したときの AbortError は、失敗として扱わない
         if (err instanceof Error && err.name === "AbortError") return
         console.error("メモ検索に失敗しました", err)
       } finally {

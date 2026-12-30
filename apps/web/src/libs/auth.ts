@@ -12,13 +12,8 @@ const ACCESS_TOKEN_MAX_AGE = 60 * 15
 const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 7
 
 /**
- * access / refresh の cookie の属性。cookies()（Server Action / Route Handler）と
- * proxy の NextResponse の両方から同じ属性で書くために export する。
- *
- * sameSite="lax" を使う理由:
- * OAuth コールバック（google.com → /api/auth/callback/google → /）は cross-site 起点の
- * 連鎖ナビゲーションになるため、strict だと最終遷移先で cookie が送信されず
- * proxy が認証無しと判定してしまう。CSRF は state パラメータで対策済み。
+ * access token と refresh token の cookie の sameSite は lax にする。Google から callback を経て画面へ移る遷移は外のサイトから始まるので、
+ * strict だと最後の画面で cookie が送られない（サインインの CSRF は state で防ぐ）
  */
 export const ACCESS_TOKEN_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -43,12 +38,10 @@ export const REFRESH_TOKEN_COOKIE_OPTIONS = {
 const ACCESS_TOKEN_REFRESH_MARGIN_SECONDS = 30
 
 /**
- * access token の期限が近いかを判定する。payload の exp まで 30 秒を切っているか、exp を読めないときに true を返す。署名は検証しない
+ * access token の期限が近いかを返す。exp まで ACCESS_TOKEN_REFRESH_MARGIN_SECONDS 秒を切っているか、exp を読めないときに true
  */
 export const isAccessTokenExpiringSoon = (token: string): boolean => {
-  /**
-   * 署名の検証は api が行うので、ここでは payload の exp を読むだけにする
-   */
+  // 署名の検証は api がするので、ここでは payload の exp を読むだけにする
   try {
     const payload = token.split(".")[1] ?? ""
     const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"))

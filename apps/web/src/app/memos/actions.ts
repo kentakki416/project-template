@@ -36,9 +36,7 @@ export const createMemoAction = async (
   }
 
   revalidatePath("/memos")
-  /**
-   * redirect は例外（NEXT_REDIRECT）を投げて遷移するので、try/catch の外で呼ぶ
-   */
+  // redirect は例外（NEXT_REDIRECT）を投げて遷移するので、try/catch の外で呼ぶ
   redirect("/memos")
 }
 

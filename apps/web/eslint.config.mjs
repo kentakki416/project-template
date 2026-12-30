@@ -26,9 +26,7 @@ const eslintConfig = defineConfig([
       },
     },
   },
-  /**
-   * eslint-config-next の既定の ignores を上書きする
-   */
+  // eslint-config-next の既定の ignores と同じパス。ignores は足し合わされるので、既定のパスを lint するときは消さずに `!build/**` のように ! を付けて足す
   globalIgnores([
     ".next/**",
     "out/**",
