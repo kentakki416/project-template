@@ -36,9 +36,7 @@ const columns: Column<UserRow>[] = [
       <Tooltip content="ユーザーが紐付けているログイン方法" placement="top">
         <span className="inline-flex items-center gap-1" tabIndex={0}>
           ログイン方法
-          {/**
-           * SVGR が viewBox を消すので、小さく描くときは viewBox を渡す（渡さないと切れる）
-           */}
+          {/* SVGR が viewBox を消すので、小さく描くときは viewBox を渡す（渡さないと切れる） */}
           <InfoIcon className="size-4" viewBox="0 0 24 24" />
         </span>
       </Tooltip>
@@ -71,8 +69,7 @@ type Props = {
 }
 
 /**
- * ユーザー一覧の表。ユーザー・メールアドレス・ログイン方法・登録日時の列を、server モードの DataTable で出す。
- * 名前・メールアドレスの検索、ログイン方法と登録日の絞り込み、ページ送りを付け、行を押すとユーザー詳細へ移る
+ * ユーザー一覧の表を、server モードの DataTable で出す。名前・メールアドレスの検索、ログイン方法と登録日の絞り込み、ページ送りを付け、行を押すとユーザー詳細へ移る
  */
 export default function UserTable({ page, perPage, totalCount, users }: Props) {
   return (

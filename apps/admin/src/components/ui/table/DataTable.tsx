@@ -64,9 +64,7 @@ type PaginationConfig = {
 type FilterOption = { label: string; value: string }
 
 /**
- * server モードのフィルタ定義。type を省略したら select。
- * key は URL の検索パラメータ名（行のフィールドと一致しなくてよい）。
- * dateRange は `{key}_from` / `{key}_to`（`YYYY-MM-DD`、両端を含む）
+ * server モードのフィルタの定義（type を省略したら select）。key は URL の検索パラメータの名前で、dateRange は `{key}_from` と `{key}_to` に両端を含む日付（`YYYY-MM-DD`）を持つ
  */
 export type FilterConfig =
   | { key: string; label: string; options: FilterOption[]; type?: "select" }
@@ -78,9 +76,8 @@ export type FilterConfig =
 export type ClientFilterConfig<T> = { key: keyof T & string; label: string; options: FilterOption[] }
 
 /**
- * サーバー側で検索・絞り込み・ページングするときの設定。
- * 指定すると状態を URL の検索パラメータ（q / page / per_page / 絞り込みの key）で持ち、data はその 1 ページ分として扱う。
- * page / perPage は api が実際に使った値（URL を手で書き換えても、表示とページ数が api と食い違わないように）
+ * サーバー側で検索・絞り込み・ページングするときの設定で、data はその 1 ページ分として扱う。
+ * page と perPage には api が実際に使った値を渡す（URL を手で書き換えても、表示とページ数が api と食い違わないように）
  */
 type ServerModeConfig = {
   page: number
@@ -164,8 +161,7 @@ const listFilterValueKeys = (filter: FilterConfig): string[] =>
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 /**
- * フィルタの値として使えるものだけを取り出す（select は選択肢にある値、dateRange は `YYYY-MM-DD`）。
- * URL を手で書き換えた値を、効いていない絞り込みとして数えないため
+ * readValue で読んだフィルタの値のうち、使えるもの（select は選択肢にある値、dateRange は `YYYY-MM-DD`）だけを返す
  */
 const pickValidFilterValues = (filters: FilterConfig[], readValue: (key: string) => string | null | undefined): FilterValues => {
   const values: FilterValues = {}
@@ -176,6 +172,7 @@ const pickValidFilterValues = (filters: FilterConfig[], readValue: (key: string)
       const isValid = filter.type === "dateRange"
         ? DATE_PATTERN.test(value)
         : filter.options.some((option) => option.value === value)
+      // URL を手で書き換えた値を、効いていない絞り込みとして数えない
       if (isValid) values[key] = value
     }
   }
@@ -183,7 +180,7 @@ const pickValidFilterValues = (filters: FilterConfig[], readValue: (key: string)
 }
 
 /**
- * 値が入っているフィルタの数（dateRange は片方だけでも 1 つと数える）
+ * 値が入っているフィルタの数を返す。dateRange は片方だけでも 1 つと数える
  */
 const countActiveFilters = (filters: FilterConfig[], values: FilterValues): number =>
   filters.filter((filter) => listFilterValueKeys(filter).some((key) => values[key])).length
@@ -218,7 +215,7 @@ const applySearchParamUpdates = (
 }
 
 /**
- * 検索・絞り込み・ページングを、ブラウザ側（client モード）かサーバー側（server モード）で行う
+ * 表を出し、検索・絞り込み・ページングを、server を渡せばサーバー側（server モード）、渡さなければブラウザ側（client モード）で行う
  */
 export default function DataTable<T>(props: DataTableProps<T>) {
   if (props.server) {
@@ -228,8 +225,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 }
 
 /**
- * 状態を URL の検索パラメータで持ち、変えたら router.replace で画面（Server Component）に取り直させる。
- * useSearchParams はここでだけ呼ぶ（client モードを静的なページで使っても Suspense が要らないように）
+ * 状態を URL の検索パラメータで持ち、変えたら router.replace で画面（Server Component）に取り直させる
  */
 function ServerStateDataTable<T>({
   columns,
@@ -244,21 +240,18 @@ function ServerStateDataTable<T>({
 }: BaseProps<T> & ServerModeProps) {
   const router = useRouter()
   const pathname = usePathname()
+  // useSearchParams はここでだけ呼ぶ（client モードを静的なページで使っても Suspense が要らないように）
   const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
 
   const urlQuery = searchParams.get(QUERY_PARAM) ?? ""
   const [query, setQuery] = useState(urlQuery)
   const [lastUrlQuery, setLastUrlQuery] = useState(urlQuery)
-  /**
-   * 自分で URL に書いた検索語。URL がこの値になったのは自分の書き込みなので、入力欄には戻さない
-   * （書き込みの間に打った文字を消さないため）
-   */
+  // 自分で URL に書いた検索語。URL がこの値に変わったときは、書き込みの間に打った文字を消さないよう、
+  // 入力欄に戻さない
   const [requestedQuery, setRequestedQuery] = useState<string | null>(null)
 
-  /**
-   * ブラウザの戻る・進むなどで URL の検索語が外から変わったら、入力欄をそれに合わせる
-   */
+  // ブラウザの戻る・進むなどで URL の検索語が外から変わったら、入力欄をそれに合わせる
   if (urlQuery !== lastUrlQuery) {
     setLastUrlQuery(urlQuery)
     if (urlQuery === requestedQuery) setRequestedQuery(null)
@@ -270,10 +263,8 @@ function ServerStateDataTable<T>({
     [filters, searchParams],
   )
 
-  /**
-   * 最後に書いた検索パラメータ。searchParams は遷移が終わるまで古い値のままなので、
-   * 遷移の途中に続けて操作したとき（絞り込みの直後にページを押すなど）に、前の操作を消さないようここから組み立てる
-   */
+  // 最後に書いた検索パラメータ。searchParams は遷移が終わるまで古い値のままなので、遷移の途中に続けて
+  // 操作したとき（絞り込みの直後にページを押すなど）に前の操作を消さないよう、ここから組み立てる
   const latestSearchParamsRef = useRef(searchParams.toString())
   useEffect(() => {
     latestSearchParamsRef.current = searchParams.toString()
@@ -414,7 +405,7 @@ type DataTableViewProps<T> = {
   getRowHref?: (row: T) => string
   getRowKey: (row: T) => string | number
   /**
-   * server モードで URL を変えた直後は true。テーブルを薄くする
+   * server モードで URL を変えて取り直している間は true（表を薄くする）
    */
   isPending: boolean
   onFiltersApply: (values: FilterValues) => void
@@ -440,8 +431,7 @@ type DataTableViewProps<T> = {
 }
 
 /**
- * 表の見た目。表示件数・検索欄・絞り込みの並び、表（無ければ emptyMessage）、件数とページ送りのフッターを出し、操作を on〜 に渡す。
- * 見た目は TailAdmin のデモに合わせる（検索・Filter・表・フッターは /products-list、表示件数は /data-tables）
+ * 表示件数・検索欄・絞り込みの並びと、表（無ければ emptyMessage）、件数とページ送りのフッターを出し、操作を on〜 に渡す
  */
 function DataTableView<T>({
   columns,
@@ -472,14 +462,11 @@ function DataTableView<T>({
   const lastIndex = firstIndex + rows.length - 1
 
   /**
-   * 行を押したときに、getRowHref の行き先へ移る。⌘ / Ctrl を押していれば新しいタブで開く。
+   * 行を押したときに getRowHref の行き先へ移る（⌘ / Ctrl を押していれば新しいタブで開く）。
    * 行の中のリンク・ボタン・入力欄を押したときと、文字を選んだだけ（コピーしようとした）のときは移らない
    */
   const openRowHref = (event: React.MouseEvent<HTMLTableRowElement>, row: T) => {
     if (!getRowHref) return
-    /**
-     * 行の中のリンク・ボタン・入力欄のクリックは、それぞれに任せる
-     */
     if ((event.target as HTMLElement).closest("a, button, input, select, label")) return
     if (window.getSelection()?.toString()) return
     const href = getRowHref(row)
@@ -490,6 +477,7 @@ function DataTableView<T>({
     router.push(href)
   }
 
+  // 見た目は TailAdmin のデモに合わせる（検索・Filter・表・フッターは /products-list、表示件数は /data-tables）
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
       {hasToolbar && (
@@ -631,8 +619,7 @@ type FilterPopoverProps = {
 }
 
 /**
- * 絞り込みのボタンとポップオーバー。ボタンに効いている絞り込みの数を出し、中で選んだ値は「適用」で反映する。「リセット」は空にしてすぐ反映する。
- * ポップオーバーは body の直下に出す（表の枠は overflow-hidden なので、中に置くと行が少ないときに切れる）
+ * 絞り込みのボタンとポップオーバー。ボタンに効いている絞り込みの数を出し、中で選んだ値は「適用」で反映し、「リセット」は空にしてすぐ反映する
  */
 function FilterPopover({ appliedValues, filters, onApply }: FilterPopoverProps) {
   const [isOpen, setIsOpen] = useState(false)
@@ -658,9 +645,7 @@ function FilterPopover({ appliedValues, filters, onApply }: FilterPopoverProps) 
   const { getFloatingProps, getReferenceProps } = useInteractions([
     useClick(context),
     useDismiss(context, {
-      /**
-       * 日付のカレンダーもポップオーバーの外（body の直下）に出るので、そこでのクリックでは閉じない
-       */
+      // 日付のカレンダーもポップオーバーの外（body の直下）に出るので、そこでのクリックでは閉じない
       outsidePress: (event) => !(event.target as Element | null)?.closest(".flatpickr-calendar"),
     }),
     useRole(context, { role: "dialog" }),
@@ -697,12 +682,10 @@ function FilterPopover({ appliedValues, filters, onApply }: FilterPopoverProps) 
           </span>
         )}
       </button>
+      {/* ポップオーバーは body の直下に出す（表の枠は overflow-hidden なので、中に置くと行が少ないときに切れる） */}
       {isOpen && (
         <FloatingPortal>
-          {/**
-           * 開いたらポップオーバーの中にフォーカスを移し、閉じたらボタンに戻す。
-           * 日付のカレンダーはポップオーバーの外に出るので、外へのフォーカスは閉じ込めない（modal にしない）
-           */}
+          {/* 日付のカレンダーはポップオーバーの外に出るので、外へのフォーカスを閉じ込めない（modal にしない） */}
           <FloatingFocusManager context={context} modal={false}>
             <div
               ref={setFloating}

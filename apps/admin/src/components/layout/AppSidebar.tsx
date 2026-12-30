@@ -17,8 +17,7 @@ const navSections: NavSection[] = [mainNavSection, demoNavSection]
 type SubmenuState = { itemIndex: number; sectionIndex: number } | null
 
 /**
- * `/` は完全一致、それ以外はパスの segment 境界での前方一致
- * （ユーザー詳細の /users/1 でも「ユーザー管理」（/users）を選択中にする）
+ * 今のページ（pathname）で、リンク先が path のメニューを選択中にするかを返す。path が `/` なら完全一致、ほかは path そのものかその下のパス（/users に対する /users/1 など）で true
  */
 const isPathActive = (pathname: string, path: string): boolean =>
   path === "/" ? pathname === path : pathname === path || pathname.startsWith(`${path}/`)
@@ -44,8 +43,7 @@ const findSubmenuByPathname = (pathname: string): SubmenuState => {
 const buildSubmenuKey = (sectionIndex: number, itemIndex: number): string => `${sectionIndex}-${itemIndex}`
 
 /**
- * 左のサイドバー。ロゴと、メニュー・デモのセクションを並べ、今のページのメニューを選択中にする。サブメニューは押して開閉し、ページを移ると今のページのサブメニューを開き直す。
- * 畳んでいるときはマウスを乗せると広げる
+ * 左のサイドバーに、ロゴとメニューのセクションを並べ、今のページのメニューを選択中にする。ページを移ると今のページのサブメニューを開き、畳んでいるときはマウスを乗せると広げる
  */
 export default function AppSidebar() {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar()
@@ -180,9 +178,7 @@ export default function AppSidebar() {
   }
 
   useEffect(() => {
-    /**
-     * サブメニューを開いたときに、中身の高さを測って開閉のアニメーションに使う
-     */
+    // サブメニューを開いたときに、中身の高さを測って開閉のアニメーションに使う
     if (openSubmenu !== null) {
       const key = buildSubmenuKey(openSubmenu.sectionIndex, openSubmenu.itemIndex)
       if (subMenuRefs.current[key]) {

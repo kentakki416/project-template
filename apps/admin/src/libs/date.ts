@@ -31,9 +31,7 @@ const resolveTimeZoneOffsetAt = (time: number): string => {
   const name = timeZoneOffsetFormatter
     .formatToParts(new Date(time))
     .find((part) => part.type === "timeZoneName")?.value
-  /**
-   * longOffset は `GMT+09:00`。UTC は `GMT` だけになる
-   */
+  // longOffset は `GMT+09:00` の形で、ずれが 0 のときは ICU の版によって `GMT` だけになる
   return name?.match(/[+-]\d{2}:\d{2}/)?.[0] ?? "+00:00"
 }
 
@@ -50,9 +48,7 @@ const convertOffsetToMinutes = (offset: string): number => {
  * 設定のタイムゾーンで、日付（`YYYY-MM-DD`）の 0 時の UTC からのずれを `+09:00` の形で返す
  */
 const resolveTimeZoneOffset = (date: string): string => {
-  /**
-   * UTC の 0 時のずれで見当を付け、その分ずらした時刻（＝その日の 0 時の近く）でもう一度取る（夏時間の切り替わる日に 1 時間ずれないように）
-   */
+  // UTC の 0 時のずれで見当を付け、その分ずらした時刻（＝その日の 0 時の近く）でもう一度取る（夏時間の切り替わる日に 1 時間ずれないように）
   const utcMidnight = Date.parse(`${date}T00:00:00Z`)
   const guess = convertOffsetToMinutes(resolveTimeZoneOffsetAt(utcMidnight))
   return resolveTimeZoneOffsetAt(utcMidnight - guess * 60 * 1000)

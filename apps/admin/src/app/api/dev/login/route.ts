@@ -11,16 +11,11 @@ import { setAuthCookies } from "@/libs/auth"
 const DEV_ADMIN_EMAIL = "admin@dev.local"
 
 /**
- * 開発環境専用の admin ログイン。GET /api/dev/login を開くと、seed で入れた dev admin として
- * api の dev-login を呼び、access / refresh token を cookie に保存して / に送る。production では 404 を返す
+ * 開発用に、seed で入れた dev admin（DEV_ADMIN_EMAIL）で api の dev-login を呼び、access token と refresh token を cookie に保存してトップに送る。
+ * production では 404 を返す
  */
 export const GET = async (req: NextRequest) => {
-  /**
-   * 多重ガード:
-   * 1. ここで NODE_ENV === "production" なら 404
-   * 2. proxy.ts で /api/dev/login は production 以外でだけ公開のパスにする
-   * 3. api 側も production では dev-login のルート自体が無い
-   */
+  // production では proxy が公開のパスに含めず、api にも dev-login が無いが、どちらかの設定を誤っても開かないように、ここでも 404 を返す
   if (env.NODE_ENV === "production") {
     return new NextResponse("Not Found", { status: 404 })
   }

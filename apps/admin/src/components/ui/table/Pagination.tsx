@@ -17,18 +17,16 @@ const MAX_PAGES_WITHOUT_ELLIPSIS = 7
 const SIBLING_COUNT = 2
 
 /**
- * ページ送りに並べる番号と「…」の並びを作る。ページ数が少なければ全部の番号、多ければ「1、…、今のページの前後 2 つ、…、最後」にする。
- * TailAdmin のデモの /products-list は全ページを並べるため、件数が多いと並びきらない
+ * ページ送りに並べる番号と「…」の並びを作る。ページ数が少なければ全部の番号、多ければ「1、…、今のページの前後 2 つ、…、最後」にする
  */
 const buildPageItems = (currentPage: number, totalPages: number): PageItem[] => {
   if (totalPages <= MAX_PAGES_WITHOUT_ELLIPSIS) {
     return Array.from({ length: totalPages }, (_, i) => i + 1)
   }
-  /**
-   * 「…」が 1 ページだけを隠すときは、「…」の代わりにその番号を出す
-   */
+  // TailAdmin のデモの /products-list のように全ページを並べると、件数が多いときに並びきらないので「…」で省く
   const nearStart = Math.max(2, currentPage - SIBLING_COUNT)
   const nearEnd = Math.min(totalPages - 1, currentPage + SIBLING_COUNT)
+  // 「…」が 1 ページだけを隠すときは、「…」の代わりにその番号を出す
   const start = nearStart === 3 ? 2 : nearStart
   const end = nearEnd === totalPages - 2 ? totalPages - 1 : nearEnd
   const middle = Array.from({ length: end - start + 1 }, (_, i) => start + i)
@@ -45,10 +43,10 @@ const ARROW_BUTTON_CLASS_NAME =
   "shadow-theme-xs flex items-center gap-2 rounded-lg border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50 sm:p-2.5 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/3 dark:hover:text-gray-200"
 
 /**
- * ページ送り。前後のページへのボタンとページの番号（多ければ「…」で省く）を並べ、押すと onPageChange にページを渡す。
- * 見た目は TailAdmin のデモの /products-list に合わせる
+ * ページ送り。前後のページへのボタンとページの番号（多ければ「…」で省く）を並べ、押すと onPageChange にページを渡す
  */
 export default function Pagination({ currentPage, onPageChange, totalPages }: PaginationProps) {
+  // 見た目は TailAdmin のデモの /products-list に合わせる
   return (
     <div className="flex w-full items-center justify-between gap-2 rounded-lg bg-gray-50 p-4 sm:w-auto sm:justify-normal sm:rounded-none sm:bg-transparent sm:p-0 dark:bg-gray-900 dark:sm:bg-transparent">
       <button

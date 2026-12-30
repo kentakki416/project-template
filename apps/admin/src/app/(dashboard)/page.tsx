@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 }
 
 /**
- * ホームの画面。今はダッシュボードを作る場所の案内だけを表示する。プロジェクトのダッシュボードはここに作る
+ * ホームの画面を表示する。今はダッシュボードを作る場所の案内だけを出す
  */
 export default function HomePage() {
   return (
