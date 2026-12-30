@@ -419,6 +419,8 @@ secret は足さない。送り先の API キーは、送り先が決まった�
 | console・silent のロガーへの `trace_id` | console はローカル用、silent はテスト用 | なし |
 | Collector のキューをディスク（EFS）に置く | Fargate のディスクはタスクと一緒に消える。EFS を足すと費用と構成が増える | 送り先の障害で失うデータが問題になったとき |
 | Collector 自身のメトリクス（送信の失敗数・キューの長さ）を送る | 送り先が無い | 送り先を決めたとき（Collector の `service.telemetry` で送り先に送る） |
+| Terraform のテスト（Collector を無効にしたとき、ECS のタスク定義が今と変わらないこと）を足し、CI で流す | 今は要らない（2026-12-30 の回答）。手元の `terraform test` では確かめた | 必要になったとき |
+| ECS の resource detector がメタデータに送る GET を、外への HTTP の時間のメトリクスと span から外す | SDK の起動ごとに 2 回だけで小さいので、許容する（2026-12-30 の回答）。外すには detector を NodeSDK の `start()` の中で動かす必要があり、resource を `createResource` の 1 か所で組み立てる今の作りが変わる | なし |
 
 <details><summary>真似る既存の実装（6 件）</summary>
 
