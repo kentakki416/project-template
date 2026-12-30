@@ -41,7 +41,7 @@ BullMQ の stalled 検出 / リトライ / ECS deploy 時の SIGKILL で **同�
 - write は upsert / 既処理フラグ / 決定的キーでの dedupe で冪等化する
 - exactly-once が必要なら DB 側で transactional outbox を組む（worker 単体では実現できない）
 
-`src/runtime/graceful-shutdown.ts` は SIGTERM/SIGINT で全 `JobConsumer.close()`（in-flight ジョブの完了を待つ）→ queue のジョブの数の記録を止める → DB/Redis 切断 → トレース・ログ・メトリクスを送り切る（5 秒まで）→ exit 0。1 ジョブの最大処理時間が、ECS の `stop_timeout_seconds` から送り切るのを待つ 5 秒を引いた時間を超えないよう設計する。
+`src/runtime/graceful-shutdown.ts` は SIGTERM/SIGINT で全 `JobConsumer.close()`（in-flight ジョブの完了を待つ）→ queue のジョブの数の記録を止める → DB/Redis 切断 → トレース・ログ・メトリクスを送り切る（5 秒まで）→ exit 0。1 ジョブの最大処理時間が、ECS のタスク定義の `stopTimeout`（`infra/terraform` で指定していないので、Fargate の既定の 30 秒）から送り切るのを待つ 5 秒を引いた時間を超えないよう設計する。
 
 ## 環境変数
 
@@ -58,7 +58,7 @@ BullMQ の stalled 検出 / リトライ / ECS deploy 時の SIGKILL で **同�
 | `NODE_ENV` | no | `development` | `development` / `test` / `production` |
 | `LOGGER_TYPE` | no | `pino` | `pino` / `winston` / `console` / `silent` |
 | `LOG_LEVEL` | no | `info` | `debug` / `info` / `warn` / `error` |
-| `WORKER_CONCURRENCY` | no | `10` | 1 worker あたりの同時並行ジョブ数 |
+| `WORKER_CONCURRENCY` | no | `10` | queue ごとの同時実行ジョブ数（worker 全体の上限ではない） |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | - | OTLP の送り先。無ければ OTel の SDK を起動しない（`@repo/otel`） |
 | `OTEL_SDK_DISABLED` | no | `false` | `true` なら endpoint があっても OTel の SDK を起動しない |
 | `TELEMETRY_LOG_LEVEL` | no | `warn` | OTLP で送るログの最低のレベル。stdout に出すログと、SDK 自身のログ（`OTEL_LOG_LEVEL`）には効かない |

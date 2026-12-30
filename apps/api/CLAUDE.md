@@ -34,8 +34,8 @@ pnpm test:coverage # カバレッジ計測（coverage/ に出力）
 service は `@repo/events` の `EventTracker` で、**操作が成功したときだけ**記録する。失敗を記録したい場合は別イベントにする（成功イベントに成否フラグを混ぜると集計時に事故る）。
 
 - **送出は `await` しない。** `EventTracker.track()` の戻り値は `void` で、失敗は実装側が catch する
-- **`userId` は、controller の `execute` で `req` を `AuthRequest`（`src/middleware/auth.ts`）として受け取り、`req.userId` を読む。** `/api/memo` のように `PUBLIC_PATHS` に含まれるパスは未ログインでも呼べるため `undefined` になりうる。**匿名ユーザーは追跡しない方針**なので、その場合は送出をスキップする
-- **auth middleware は公開パスでも optional 認証を行う。** トークンがあれば `req.userId` を埋め、無くても 401 にしない。早期 return すると公開パスで有効なトークンを渡しても userId が入らず、イベントが永久に記録されない
+- **`userId` は、controller の `execute` で `req` を `AuthRequest`（`src/middleware/auth.ts`）として受け取り、`req.userId` を読む。** `/api/memo` のように `PUBLIC_PATHS` に含まれるパスは未ログインでも呼べるため `undefined` になりうる。**`undefined`（匿名ユーザー）のときは送出しない**
+- **auth middleware は公開パスでも optional 認証を行う。** トークンがあれば `req.userId` を埋め、無くても 401 にしない
 - `POST /api/events` は `PUBLIC_PATHS` に含めない（認証必須）。`userId` はボディから受け取らず server 側で解決する
 
 ## エラーハンドリング（Result 型）
@@ -58,7 +58,7 @@ try/catch を許容するのは次の 2 つだけ。
 
 - **Service はユニットテスト**（`vi.fn()` で Repository をモック、DB 不要）、**Controller はインテグレーションテスト**（`supertest` で HTTP レイヤーから検証）。Controller のテストは Postgres・Redis に本物を使う。キー名・TTL・型変換・SQL の誤りは mock では検出できないため
 - **`describe` を「正常系」「異常系」で必ず分類する**。トップレベルはテスト対象（関数名 / エンドポイント）にし、その直下に分類の `describe` を置く。異常系の抜け漏れに気付きやすくするため
-- **テストは接続先の DB と Redis を空にする**（`test/controller/setup.ts` の `cleanupTestData` が `public` スキーマの全テーブルを TRUNCATE し、`cleanupTestRedis` が FLUSHDB する）。開発用のデータを消さないよう、`test/vitest.setup.ts` は `DATABASE_URL` の DB 名を `project-template_test` に、`REDIS_URL` を DB 1 に、設定されていても置き換え、`cleanupTestData` は接続先の DB 名が `_test` で終わらなければ止まる。この置き換えと確認を外さない
+- **テストは接続先の DB と Redis を空にする**（`test/controller/setup.ts` の `cleanupTestData` が `public` スキーマの全テーブルを TRUNCATE し、`cleanupTestRedis` が FLUSHDB する）。`test/vitest.setup.ts` は `DATABASE_URL` の DB 名を `project-template_test` に、`REDIS_URL` を DB 1 に、設定されていても置き換え、`cleanupTestData` は接続先の DB 名が `_test` で終わらなければ止まる。この置き換えと確認を外さない
 - **エラーメッセージ等の文字列は assertion しない**。文言変更・i18n・ログ改善のたびに無関係なテストが落ちるため。Service は `Result` の構造（`ok` / `statusCode` / `type`）、Controller は HTTP ステータスとボディの存在のみ検証する
 - **Controller のテストのアサーションは最終状態まで含める**。呼び出し回数だけでなく DB / Redis の結果まで確認する
 - **オブジェクトは一括 assertion にする**。API レスポンス（外部契約）は `toEqual` + `expect.any(...)`（フィールド増減で落ちる方が望ましい）、DB 行（内部状態）は `toMatchObject`
@@ -74,7 +74,7 @@ try/catch を許容するのは次の 2 つだけ。
 - すべて `/api/admin/` 配下に置き、`src/routes/admin-router.ts` にまとめる。Controller は `src/controller/admin/`。Service / Repository は共通のものを使い、admin 専用のものだけを足す
 - スキーマは `@repo/api-schema` の `admin/` に置く。一般ユーザーの API と同じ形なら re-export する
 - **認証**: admin は `admins` テーブル（`users` とは別）。トークンは admin 専用の鍵（`JWT_ADMIN_ACCESS_SECRET` / `JWT_ADMIN_REFRESH_SECRET`）で署名し、payload は `{ adminId }`。refresh の jti は Redis の `admin_refresh_token:{jti}`。JWT の鍵 4 つが 1 つでも同じ値なら `src/env.ts` が起動を止める
-- **`adminAuthMiddleware` は全体ではなく `/api/admin` の mount の中に置く**（`mountAdminApi`（`src/routes/admin-router.ts`）で mount する。テストの `createAdminTestApp` も同じ関数を使う）。Express 5 の mount は大文字小文字を区別しないので、全体に適用して文字列で比べると `/API/Admin/...` が判定をすり抜ける。一般ユーザーの `authMiddleware` は `/api/admin` を見ない
+- **`adminAuthMiddleware` は全体ではなく `/api/admin` の mount の中に置く**（`mountAdminApi`（`src/routes/admin-router.ts`）で mount する。テストの `createAdminTestApp` も同じ関数を使う）。一般ユーザーの `authMiddleware` は `/api/admin` を見ない
 - admin の認証をしないパスは `ADMIN_PUBLIC_PATHS`（mount からの相対で、完全一致で比べる。google / refresh / logout と、production 以外の dev-login）
 - **admin の登録**: `pnpm --filter @repo/db admin:create --email <email>`。dev / min / prd は GitHub Actions の「Admin Create」（`docs/deploy/prd.md`）。ローカルは seed で `admin@dev.local` が入り、`POST /api/admin/auth/dev-login` でログインできる（dev-login は `@dev.local` の admin しか受け付けない）
 
