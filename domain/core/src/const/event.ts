@@ -1,6 +1,6 @@
 /**
- * web・mobile が `POST /api/events` で送ってよいイベント。server が記録してよいかを確かめてから記録するイベントは入れない。
- * クライアントから受け取ると、送るだけで記録を偽造できるため
+ * web・mobile から受け取って記録してよいイベント。
+ * ここに入れるとユーザーが自分でリクエストを送るだけで記録を偽造できるので、server が記録してよいかを確かめてから記録するイベントは入れない
  */
 export const CLIENT_REPORTABLE_EVENT_NAMES = ["memo_viewed"] as const
 
