@@ -34,10 +34,8 @@ export class PinoLogger implements ILogger {
          * ログ 1 件ごとに、いまのログのコンテキスト（logContext）を足す
          */
         mixin: () => {
-          /**
-           * pino は mixin が返したオブジェクトにそのログの metadata を Object.assign で書き込むので、store をそのまま返すと、
-           * 後のログに前のログの metadata が付く
-           */
+          // pino は mixin が返したオブジェクトにそのログの metadata を Object.assign で書き込むので、store をそのまま返すと、
+          // 後のログに前のログの metadata が付く
           return { ...logContext.getStore() }
         },
         redact: {
