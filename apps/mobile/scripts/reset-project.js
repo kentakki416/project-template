@@ -42,8 +42,8 @@ const rl = readline.createInterface({
 });
 
 /**
- * userInput が "y" なら oldDirs のディレクトリを app-example に移し、そうでなければ消してから、app に index.tsx と _layout.tsx を作る。
- * 失敗したらエラーを出力して終える
+ * userInput が "y" なら oldDirs のディレクトリを app-example に移し、そうでなければ消す。
+ * どちらの場合も続けて app に index.tsx と _layout.tsx を作り、失敗したらエラーを出力して終える
  */
 const moveDirectories = async (userInput) => {
   try {
