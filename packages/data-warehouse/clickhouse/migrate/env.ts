@@ -4,10 +4,8 @@ import { z } from "zod"
  * URL の protocol を返す。URL として読めなければ undefined
  */
 const readUrlProtocol = (value: string): string | undefined => {
-  /**
-   * 形式の誤りは z.string().url() が報告する。Zod 3 は url() が失敗しても superRefine を実行するため、
-   * ここで new URL() の例外を投げると検証のエラーにならずに落ちる。
-   */
+  // 形式の誤りは z.string().url() が報告する。Zod 3 は url() が失敗しても superRefine を実行するので、
+  // ここで new URL() の例外を投げると、検証のエラーにならずに落ちる
   try {
     return new URL(value).protocol
   } catch {
@@ -22,12 +20,8 @@ const readUrlProtocol = (value: string): string | undefined => {
 const envSchema = z
   .object({
     /**
-     * CDC の実装。view の定義に埋める値と、ローカルの CDC を作り直すかを決める。
-     * none は CDC を張っていない環境で、view を作らない。
-     *
-     * ローカルも既定は none にし、CDC を試すときだけ materialized_postgresql を指定する。
-     * 取り込むテーブルが変わらない間、MaterializedPostgreSQL は replication slot を進めず、
-     * 止まった slot が WAL とシステムカタログの古い行を残し続けるため（docs/tech-stack/clickhouse/cdc.md）
+     * CDC の実装。view の定義に埋める値と、ローカルの CDC を作り直すかを決め、none なら view を作らない。
+     * ローカルも既定は none にする。取り込むテーブルが変わらない間、MaterializedPostgreSQL は replication slot を進めず、WAL とシステムカタログの古い行を残し続けるため（docs/tech-stack/clickhouse/cdc.md）
      */
     DATA_WAREHOUSE_CDC: z
       .enum(["materialized_postgresql", "clickpipes", "none"])
@@ -40,10 +34,7 @@ const envSchema = z
     DATA_WAREHOUSE_URL: z.string().url().default("http://localhost:8124"),
     DATA_WAREHOUSE_USER: z.string().default("default"),
     /**
-     * ローカルの MaterializedPostgreSQL が接続する Postgres。
-     * **ClickHouse のコンテナから見た**接続先なので、ホストは docker compose のサービス名になる。
-     * CDC を作るとき（materialized_postgresql）と、none で前に作った pg_cdc がこのプロジェクトのものか見分けるときに使う。
-     *
+     * ローカルの MaterializedPostgreSQL が ClickHouse のコンテナからつなぐ Postgres で、ホストは docker compose のサービス名にする。CDC を作るときと、前に作った pg_cdc がこのプロジェクトのものかを見分けるときに使う
      * TODO: DB 名は docker-compose.yaml の POSTGRES_DB と合わせてプロジェクト名に変更
      */
     LOCAL_CDC_POSTGRES_DATABASE: z.string().default("project-template_dev"),
@@ -52,9 +43,7 @@ const envSchema = z
     LOCAL_CDC_POSTGRES_USER: z.string().default("postgres"),
   })
   .superRefine((env, ctx) => {
-    /**
-     * materialized_postgresql は pg_cdc を消して作り直すローカル用のモード。ClickHouse Cloud（https）に向けて流さないよう止める。
-     */
+    // materialized_postgresql は pg_cdc を消して作り直すローカル用のモードなので、ClickHouse Cloud（https）に向けたときは止める
     const protocol = readUrlProtocol(env.DATA_WAREHOUSE_URL)
     if (env.DATA_WAREHOUSE_CDC === "materialized_postgresql" && protocol !== undefined && protocol !== "http:") {
       ctx.addIssue({
