@@ -88,7 +88,7 @@ enqueue に `jobId` を渡すと、同じ `jobId` のジョブが Redis に残�
 
 ### Redis との接続
 
-- **`Queue` / `Worker` に `error` リスナが無いと、プロセスが落ちる。** どちらも EventEmitter で、Redis の瞬断などで `error` を emit する。Node.js では `error` のリスナが無い EventEmitter は例外を投げるため、producer も worker もプロセスごと落ちる。`@repo/queue` は `Queue` / `Worker` を作るときに必ずリスナを登録している（[`@repo/redis`](../../packages/redis/README.md) の `error` 対策と同じ理由）
+- **`Queue` / `Worker` の `error` は、リスナを張ってロガーに出す。** どちらも Redis の瞬断などで `error` を emit する。BullMQ 6 は、`error` にリスナが無いと例外を投げずに `console.error` に出すだけで、プロセスは落ちないが、ロガー（`@repo/logger`）を通らないので、値を伏せる処理も OTLP での送信も通らない。`@repo/queue` は `Queue` / `Worker` を作るときに必ずリスナを登録し、`logger.error` に出している
 - **Worker に渡す Redis の接続は `maxRetriesPerRequest: null` にする。** BullMQ の要件で、用途ごとに接続を分ける理由でもある（[`@repo/redis`](../../packages/redis/README.md)）
 
 ### ジョブが無くても Redis にアクセスし続ける
