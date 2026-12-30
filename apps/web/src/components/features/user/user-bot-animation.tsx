@@ -1,9 +1,10 @@
+// `ssr: false` は Client Component の中でしか使えないので、この部品だけを Client Component にする
 "use client"
 
 import dynamic from "next/dynamic"
 
 /**
- * DOM と Canvas を使う Lottie のプレイヤーを、ブラウザでだけ読み込む。`ssr: false` は Client Component の中でしか使えないので、この部品だけを Client Component にしている
+ * DOM と Canvas を使う Lottie のプレイヤーを、ブラウザでだけ読み込む
  */
 const DotLottieReact = dynamic(
   async () => import("@lottiefiles/dotlottie-react").then((mod) => mod.DotLottieReact),

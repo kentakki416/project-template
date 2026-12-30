@@ -13,7 +13,7 @@ type Props = {
 }
 
 /**
- * 検索欄とメモの一覧。一覧には store の検索結果を出し、最初はサーバーで取ったメモ（initialMemos）を出す
+ * 検索欄とメモの一覧。一覧には store の検索結果を出し、表示した後に store の検索結果をサーバーで取ったメモ（initialMemos）にする
  */
 export function SearchableMemoList({ initialMemos }: Props) {
   const results = useMemoStore((s) => s.results)

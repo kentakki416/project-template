@@ -12,7 +12,7 @@ const ACCESS_TOKEN_MAX_AGE = 60 * 15
 const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 7
 
 /**
- * access token と refresh token の cookie の sameSite は lax にする。Google から callback を経てトップへ移る遷移は外のサイトから始まるので、
+ * access token と refresh token の cookie の sameSite は lax にする。Google から callback を経て画面へ移る遷移は外のサイトから始まるので、
  * strict だと最後の画面で cookie が送られない（サインインの CSRF は state で防ぐ）
  */
 export const ACCESS_TOKEN_COOKIE_OPTIONS = {
