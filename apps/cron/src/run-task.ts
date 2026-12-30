@@ -17,7 +17,7 @@ const SIGNAL_EXIT_CODES = {
 } as const satisfies Partial<Record<NodeJS.Signals, number>>
 
 /**
- * task を 1 回実行して exit する。終わる前に溜めたトレース・ログ・メトリクスを送り切り、
+ * task を 1 回実行し、溜めたトレース・ログ・メトリクスを送り切ってから exit する。
  * シグナルを受けたら task の完了を待たずに、シグナルに対応する終了コードで exit する
  */
 export const runTask = (name: string, task: (context: TaskContext) => Promise<void>): void => {
@@ -31,7 +31,7 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
 
   let disconnecting: Promise<void> | undefined
   /**
-   * DB の接続を閉じる。何度呼んでも閉じるのは 1 回だけで、失敗したら error のログを出して終了コードを 1 にする
+   * DB の接続を、実行中のクエリが終わるのを待ってから閉じる。何度呼んでも閉じるのは 1 回だけで、失敗したら error のログを出して終了コードを 1 にする
    */
   const disconnect = async (): Promise<void> => {
     // pg の Pool.end() は 2 回目の呼び出しを reject するので、1 回目の Promise を使い回す
