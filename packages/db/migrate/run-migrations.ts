@@ -87,7 +87,7 @@ const createIndex = async (executor: SqlExecutor, statement: OnlineStatement, lo
 }
 
 /**
- * online.sql を持つ未適用のフォルダごとに、そこまでの migration.sql を適用してから online.sql をトランザクションの外で 1 文ずつ流し、最後に残りの migration.sql を適用する。online.sql を適用したフォルダの名前を返す
+ * online.sql を持つ未適用のフォルダごとに、そこまでの migration.sql を適用してから online.sql をトランザクションの外で 1 文ずつ流し、流し終えたフォルダを履歴のテーブルに記録する。最後に残りの migration.sql を適用し、今回 online.sql を適用したフォルダの名前を返す
  */
 export const runMigrations = async (executor: SqlExecutor, params: RunMigrationsParams): Promise<string[]> => {
   await createHistoryTable(executor)

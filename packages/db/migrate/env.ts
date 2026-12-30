@@ -7,9 +7,7 @@ import { MIGRATIONS_DIR } from "./paths"
  */
 const envSchema = z
   .object({
-    /**
-     * TODO: DB 名は docker-compose.yaml の POSTGRES_DB と合わせてプロジェクト名に変更
-     */
+    // TODO: DB 名は docker-compose.yaml の POSTGRES_DB と合わせてプロジェクト名に変更
     DATABASE_URL: z.string().url().default("postgresql://postgres:password@localhost:5433/project-template_dev"),
     /**
      * 指定すると、DATABASE_URL の DB 名をこの名前に置き換える

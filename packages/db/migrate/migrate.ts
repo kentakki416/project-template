@@ -30,7 +30,7 @@ const migrateThroughFolder = async (folders: MigrationFolder[], lastFolderName: 
 }
 
 /**
- * db:migrate: マイグレーションのファイルを検査してから、DB に適用する。online.sql を持つフォルダがあれば runMigrations で online.sql と migration.sql を順に流し、無ければ drizzle-kit migrate だけを流す
+ * db:migrate: マイグレーションのファイルを検査してから、DB に適用する。online.sql を持つフォルダがあれば runMigrations で適用し、無ければ drizzle-kit migrate だけを流す
  */
 const migrateDatabase = async (): Promise<void> => {
   const args = process.argv.slice(2)

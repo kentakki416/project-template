@@ -41,7 +41,7 @@ export type DrizzleClient = PgAsyncWithReplicas<ReturnType<typeof createDatabase
 export type DrizzleTransaction = Parameters<Parameters<DrizzleClient["transaction"]>[0]>[0]
 
 /**
- * config の URL に繋ぐ Drizzle の DB client を作る。replicaUrl を渡すと、select・$count・with を replica に、insert・update・delete・execute・transaction を primary に送る（db.$primary から呼ぶと読み取りも primary に送る）
+ * config の URL に繋ぐ Drizzle の DB client を作る。replicaUrl を渡すと、select・$count・with・query などの読み取りを replica に、insert・update・delete・execute・transaction などを primary に送る（db.$primary から呼ぶと読み取りも primary に送る）
  */
 export const createDrizzleClient = (config: DrizzleClientConfig): DrizzleClient => {
   const onError = config.onError ?? ((error: Error): void => {
