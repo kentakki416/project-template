@@ -21,9 +21,8 @@ ioredis の接続クライアントを生成する **factory + 型 re-export** �
 > - **接続オプションが用途で異なる**（例: BullMQ の Queue / Worker は `maxRetriesPerRequest: null` が必須）
 > - **subscribe するとその接続は通常コマンド（GET / SET 等）が使えなくなる**ため、Pub/Sub の subscriber は cache 用とは別接続にする
 
-> 💡 **なぜ factory が必ず `error` リスナを張るか（ioredis 固有の事情）**
-> ioredis 5 は、瞬断・再接続の失敗などの接続のエラーを、`error` にリスナが無ければ `[ioredis] Unhandled error event` と標準エラーに出すだけで、プロセスは落ちない。ただし一部のエラー（monitor の開始の失敗・コマンドの待ち行列の食い違い）は `error` をそのまま emit するので、リスナが無いと Node の EventEmitter の決まりで例外になり、常駐プロセスが落ちる。そのため factory 内で必ず `error` リスナを登録する（`onError` 省略時も `console.error` でフォールバック）。
-> DB にも同じ事情がある（pg の Pool は、アイドル中の接続が切れると `error` を emit し、リスナが無いとプロセスが落ちる）ため、`@repo/db` の `createDrizzleClient` も `onError` を受け取って必ずリスナを張る。
+> 💡 **factory は必ず `error` リスナを張る**
+> `onError` を省略しても、`console.error` に出すリスナを登録する（理由は factory のコメント）。`@repo/db` の `createDrizzleClient` も同じく `onError` を受け取り、必ずリスナを張る。
 
 ```ts
 // factory 内部（抜粋）: onError 省略時も必ず error リスナを張る

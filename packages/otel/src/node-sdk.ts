@@ -21,7 +21,7 @@ import {
   resourceFromAttributes,
   serviceInstanceIdDetector,
 } from "@opentelemetry/resources"
-import { BatchLogRecordProcessor, type BatchLogRecordProcessorOptions } from "@opentelemetry/sdk-logs"
+import { BatchLogRecordProcessor, type BatchLogRecordProcessorOptions, type LogRecordExporter } from "@opentelemetry/sdk-logs"
 import { NodeSDK } from "@opentelemetry/sdk-node"
 import { ATTR_SERVICE_VERSION } from "@opentelemetry/semantic-conventions"
 
@@ -120,6 +120,17 @@ const readLogBatchProcessorConfigFromEnv = (): { config: LogBatchProcessorConfig
 }
 
 /**
+ * exporter にログを送る BatchLogRecordProcessor を、`OTEL_BLRP_*` の 0 より大きい数の値で作る。
+ * 0 以下か数でない値は使わずに processor の既定値にし、その env の名前を invalidEnvNames で返す
+ */
+const createLogBatchProcessorFromEnv = (
+  exporter: LogRecordExporter,
+): { invalidEnvNames: string[]; processor: BatchLogRecordProcessor } => {
+  const { config, invalidEnvNames } = readLogBatchProcessorConfigFromEnv()
+  return { invalidEnvNames, processor: new BatchLogRecordProcessor({ exporter, ...config }) }
+}
+
+/**
  * トレース・メトリクス・ログを OTLP（http/protobuf）で `OTEL_EXPORTER_OTLP_ENDPOINT` に送る NodeSDK を作る（起動はしない）。
  * ログは exportLogLevel 以上だけを送り、resource の `service.version` は serviceVersion があるときだけ付け、`OTEL_BLRP_*` の 0 以下か数でない値は使わずに diag の warn に出す
  */
@@ -127,16 +138,12 @@ export const createNodeSdk = (
   options: Pick<StartTelemetryOptions, "exportLogLevel" | "serviceName" | "serviceVersion">,
 ): NodeSDK => {
   // NodeSDK は、ログの processor を渡すと `OTEL_BLRP_*` を読まなくなる。トレース・メトリクスと同じく env で変えられるように、ここで読む
-  const logBatchProcessorEnv = readLogBatchProcessorConfigFromEnv()
-  const logBatchProcessor = new BatchLogRecordProcessor({
-    exporter: new OTLPLogExporter(),
-    ...logBatchProcessorEnv.config,
-  })
+  const logBatchProcessor = createLogBatchProcessorFromEnv(new OTLPLogExporter())
 
   const sdk = new NodeSDK({
     instrumentations: createInstrumentations(),
     logRecordProcessors: [
-      new SeverityFilterLogRecordProcessor(MIN_SEVERITY_BY_LOG_LEVEL[options.exportLogLevel], logBatchProcessor),
+      new SeverityFilterLogRecordProcessor(MIN_SEVERITY_BY_LOG_LEVEL[options.exportLogLevel], logBatchProcessor.processor),
     ],
     // detector は createResource で動かし、NodeSDK には動かさせない。resource の値を重ねる順を 1 か所に置き、
     // SDK を起動しなくても確かめられるようにするため
@@ -145,10 +152,15 @@ export const createNodeSdk = (
     serviceName: options.serviceName,
   })
   // diag の出力先は NodeSDK のコンストラクタが `OTEL_LOG_LEVEL` で決め、それより前の warn はどこにも出ないので、作った後に出す
-  for (const envName of logBatchProcessorEnv.invalidEnvNames) {
+  for (const envName of logBatchProcessor.invalidEnvNames) {
     diag.warn(`${envName} (${process.env[envName]}) is invalid, expected number greater than 0, using default.`)
   }
   return sdk
 }
 
-export const forTesting = { createInstrumentations, createResource, readLogBatchProcessorConfigFromEnv }
+export const forTesting = {
+  createInstrumentations,
+  createLogBatchProcessorFromEnv,
+  createResource,
+  readLogBatchProcessorConfigFromEnv,
+}

@@ -15,7 +15,7 @@ export class ClickHouseDataWarehouse implements DataWarehouse {
   private readonly _client: ClickHouseClient
 
   /**
-   * ClickHouse の client を作る。INSERT は async_insert で送り、確定を待ってから返す
+   * ClickHouse の client を作る。INSERT は async_insert で送って確定を待ってから返し、時刻の文字列は末尾の `Z` や時差も読む
    */
   constructor(config: ClickHouseConfig) {
     this._client = createClient({

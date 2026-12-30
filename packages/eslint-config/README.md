@@ -51,8 +51,7 @@ eslint-plugin-react 7.37.5 で deprecated ではないため `react/*` のまま
 
 ## no-return-await は @typescript-eslint/return-await
 
-ESLint 本体の `no-return-await` は v8.46.0 で deprecated（置き換えのルールは本体に無い）なので、
-`@typescript-eslint/return-await` を使う。
+ESLint 本体の `no-return-await` は使わず、`@typescript-eslint/return-await` を使う（理由は `common-rules.js` のコメント）。
 
 ## @repo/db の import 境界
 

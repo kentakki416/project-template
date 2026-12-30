@@ -53,7 +53,7 @@ COPY --from=pruner /app/out/full/ ./
 
 # workspace パッケージは dist/ を読むためビルドする。
 # - @repo/data-warehouse の依存 (@repo/logger): ClickHouse の migration コマンドが import する
-# - @repo/db の依存 (@repo/domain): admin:create が import する (normalizeEmail)
+# - @repo/db の依存 (@repo/domain・@repo/errors): admin:create が import する (normalizeEmail・describeError)
 RUN pnpm turbo run build --filter=@repo/data-warehouse^... --filter=@repo/db^...
 
 # CDC の対象一覧。turbo prune は workspace 外のファイルを含めないため個別にコピーする

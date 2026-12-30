@@ -4,12 +4,12 @@ import { suppressTracing } from "@opentelemetry/core"
 import { HttpInstrumentation } from "@opentelemetry/instrumentation-http"
 import { IORedisInstrumentation } from "@opentelemetry/instrumentation-ioredis"
 import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici"
-import { BatchLogRecordProcessor, InMemoryLogRecordExporter, LoggerProvider } from "@opentelemetry/sdk-logs"
+import { InMemoryLogRecordExporter, LoggerProvider } from "@opentelemetry/sdk-logs"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { forTesting } from "../src/node-sdk"
 
-const { createInstrumentations, createResource, readLogBatchProcessorConfigFromEnv } = forTesting
+const { createInstrumentations, createLogBatchProcessorFromEnv, createResource, readLogBatchProcessorConfigFromEnv } = forTesting
 
 /**
  * SDK に組み込む計装を作り、止めてから返す
@@ -107,12 +107,18 @@ describe("readLogBatchProcessorConfigFromEnv", () => {
     expect(invalidEnvNames).toEqual(["OTEL_BLRP_MAX_QUEUE_SIZE"])
   })
 
-  it("OTEL_BLRP_MAX_QUEUE_SIZE が 0 でも、ログを捨てずに送る", async () => {
+})
+
+describe("createLogBatchProcessorFromEnv", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it("OTEL_BLRP_MAX_QUEUE_SIZE が 0 でも、ログを捨てずに exporter に送る", async () => {
     vi.stubEnv("OTEL_BLRP_MAX_QUEUE_SIZE", "0")
     const exporter = new InMemoryLogRecordExporter()
-    const loggerProvider = new LoggerProvider({
-      processors: [new BatchLogRecordProcessor({ exporter, ...readLogBatchProcessorConfigFromEnv().config })],
-    })
+    const { processor } = createLogBatchProcessorFromEnv(exporter)
+    const loggerProvider = new LoggerProvider({ processors: [processor] })
 
     loggerProvider.getLogger("test").emit({ body: "送るログ", severityNumber: SeverityNumber.WARN })
     await loggerProvider.forceFlush()

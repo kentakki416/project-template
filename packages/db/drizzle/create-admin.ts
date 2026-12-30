@@ -2,6 +2,7 @@
 import { parseArgs } from "node:util"
 
 import { normalizeEmail } from "@repo/domain"
+import { describeError } from "@repo/errors"
 import { DrizzleQueryError } from "drizzle-orm"
 
 import { env } from "../migrate/env"
@@ -35,19 +36,18 @@ const main = async () => {
 }
 
 /**
- * 失敗の理由として出す `エラーの名前: message`（原因のエラーに code があれば、それも足す）の文を作る。
- * drizzle-orm のクエリのエラーは、message の代わりにバインド値を除いた SQL を使う
+ * 投げられた値を `エラーの種類: メッセージ` の文字列にする。drizzle-orm のクエリのエラーは、メッセージの代わりに
+ * バインド値を除いた SQL と原因のエラーの code を使う
  */
-const describeFailure = (error: unknown): string => {
-  if (!(error instanceof Error)) return String(error)
+const describeErrorWithoutQueryParams = (error: unknown): string => {
+  if (!(error instanceof DrizzleQueryError)) return describeError(error)
   // drizzle-orm のクエリのエラーは、message に失敗したクエリのバインド値（入力した email）を入れる
-  const message = error instanceof DrizzleQueryError ? `Failed query: ${error.query}` : error.message
   const causeCode = (error as { cause?: { code?: unknown } }).cause?.code
-  return causeCode === undefined ? `${error.name}: ${message}` : `${error.name}: ${message} (cause code: ${String(causeCode)})`
+  return `${error.name}: Failed query: ${error.query} (cause code: ${String(causeCode)})`
 }
 
 main().catch((error: unknown) => {
   // error をそのまま出すと、drizzle-orm のクエリのエラーの params と stack（message を含む）に入った email も出る
-  console.error(describeFailure(error))
+  console.error(describeErrorWithoutQueryParams(error))
   process.exit(1)
 })
