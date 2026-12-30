@@ -28,7 +28,7 @@ sequenceDiagram
     participant Store as DB / Redis
 
     Browser->>Web: ① ボタン押下
-    Web-->>Browser: ② state を cookie に保存<br/>&リダイレクト URL を返す
+    Web-->>Browser: ② state と戻り先を cookie に保存<br/>&リダイレクト URL を返す
     Browser->>Google: ③ 認可画面に遷移して認証
     Google-->>Browser: ④ code 付きで callback にリダイレクト
     Browser->>Web: ⑤ callback にアクセス
@@ -40,15 +40,15 @@ sequenceDiagram
     Api->>Store: ⑨ User 検索 / 作成 (DB)
     Api->>Store: ⑩ refresh token を保存 (Redis)
     Api-->>Web: ⑪ JWT (access / refresh) を返す
-    Web-->>Browser: ⑫ JWT を httpOnly cookie に保存<br/>`/` にリダイレクト
-    Browser->>Web: ⑬ `/` にアクセス (cookie 付き)<br/>ホーム画面を表示
+    Web-->>Browser: ⑫ JWT を httpOnly cookie に保存<br/>戻り先にリダイレクト
+    Browser->>Web: ⑬ 戻り先にアクセス (cookie 付き)<br/>画面を表示
 ```
 
 ### 各ステップの補足
 
 **前半: 認証情報の取得（①〜④）**
 
-- **①〜②**: ユーザが「Googleでサインイン」ボタンを押すと、web は **state**（ランダム文字列）を cookie に保存して、Google の認可画面 URL を返す
+- **①〜②**: ユーザが「Googleでサインイン」ボタンを押すと、web は **state**（ランダム文字列）と、サインイン後の戻り先（サインイン画面の `?redirect=`）を cookie に保存して、Google の認可画面 URL を返す
 - **③**: ブラウザが Google に遷移し、ユーザが認証
 - **④**: 認証成功すると Google が **`code`**（使い捨てチケット）を付けて web の callback にリダイレクト
 
@@ -64,7 +64,7 @@ sequenceDiagram
 **後半: cookie に保存して認証完了（⑫〜⑬）**
 
 - **⑫**: web が JWT を **httpOnly cookie** に保存
-- **⑬**: ホームに遷移。以降のリクエストは web の proxy が cookie の有無で認証ガード
+- **⑬**: 戻り先（サインインの前に開こうとしていた画面。無ければホーム）に遷移。以降のリクエストは web の proxy が cookie の有無で認証ガード
 
 ## トークン設計
 
@@ -81,7 +81,8 @@ sequenceDiagram
 
 - JWT は **httpOnly cookie** に保存する（JavaScript から触れないので XSS で盗まれない）。cookie 操作は web 側（`apps/web/src/libs/auth.ts`）で完結させる。
 - cookie は **`sameSite=lax`**（OAuth コールバックの cross-site 連鎖ナビゲーションでも送信されるようにするため）。
-- 認証ガードは web の **proxy**（`apps/web/src/proxy.ts`。Next.js 16 で middleware から改名）が cookie の有無で行う。未認証は `/sign-in` へリダイレクト。access token の更新もここで行う（次の節）。
+- 認証ガードは web の **proxy**（`apps/web/src/proxy.ts`。Next.js 16 で middleware から改名）が cookie の有無で行う。未認証は、今のパスとクエリを戻り先（`?redirect=`）に付けて `/sign-in` へリダイレクト。access token の更新もここで行う（次の節）。
+- サインイン後の戻り先は、URL として解釈してから origin を比べ、自分の中のパスだけを許す（`/\evil.example.com` のような値で外に飛ばさない）。web と admin で同じ。
 - CSRF 対策として **state**（ランダム文字列）を cookie に保存し、コールバック時に照合する。
 - api 側は `PUBLIC_PATHS` で認証要否を制御する。Admin API（`/api/admin/`）は一般ユーザーとは別の admin 専用の認証（`admins` テーブル・専用の JWT の鍵）で守る（[`apps/api/CLAUDE.md`](../apps/api/CLAUDE.md) の「Admin API」）。
 
@@ -107,7 +108,7 @@ flowchart TD
 
 - **proxy で行う理由**: Next.js は Server Component の中で cookie を書き換えられない（Server Action と Route Handler だけ）。api-client で「401 なら refresh」をすると、api 側では refresh token が作り直されたのに cookie は古いままになり、次の refresh で失敗してセッションが切れる。proxy なら、レスポンスに新しい cookie を付けると同時に、同じリクエストの Cookie ヘッダーも書き換えて先に渡せるので、その画面の Server Component が新しい access token で api を呼べる
 - **公開パスでも更新する**: ログイン中のユーザーが公開パス（`/memos` など）を開いたときも access token を新しくしておき、行動イベントに `user_id` が付くようにする。更新に失敗しても公開パスはそのまま通す
-- **refresh が 401 でも cookie は消さない**: 同時に来た別のリクエスト（画面の先読みなど）が先に更新に成功していると、この refresh token はもう使用済み。ここで消すと、成功した側が付けた新しい cookie まで消える。`/sign-in` は有効な access の cookie があればトップに戻す
+- **refresh が 401 でも cookie は消さない**: 同時に来た別のリクエスト（画面の先読みなど）が先に更新に成功していると、この refresh token はもう使用済み。ここで消すと、成功した側が付けた新しい cookie まで消える。`/sign-in` は有効な access の cookie があれば戻り先に戻す
 - **api の 401（更新した後でも弾かれた）**: api-client が `/api/auth/signout`（cookie を消す Route Handler）に送り、そこから `/sign-in` へ。cookie を消さずに `/sign-in` に送ると、`/sign-in` がトップに戻して往復が止まらなくなる。api-client の redirect は例外で実現しているので、認証必須の api の呼び出しを try/catch で囲むときは catch の先頭で `unstable_rethrow` する
 
 ## admin の認証
@@ -119,12 +120,11 @@ flowchart TD
 | サインインできる人 | Google アカウントなら誰でも（初回に `users` を作る） | `admins` に email が登録された Google アカウントだけ（Google で確認済みの email に限る） |
 | api | `/api/auth/*` | `/api/admin/auth/*`（JWT の鍵・Redis のキーも別） |
 | cookie | `app_*` | `admin_*`（ポートが違っても同じホストなら cookie は共有されるので名前を分ける） |
-| サインイン画面 | `/sign-in` | `/signin`（`?redirect=` でサインイン前の画面に戻す） |
+| サインイン画面 | `/sign-in` | `/signin` |
 | 公開パスでの更新 | する（行動イベントに `user_id` を付けるため） | サインイン画面（`/signin`）でだけする（api の障害の後に開き直せば元の画面に戻れるように） |
 | dev ログイン | `/api/dev/login?as=alice` | `/api/dev/login`（`admin@dev.local`） |
 
 - 一般ユーザーのトークンでは admin の画面にも api にも入れない（逆も同じ）。鍵が違うので api の検証で必ず失敗する
-- サインイン後の戻り先は、URL として解釈してから origin を比べ、admin の中のパスだけを許す（`/\evil.example.com` のような値で外に飛ばさない）
 - `admins` から消された admin は、次の更新（最長 15 分後）でサインイン画面に戻される
 
 細かいルールは [`../apps/admin/CLAUDE.md`](../apps/admin/CLAUDE.md) の「認証」、api 側は [`../apps/api/CLAUDE.md`](../apps/api/CLAUDE.md) の「Admin API」。
@@ -172,6 +172,7 @@ GitHub / Apple / X 等を追加する場合、`apps/api/src/client/*-oauth.ts` �
 - `apps/web/src/app/sign-in/actions.ts` — `startGoogleOAuth`（Server Action）
 - `apps/web/src/app/api/auth/callback/google/route.ts` — Google callback Route Handler
 - `apps/web/src/libs/auth.ts` — cookie 操作（`setAuthCookies` ほか）と access token の期限の判定
+- `apps/web/src/libs/safe-redirect.ts` — サインイン後の戻り先の検査
 - `apps/web/src/proxy.ts` — 認証ガードと access token の更新
 - `apps/web/src/libs/api-client.ts` — api の呼び出し（401 なら `/api/auth/signout` へ）
 - `apps/web/src/app/api/auth/signout/route.ts` — cookie を消して `/sign-in` へ
