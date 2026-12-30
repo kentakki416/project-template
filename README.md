@@ -234,7 +234,7 @@ graph TB
 | [domain/api-schema](domain/api-schema/README.md) | API のリクエスト / レスポンスの Zod スキーマ（`@repo/api-schema`）。フロントと API で共有する |
 | [domain/core](domain/core/README.md) | 業務が決める形の型と、業務の判定・計算（純粋関数） |
 | [packages/db](packages/db/README.md) | DB スキーマ / migration / client factory（Drizzle） |
-| [packages/logger](packages/logger/README.md) | `ILogger` と pino / winston / console / silent 実装 |
+| [packages/logger](packages/logger/README.md) | `Logger` と pino / winston / console / silent 実装 |
 | [packages/errors](packages/errors/README.md) | `Result<T>` / `ApiError` / 業務エラー生成ヘルパ |
 | [packages/redis](packages/redis/README.md) | `createRedisClient` |
 | [packages/queue](packages/queue/README.md) | `JobQueue` / `JobConsumer` の抽象と BullMQ 実装 |
