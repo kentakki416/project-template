@@ -126,7 +126,7 @@ const adminAuthDevLoginController = process.env.NODE_ENV !== "production"
 const memoListController = new MemoListController({ memoRepository })
 const memoDetailController = new MemoDetailController({ memoRepository })
 
-const eventCreateController = new EventCreateController(eventTracker)
+const eventCreateController = new EventCreateController({ eventTracker })
 
 const memoCreateController = new MemoCreateController({ memoRepository }, { eventTracker })
 const memoUpdateController = new MemoUpdateController({ memoRepository }, { eventTracker })
