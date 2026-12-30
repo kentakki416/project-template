@@ -46,7 +46,7 @@ api の `unhandledRejection` で Error でない値もログに残し、worker�
 | ファイル | 新規・変更 | 要点 |
 |---|---|---|
 | `packages/errors/src/error-message.ts`・`src/index.ts`・`README.md` | 変更 | 投げない `convertThrownValueToError` を足して export し、README の「投げられた値を文字列にする」に足す |
-| `packages/errors/test/error-message.test.ts`・`vitest.config.ts`・`package.json` | 新規・変更 | `packages/logger` と同じ形で vitest を足し、Error・文字列・`undefined`・数値・`Object.create(null)` を確かめる |
+| `packages/errors/test/error-message.test.ts`・`vitest.config.ts`・`package.json` | 新規・変更 | `packages/logger` と同じ形で vitest を足し、Error・文字列・`undefined`・数値・`Object.create(null)`・取り消した Proxy を確かめる |
 | `apps/api/src/index.ts` | 変更 | `unhandledRejection` の `reason as Error` をやめ、`exitOnFatalError` の中で `convertThrownValueToError` で Error にする。終える処理を finally に置く |
 | `apps/worker/package.json`・`apps/cron/package.json` | 変更 | `@repo/errors` を依存に足す |
 | `apps/api/src/client/google-oauth.ts` | 変更 | `getUserInfo` の戻り値を `GoogleUserInfo \| null` にし、interface の説明を直す。`invalid_grant` の形の Zod スキーマを足し、`getToken` の失敗を見分ける |
