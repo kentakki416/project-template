@@ -155,7 +155,7 @@ const redactValue = (value: unknown, ancestors: Set<object>): unknown => {
   if (ancestors.has(value)) {
     return CIRCULAR
   }
-  // message と stack は列挙できないプロパティなので、写さないと `{}` になる
+  // message と stack は列挙できないプロパティなので、写さないと消える
   if (value instanceof Error) {
     return { message: redactSensitiveText(value.message), stack: value.stack && redactSensitiveText(value.stack) }
   }
