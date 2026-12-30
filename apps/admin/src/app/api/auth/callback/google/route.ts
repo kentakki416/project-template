@@ -23,7 +23,7 @@ const redirectToSignInWithError = (req: NextRequest, error: SignInError, redirec
 
 /**
  * Google のサインインから戻ったリクエストを受け、cookie の state と照合してから code を api で検証し、返ってきた access token と refresh token を cookie に保存して、サインインの前に開こうとしていた画面に送る。
- * Google での拒否・パラメータの不足・state の不一致・admins テーブルに無い Google アカウント（api が 403）・api の失敗は、理由を `?error=` に付けてサインイン画面に送る
+ * Google での拒否・パラメータの不足・state の不一致・メールが Google で確認されていないか admins テーブルに無いアカウント（api が 403）・api の失敗は、理由を `?error=` に付けてサインイン画面に送る
  */
 export const GET = async (req: NextRequest) => {
   const url = new URL(req.url)

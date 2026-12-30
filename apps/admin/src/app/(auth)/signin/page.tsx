@@ -21,7 +21,7 @@ type Props = {
 }
 
 /**
- * サインイン画面。失敗の理由（`?error=` があれば）と Google でサインインするボタン、production でなければ dev admin でログインするボタンを表示し、
+ * サインイン画面。失敗の理由（`?error=` があれば）と Google でサインインするボタン、production でなければ dev admin でログインするリンクを表示し、
  * 期限の近くない access token の cookie があれば、画面を出さずに戻り先（`?redirect=`）に送る
  */
 export default async function SignIn({ searchParams }: Props) {

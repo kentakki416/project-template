@@ -4,7 +4,7 @@ import React from "react"
 import PageBreadcrumb from "@/components/layout/PageBreadCrumb"
 
 /**
- * ユーザー詳細で、ID のユーザーがいない・ID が数値でないときに、見つからない旨とユーザー一覧へのリンクを表示する
+ * ユーザー詳細で、ID が不正なときと ID のユーザーがいないときに、見つからない旨とユーザー一覧へのリンクを表示する
  */
 export default function UserNotFound() {
   return (

@@ -198,7 +198,7 @@ const resolveDefaultPageSize = (pagination?: PaginationConfig): number =>
   pagination?.defaultPageSize ?? resolvePageSizeOptions(pagination)[0]
 
 /**
- * 検索パラメータ（`a=1&b=2`）に updates を当てた文字列を作る。値が空の項目は消す。shouldResetPage なら page も消す
+ * 検索パラメータ（`a=1&b=2`）に updates を当てた文字列を作る。値が空の項目と、shouldResetPage なら page も消す
  */
 const applySearchParamUpdates = (
   searchParams: string,

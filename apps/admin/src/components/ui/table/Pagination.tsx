@@ -17,7 +17,7 @@ const MAX_PAGES_WITHOUT_ELLIPSIS = 7
 const SIBLING_COUNT = 2
 
 /**
- * ページ送りに並べる番号と「…」の並びを作る。ページ数が少なければ全部の番号、多ければ「1、…、今のページの前後 2 つ、…、最後」にする
+ * ページ送りに並べる番号と「…」の並びを作る。ページ数が少なければ全部の番号、多ければ「1、…、今のページの前後 SIBLING_COUNT 個、…、最後」にする
  */
 const buildPageItems = (currentPage: number, totalPages: number): PageItem[] => {
   if (totalPages <= MAX_PAGES_WITHOUT_ELLIPSIS) {

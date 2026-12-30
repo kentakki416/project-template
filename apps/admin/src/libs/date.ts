@@ -85,7 +85,7 @@ const SECONDS_PER_DAY = 60 * 60 * 24
 const RELATIVE_TIME_LIMIT_DAYS = 30
 
 /**
- * now からの経過時間を「今」「5 分前」「3 時間前」「2 日前」の形で返す。30 日以上前は formatDateTime の日時、日時として読めなければ「-」を返す
+ * now からの経過時間を「今」「5 分前」「3 時間前」「2 日前」の形で返す。RELATIVE_TIME_LIMIT_DAYS 日以上前は formatDateTime の日時、日時として読めなければ「-」を返す
  */
 export const formatRelativeTime = (value: string | Date, now: Date = new Date()): string => {
   const date = typeof value === "string" ? new Date(value) : value
