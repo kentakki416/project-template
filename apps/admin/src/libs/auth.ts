@@ -20,7 +20,7 @@ export const setAuthCookies = async (accessToken: string, refreshToken: string) 
 }
 
 /**
- * admin の access token と refresh token の cookie を消し、サインインしていない状態にする
+ * admin の access token と refresh token の cookie を消し、ログインしていない状態にする
  */
 export const clearAuthCookies = async () => {
   const store = await cookies()

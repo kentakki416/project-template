@@ -76,7 +76,7 @@ export default async function SignIn({ searchParams }: Props) {
                 </span>
               </div>
             </div>
-            {/* Route Handler（cookie を書いて / に送る）なので、ページの間をクライアント側で移る Link ではなく a にする */}
+            {/* Route Handler（cookie を書いて / に送る）なので、先読みされる Link ではなく a にする */}
             <a
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 transition ring-inset hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700 dark:hover:bg-white/3 dark:hover:text-gray-300"
               href="/api/dev/login"

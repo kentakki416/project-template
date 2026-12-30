@@ -35,7 +35,7 @@ function BellIcon({ className, size }: { className?: string; size: number }) {
 }
 
 /**
- * ヘッダーの通知のメニューを、ベルのボタンで開閉する。未読があればベルに印を付け、markAllAsReadAction を渡していれば「すべて既読にする」も出す
+ * ヘッダーの通知のメニューを、ベルのボタンで開閉する。未読があればベルに印を付け、未読があって markAllAsReadAction を渡していれば「すべて既読にする」も出す
  */
 export default function NotificationDropdown({ markAllAsReadAction, notifications }: NotificationDropdownProps) {
   const [isOpen, setIsOpen] = useState(false)
