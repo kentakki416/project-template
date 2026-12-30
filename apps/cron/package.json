@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@repo/db": "workspace:^",
-    "@repo/errors": "workspace:^",
     "@repo/logger": "workspace:^",
     "@repo/otel": "workspace:^",
     "zod": "^3.25.76"

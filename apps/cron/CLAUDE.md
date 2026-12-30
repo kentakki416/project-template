@@ -24,7 +24,7 @@ pnpm test              # Vitest（DB client を mock するので DB 不要）
 - **`lib/`**（任意）: 業務に依らない、env も DB も知らない小さな補助の純関数のみ。業務の判定と計算は `@repo/domain` に置く（ルートの `CLAUDE.md` の「置き場所の決め方」）
 - **`client/<service>/`**（任意）: 外部 API クライアント。env を直接 import せずコンストラクタ DI
 
-Repository の interface は api / worker と意図的に分離する（api は CRUD、cron は batch 系と操作セットが違うため）。一方、業務が決める形の型は `@repo/domain` で共有する。
+Repository の interface は api / worker と共有しない（理由はルートの `CLAUDE.md` の「置き場所の決め方」）。業務が決める形の型は `@repo/domain` で共有する。
 
 ## 中断は失敗として扱う
 
@@ -38,7 +38,7 @@ task は `src/run-task.ts` の `runTask(name, async ({ db }) => { ... })` で包
 | 失敗（task が throw、または DB の切断に失敗） | 1 |
 | 中断（SIGTERM / SIGINT） | `128 + シグナル番号`（SIGTERM=143 / SIGINT=130） |
 
-中断時は task の完了を待たずに終了する（実行中の DB クエリの完了だけ待ってから切断する）。**task / service の中でシグナルを見てループを break する処理は書かない**。代わりに、途中で止まっても次の実行で続きから拾い直せる処理にする（理由は [README](./README.md#途中で止まっても壊れない)）。
+**task / service の中でシグナルを見てループを break する処理は書かない**。代わりに、途中で止まっても次の実行で続きから拾い直せる処理にする（中断したときの動きと理由は [README](./README.md#途中で止まっても壊れない)）。
 
 ## 環境変数
 

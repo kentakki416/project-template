@@ -31,7 +31,7 @@ pnpm test:coverage # カバレッジ計測（coverage/ に出力）
 
 ## 行動イベントの送出
 
-service は `@repo/events` の `EventTracker` で、**操作が成功したときだけ**記録する。失敗を記録したい場合は別イベントにする（成功イベントに成否フラグを混ぜると集計時に事故る）。
+service は `@repo/events` の `EventTracker` で、**操作が成功したときだけ**記録する。失敗を記録したい場合は別イベントにする（理由は [`packages/events/README.md`](../../packages/events/README.md#使い方)）。
 
 - **送出は `await` しない。** `EventTracker.track()` の戻り値は `void` で、失敗は実装側が catch する
 - **`userId` は、controller の `execute` で `req` を `AuthRequest`（`src/middleware/auth.ts`）として受け取り、`req.userId` を読む。** `/api/memo` のように `PUBLIC_PATHS` に含まれるパスは未ログインでも呼べるため `undefined` になりうる。**`undefined`（匿名ユーザー）のときは送出しない**
@@ -56,14 +56,14 @@ try/catch を許容するのは次の 2 つだけ。
 
 参考にする実装: `test/service/memo-service/`（ユニット）/ `test/controller/memo/`（インテグレーション）。
 
-- **Service はユニットテスト**（`vi.fn()` で Repository をモック、DB 不要）、**Controller はインテグレーションテスト**（`supertest` で HTTP レイヤーから検証）。Controller のテストは Postgres・Redis に本物を使う。キー名・TTL・型変換・SQL の誤りは mock では検出できないため
+- **Service はユニットテスト**（`vi.fn()` で Repository をモック、DB 不要）、**Controller はインテグレーションテスト**（`supertest` で HTTP レイヤーから検証）。Controller のテストは Postgres・Redis に本物を使う（理由は [README](./README.md#テストの方針)）
 - **`describe` を「正常系」「異常系」で必ず分類する**。トップレベルはテスト対象（関数名 / エンドポイント）にし、その直下に分類の `describe` を置く。異常系の抜け漏れに気付きやすくするため
 - **テストは接続先の DB と Redis を空にする**（`test/controller/setup.ts` の `cleanupTestData` が `public` スキーマの全テーブルを TRUNCATE し、`cleanupTestRedis` が FLUSHDB する）。`test/vitest.setup.ts` は `DATABASE_URL` の DB 名を `project-template_test` に、`REDIS_URL` を DB 1 に、設定されていても置き換え、`cleanupTestData` は接続先の DB 名が `_test` で終わらなければ止まる。この置き換えと確認を外さない
 - **エラーメッセージ等の文字列は assertion しない**。文言変更・i18n・ログ改善のたびに無関係なテストが落ちるため。Service は `Result` の構造（`ok` / `statusCode` / `type`）、Controller は HTTP ステータスとボディの存在のみ検証する
 - **Controller のテストのアサーションは最終状態まで含める**。呼び出し回数だけでなく DB / Redis の結果まで確認する
 - **オブジェクトは一括 assertion にする**。API レスポンス（外部契約）は `toEqual` + `expect.any(...)`（フィールド増減で落ちる方が望ましい）、DB 行（内部状態）は `toMatchObject`
 - **境界値テストは必須**（日付フィルタの境界、条件分岐の境界）
-- **Service のテストで自作の Fake（`InMemoryXxxRepository` など）を使うのは、1 つのテストの中で状態の読み書きが何度も絡むときだけ**。`vi.mock()` はテストをモジュールのパスに結びつけるので使わない
+- **Service のテストで自作の Fake（`InMemoryXxxRepository` など）を使うのは、1 つのテストの中で状態の読み書きが何度も絡むときだけ**。`vi.mock()` は使わない（理由は [README](./README.md#テストの方針)）
 - **Service のテストは、正常系・業務エラー（`Result` の err）・想定外の throw がそのまま伝わること（`rejects.toThrow`）・依存を正しい引数で呼んだことを確かめる**
 - **Controller のテストは、ルートを登録した後に `attachUnhandledExceptionHandler(app)` を呼ぶ**。本番と同じく、リクエストのスキーマ違反を 400、レスポンスのスキーマ違反と想定外の throw を 500 に変えた状態で確かめるため
 

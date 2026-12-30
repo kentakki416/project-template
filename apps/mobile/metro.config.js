@@ -17,9 +17,12 @@ config.resolver.nodeModulesPaths = [
 
 config.resolver.unstable_conditionNames = ['react-native', 'require', 'default']
 
+// apps/mobile/node_modules の react・react-native は pnpm のリンクなので、実体のパスにする。Metro は resolveRequest が返したパスから上の
+// node_modules でそのファイルの依存を探すが、pnpm は react-native の依存（@react-native/assets-registry など）をそこに置かず、
+// 実体の隣（node_modules/.pnpm の中）に置くため
 const singletonPkgs = {
-  react: path.resolve(projectRoot, 'node_modules/react'),
-  'react-native': path.resolve(projectRoot, 'node_modules/react-native'),
+  react: fs.realpathSync(path.resolve(projectRoot, 'node_modules/react')),
+  'react-native': fs.realpathSync(path.resolve(projectRoot, 'node_modules/react-native')),
 }
 
 // react・react-native は、どのモジュールから require しても同じ実体のファイルに解決されるように、ファイルのパスをそのまま返す
