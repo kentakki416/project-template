@@ -10,14 +10,14 @@ import type { JobConsumer } from "@repo/queue"
 export const setupExitOnFatalError = (deps: { consumers: JobConsumer[] }): void => {
   let isExiting = false
   /**
-   * value を Error にして message と一緒に error のログに出し、consumer を閉じ始めて、送り切ってから exit 1 で終える
+   * catch されなかった値を Error にして message と一緒に error のログに出し、consumer を閉じ始めて、送り切ってから exit 1 で終える
    */
-  const exitOnFatalError = (message: string, value: unknown): void => {
+  const exitOnFatalError = (message: string, uncaughtValue: unknown): void => {
     if (isExiting) return
     isExiting = true
-    logger.error(message, value instanceof Error ? value : new Error(String(value)))
+    logger.error(message, uncaughtValue instanceof Error ? uncaughtValue : new Error(String(uncaughtValue)))
     process.exitCode = 1
-    // 壊れているかもしれない状態でジョブを続けないよう、処理中のジョブは待たない。exit の後に lock が切れると、BullMQ が待ちに戻して処理し直す
+    // 壊れているかもしれない状態でジョブを続けないよう、処理中のジョブは待たない
     void Promise.allSettled(deps.consumers.map(async (consumer) => consumer.close()))
     void shutdownTelemetry().then(() => process.exit())
   }

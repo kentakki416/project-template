@@ -254,14 +254,14 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"))
 process.on("SIGINT", () => void shutdown("SIGINT"))
 
 /**
- * error を message と一緒に error のログに出し、HTTP の接続をすべて切って、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
+ * catch されなかった値を Error にして message と一緒に error のログに出し、HTTP の接続をすべて切って、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。
  * 何度呼ばれても、動くのは 1 回目だけ
  */
-const exitOnFatalError = (message: string, error: Error): void => {
+const exitOnFatalError = (message: string, uncaughtValue: unknown): void => {
   // ログの書き込みが例外を起こす壊れ方だと、ログを出すたびに次の例外が来て、送り切るのを待つ間ずっと止まらないので、2 回目からはログも出さない
   if (isExitingOnFatalError) return
   isExitingOnFatalError = true
-  logger.error(message, error)
+  logger.error(message, uncaughtValue instanceof Error ? uncaughtValue : new Error(String(uncaughtValue)))
   // 送り切るのを待つ間に、壊れているかもしれない状態でリクエストを処理しないように、接続も切る。
   // close だけでは、keep-alive の接続で来る次のリクエストを受けてしまう
   server.close()
@@ -273,6 +273,4 @@ const exitOnFatalError = (message: string, error: Error): void => {
 process.on("uncaughtException", (error) => exitOnFatalError("Uncaught exception", error))
 
 // await していない Promise など、unhandledExceptionHandler に届かない場所で reject され、どこでも catch されなかったものが来る
-process.on("unhandledRejection", (reason) =>
-  exitOnFatalError("Unhandled rejection", reason instanceof Error ? reason : new Error(String(reason))),
-)
+process.on("unhandledRejection", (reason) => exitOnFatalError("Unhandled rejection", reason))

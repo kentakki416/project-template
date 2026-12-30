@@ -65,12 +65,12 @@ export const runTask = (name: string, task: (context: TaskContext) => Promise<vo
 
   let isExitingOnFatalError = false
   /**
-   * value を Error にして error のログに出し、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。何度受けても 1 回しか動かない
+   * catch されなかった値を Error にして error のログに出し、溜めたトレース・ログ・メトリクスを送り切ってから exit 1 で終える。何度受けても 1 回しか動かない
    */
-  const exitOnFatalError = (message: string, value: unknown): void => {
+  const exitOnFatalError = (message: string, uncaughtValue: unknown): void => {
     if (isExitingOnFatalError) return
     isExitingOnFatalError = true
-    logger.error(message, value instanceof Error ? value : new Error(String(value)))
+    logger.error(message, uncaughtValue instanceof Error ? uncaughtValue : new Error(String(uncaughtValue)))
     process.exitCode = 1
     void shutdownTelemetry().then(() => process.exit())
   }
