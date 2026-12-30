@@ -61,34 +61,21 @@ web / mobile から `POST /api/events` で送るイベントは、同じファ�
 
 ## 使い方
 
-tracker は app の起動の処理で `createEventTracker` に `type` を渡して作る（`queue` なら `createJobQueue` で作った queue も渡す）。service 層は `EventTracker` を deps で受け取り、**操作が成功したときだけ**記録する。失敗も記録したい場合は別イベントにする（成功イベントに成否フラグを混ぜると集計時に事故る）。
+tracker は app の起動の処理で `createEventTracker` に `type` を渡して作る（`queue` なら `createJobQueue` で作った queue も渡す）。service 層は `EventTracker` を deps で受け取り、操作が成功した後に送る。失敗は別のイベントにする（成功イベントに成否フラグを混ぜると集計時に事故る）。
 
 ```ts
-// apps/api/src/service/memo-service.ts
-/**
- * メモの操作のイベントを、ログインしているユーザー（event.userId がある）のときだけ送る
- */
-const trackIfSignedIn = (
-  deps: { eventTracker: EventTracker },
-  event: { memoId: number; name: EventName; userId: number | undefined },
-): void => {
-  // 匿名のユーザーは追跡しない方針
-  if (event.userId === undefined) return
-  deps.eventTracker.track({
-    name: event.name,
-    properties: { memo_id: event.memoId },
-    source: "api",
-    userId: event.userId,
-  })
-}
-
 export const deleteMemo = async (
-  input: { id: number; userId: number | undefined },
+  input: { id: number; userId: number },
   repo: { memoRepository: MemoRepository },
   deps: { eventTracker: EventTracker },
 ) => {
   // ... 削除が成功したあとで送出する。await しない
-  trackIfSignedIn(deps, { memoId: input.id, name: "memo_deleted", userId: input.userId })
+  deps.eventTracker.track({
+    name: "memo_deleted",
+    properties: { memo_id: input.id },
+    source: "api",
+    userId: input.userId,
+  })
   return ok({ deleted: true })
 }
 ```

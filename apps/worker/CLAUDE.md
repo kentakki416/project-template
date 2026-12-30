@@ -6,7 +6,7 @@ BullMQ からジョブを取り出して処理する常駐型 worker。本番は
 
 **ジョブハンドラ（`src/jobs/*.ts`）は `@repo/queue` が公開する抽象（`JobProcessor<T>` / `JobMessage<T>`）しか知らない。** BullMQ の `Job` / `Worker` 型を直接 import してよいのは `packages/queue/src/bullmq/` だけで、worker は `src/index.ts` で作った `QueueConnection`（queue の実装の `type` と、その実装がつなぐ client）を、`@repo/queue` の factory（`createJobConsumer`・`createJobCountsRecorder`）に渡して作る。
 
-SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ interface の実装を足して factory の `type` を増やし、`src/index.ts` の `QueueConnection` を替えるだけで、`src/workers/` とジョブハンドラは無変更で済む。積む側（api）の `QueueConnection` も同じ PR で替える。実装が違うと、積んだジョブを誰も取り出さない。
+SQS / Cloud Tasks / pg-boss 等へ乗り換えるときは `packages/queue` に同じ interface の実装を足して factory の `type` を増やし、`src/index.ts` の `QueueConnection` を替える。`src/workers/` とジョブハンドラは変えない。**積む側（api）の `QueueConnection` も同じ PR で替える**（理由は [`@repo/queue`](../../packages/queue/README.md#設計思想)）。
 
 ## 含まれる Worker
 
@@ -31,11 +31,11 @@ pnpm test   # Vitest（DB / Redis を mock するので DB / Redis 不要）
 - **`repository/`**: interface は `repository/<name>.ts`、DB の実装は `repository/drizzle/`。interface の引数・戻り値は、`@repo/domain` の型か、それから `Pick` / `Omit` で作った型にする。domain に無い項目だけの入力（更新の入力など）と素の値（id などの数値・文字列）は、その場で書いてよい。書き込み先が形を決めるもの（ClickHouse に入れる行など）は外部が決める形で、domain の型から作らずに書き込み先に合わせて書く（置き場所はルートの `CLAUDE.md` の「型の置き場所」）。Drizzle の型は実装クラスの内側に閉じる（`@repo/eslint-config/db-boundary` が lint で強制。限界は `packages/eslint-config/README.md`）
 - **`src/index.ts`**: 接続生成 → Repository インスタンス化 → Worker 起動 → graceful shutdown 登録。**どのデータウェアハウスと queue の実装を使うかを決めるのはここだけ**（`createDataWarehouse({ type: "clickhouse", ... })`・`QueueConnection` の `type`）
 
-Repository の interface は api / cron と意図的に分離する（各 app が必要な操作だけを持つ。共有すると不要なメソッドが漏れる）。一方、業務が決める形の型は `@repo/domain` で共有する。
+Repository の interface は api / cron と共有しない（理由は [README](./README.md#役割の分け方)）。業務が決める形の型は `@repo/domain` で共有する。
 
 ## 冪等性は必須
 
-BullMQ の stalled 検出 / リトライ / ECS deploy 時の SIGKILL で **同じジョブが複数回実行されうる**。ジョブハンドラは再実行されても DB が壊れない設計にすること。
+**ジョブハンドラは、同じジョブが何度実行されても DB が壊れない設計にする**（理由は [README](./README.md#同じジョブが何度届いても壊れない)）。
 
 - read-only 処理は自然に冪等
 - write は upsert / 既処理フラグ / 決定的キーでの dedupe で冪等化する
