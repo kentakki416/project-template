@@ -1,5 +1,7 @@
 import request from "supertest"
 
+import { logger } from "@repo/logger"
+
 import { EventCreateController } from "../../../src/controller/event/create"
 import { eventRouter } from "../../../src/routes/event-router"
 import { FakeEventTracker } from "../../fake-event-tracker"
@@ -15,6 +17,10 @@ attachUnhandledExceptionHandler(app)
 beforeEach(async () => {
   await cleanupTestData()
   eventTracker.inputs.length = 0
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 afterAll(async () => {
@@ -59,7 +65,8 @@ describe("POST /api/events", () => {
       expect(eventTracker.inputs.every((i) => i.userId === user.id)).toBe(true)
     })
 
-    it("occurredAt が範囲の中（30 秒前）なら、そのまま EventTracker に渡す", async () => {
+    it("occurredAt が範囲の中（30 秒前）なら、そのまま EventTracker に渡し、warn のログを出さない", async () => {
+      const warnSpy = vi.spyOn(logger, "warn")
       const { token } = await createTestUser()
       const occurredAt = new Date(Date.now() - 30 * 1000)
 
@@ -69,13 +76,15 @@ describe("POST /api/events", () => {
         .send({ events: [buildEvent({ occurredAt: occurredAt.toISOString() })] })
 
       expect(eventTracker.inputs[0]?.occurredAt).toEqual(occurredAt)
+      expect(warnSpy).not.toHaveBeenCalled()
     })
 
     it.each([
       ["2 時間前", () => new Date(Date.now() - 2 * 60 * 60 * 1000)],
       ["10 分後", () => new Date(Date.now() + 10 * 60 * 1000)],
       ["1800 年", () => new Date("1800-01-01T00:00:00.000Z")],
-    ])("occurredAt が範囲の外（%s）なら、受け取った時刻を渡し、ほかのイベントも渡す", async (_, buildOccurredAt) => {
+    ])("occurredAt が範囲の外（%s）なら、受け取った時刻を渡して件数を warn のログに出し、ほかのイベントも渡す", async (_, buildOccurredAt) => {
+      const warnSpy = vi.spyOn(logger, "warn")
       const { token } = await createTestUser()
       const inRangeOccurredAt = new Date(Date.now() - 30 * 1000)
 
@@ -97,6 +106,7 @@ describe("POST /api/events", () => {
       expect(outOfRangeEventOccurredAtMs).toBeGreaterThanOrEqual(requestedAt.getTime())
       expect(outOfRangeEventOccurredAtMs).toBeLessThanOrEqual(respondedAt.getTime())
       expect(eventTracker.inputs[1]?.occurredAt).toEqual(inRangeOccurredAt)
+      expect(warnSpy).toHaveBeenCalledWith(expect.any(String), { count: 1 })
     })
 
     // クライアントが他人の ID を名乗れないことを確かめる
