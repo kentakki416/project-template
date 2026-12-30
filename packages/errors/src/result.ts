@@ -1,5 +1,5 @@
 /**
- * サービス層が Result で呼び出し元に返す業務エラー
+ * `Result` の `ok: false` で返す業務エラー
  */
 export type ApiError = {
   /**
@@ -8,7 +8,7 @@ export type ApiError = {
   statusCode: number
   type: ApiErrorType
   /**
-   * ユーザー向けのエラーメッセージ
+   * API のレスポンスの error に入れるメッセージ
    */
   message: string
 }
