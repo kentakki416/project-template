@@ -3,6 +3,7 @@ import { NextFunction, Request, Response } from "express"
 import { ErrorResponse } from "@repo/api-schema"
 import { logger } from "@repo/logger"
 
+import { extractOriginalRequestPath } from "../lib/extract-original-request-path"
 import { RequestSchemaMismatchError, ResponseSchemaMismatchError } from "../lib/parse-schema"
 
 /**
@@ -17,7 +18,7 @@ export const unhandledExceptionHandler = (err: unknown, req: Request, res: Respo
       err instanceof Error ? err : new Error(String(err)),
       {
         method: req.method,
-        path: req.path,
+        path: extractOriginalRequestPath(req),
       },
     )
     /**
@@ -37,7 +38,7 @@ export const unhandledExceptionHandler = (err: unknown, req: Request, res: Respo
     logger.warn("Request validation error", {
       issues: err.zodError.issues,
       method: req.method,
-      path: req.path,
+      path: extractOriginalRequestPath(req),
     })
     const errorResponse: ErrorResponse = {
       error: "Invalid request",
@@ -50,7 +51,7 @@ export const unhandledExceptionHandler = (err: unknown, req: Request, res: Respo
     logger.error("Response schema mismatch", err, {
       issues: err.zodError.issues,
       method: req.method,
-      path: req.path,
+      path: extractOriginalRequestPath(req),
     })
     const errorResponse: ErrorResponse = {
       error: "Internal Server Error",
@@ -67,7 +68,7 @@ export const unhandledExceptionHandler = (err: unknown, req: Request, res: Respo
     err instanceof Error ? err : new Error(String(err)),
     {
       method: req.method,
-      path: req.path,
+      path: extractOriginalRequestPath(req),
     }
   )
 

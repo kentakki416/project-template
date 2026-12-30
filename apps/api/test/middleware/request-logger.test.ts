@@ -1,0 +1,48 @@
+import express from "express"
+import request from "supertest"
+
+import { logger } from "@repo/logger"
+
+import { requestLogger } from "../../src/middleware/request-logger"
+
+/**
+ * requestLogger を掛け、/api/memo に mount した router の GET / で 200 を返し、GET /slow ではレスポンスを返さないテスト用の app を作る
+ */
+const buildApp = (): express.Express => {
+  const memoRouter = express.Router()
+  memoRouter.get("/", (_req, res) => {
+    res.status(200).json({ ok: true })
+  })
+  memoRouter.get("/slow", () => undefined)
+
+  const app = express()
+  app.use(requestLogger)
+  app.use("/api/memo", memoRouter)
+  return app
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe("requestLogger", () => {
+  it("router の中で返したリクエストでも、送り終えたときのログに mount 先を含むパスを書く", async () => {
+    const infoSpy = vi.spyOn(logger, "info")
+
+    await request(buildApp()).get("/api/memo").expect(200)
+
+    await vi.waitFor(() => {
+      expect(infoSpy).toHaveBeenCalledWith("API Request Completed", expect.objectContaining({ path: "/api/memo", statusCode: 200 }))
+    })
+  })
+
+  it("router の中で途中で切れたリクエストでも、warn のログに mount 先を含むパスを書く", async () => {
+    const warnSpy = vi.spyOn(logger, "warn")
+
+    await expect(request(buildApp()).get("/api/memo/slow").timeout(100)).rejects.toThrow()
+
+    await vi.waitFor(() => {
+      expect(warnSpy).toHaveBeenCalledWith("API Request Closed Unexpectedly", expect.objectContaining({ path: "/api/memo/slow" }))
+    })
+  })
+})
