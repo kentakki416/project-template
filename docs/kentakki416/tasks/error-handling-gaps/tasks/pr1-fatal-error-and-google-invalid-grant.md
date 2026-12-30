@@ -15,23 +15,23 @@ api の `unhandledRejection` で Error でない値もログに残し、worker�
 
 ### api の unhandledRejection
 
-1. `reason` が Error ならそのまま、そうでなければ `new Error(String(reason))` で包んで `exitOnFatalError` に渡す
+1. `exitOnFatalError` の引数を `unknown` にし、中で `convertThrownValueToError` で Error にする。ログを出すところを try、接続を切って送り切る処理を finally に置く
 
 ### worker
 
 1. `uncaughtException`・`unhandledRejection` を受ける。2 回目からは何もしない
-2. Error でない値を Error に包み、error のログ（`Uncaught exception`・`Unhandled rejection`）を出す
-3. `process.exitCode = 1` にする
-4. すべての consumer の `close()` を `Promise.allSettled` で呼び、待たない
-5. `shutdownTelemetry()` の後に `process.exit()` する
+2. `process.exitCode = 1` にする
+3. try の中で、`convertThrownValueToError` で Error にして error のログ（`Uncaught exception`・`Unhandled rejection`）を出す
+4. finally の中で、すべての consumer の `close()` を `Promise.allSettled` で呼び、待たない
+5. finally の中で、`shutdownTelemetry()` の後に `process.exit()` する
 6. graceful shutdown の成功の道は `process.exit(0)` を `process.exit()` にする（致命的なエラーの後なら exit 1 のまま終わる）
 
 ### cron
 
 1. `runTask` の中で `uncaughtException`・`unhandledRejection` を受ける。2 回目からは何もしない
-2. Error でない値を Error に包み、error のログ（`${name} uncaught exception`・`${name} unhandled rejection`）を出す
-3. `process.exitCode = 1` にする
-4. DB の切断は待たずに、`shutdownTelemetry()` の後に `process.exit()` する
+2. `process.exitCode = 1` にする
+3. try の中で、`convertThrownValueToError` で Error にして error のログ（`${name} uncaught exception`・`${name} unhandled rejection`）を出す
+4. finally の中で、DB の切断は待たずに、`shutdownTelemetry()` の後に `process.exit()` する
 
 ### Google の code
 
@@ -45,7 +45,10 @@ api の `unhandledRejection` で Error でない値もログに残し、worker�
 
 | ファイル | 新規・変更 | 要点 |
 |---|---|---|
-| `apps/api/src/index.ts` | 変更 | `unhandledRejection` の `reason as Error` をやめ、Error でない値を包む |
+| `packages/errors/src/error-message.ts`・`src/index.ts`・`README.md` | 変更 | 投げない `convertThrownValueToError` を足して export し、README の「投げられた値を文字列にする」に足す |
+| `packages/errors/test/error-message.test.ts`・`vitest.config.ts`・`package.json` | 新規・変更 | `packages/logger` と同じ形で vitest を足し、Error・文字列・`undefined`・数値・`Object.create(null)` を確かめる |
+| `apps/api/src/index.ts` | 変更 | `unhandledRejection` の `reason as Error` をやめ、`exitOnFatalError` の中で `convertThrownValueToError` で Error にする。終える処理を finally に置く |
+| `apps/worker/package.json`・`apps/cron/package.json` | 変更 | `@repo/errors` を依存に足す |
 | `apps/api/src/client/google-oauth.ts` | 変更 | `getUserInfo` の戻り値を `GoogleUserInfo \| null` にし、interface の説明を直す。`invalid_grant` の形の Zod スキーマを足し、`getToken` の失敗を見分ける |
 | `apps/api/src/service/auth-service.ts` | 変更 | `authenticateWithGoogle` で `null` なら 401 を返す。関数の説明に足す |
 | `apps/api/src/service/admin-auth-service.ts` | 変更 | `authenticateAdminWithGoogle` で `null` なら 401 を返す。関数の説明に足す |
@@ -88,13 +91,16 @@ try {
 ```ts
 export const setupExitOnFatalError = (deps: { consumers: JobConsumer[] }): void => {
   let isExiting = false
-  const exitOnFatalError = (message: string, value: unknown): void => {
+  const exitOnFatalError = (message: string, uncaughtValue: unknown): void => {
     if (isExiting) return
     isExiting = true
-    logger.error(message, value instanceof Error ? value : new Error(String(value)))
     process.exitCode = 1
-    void Promise.allSettled(deps.consumers.map(async (consumer) => consumer.close()))
-    void shutdownTelemetry().then(() => process.exit())
+    try {
+      logger.error(message, convertThrownValueToError(uncaughtValue))
+    } finally {
+      void Promise.allSettled(deps.consumers.map(async (consumer) => consumer.close()))
+      void shutdownTelemetry().then(() => process.exit())
+    }
   }
   process.on("uncaughtException", (error) => exitOnFatalError("Uncaught exception", error))
   process.on("unhandledRejection", (reason) => exitOnFatalError("Unhandled rejection", reason))

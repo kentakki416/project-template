@@ -6,14 +6,14 @@
 
 ### 方針
 
-- **致命的なエラー（要件 1〜3）:** api の `exitOnFatalError` と同じ順で終える。error のログに出す → 新しい仕事を受けなくする → OTel に送り切る → exit 1。回復は試みない。Error でない値は `value instanceof Error ? value : new Error(String(value))` で包んでから logger に渡す（`unhandledExceptionHandler` と同じ書き方）
+- **致命的なエラー（要件 1〜3）:** api の `exitOnFatalError` と同じ順で終える。error のログに出す → 新しい仕事を受けなくする → OTel に送り切る → exit 1。回復は試みない。catch されなかった値は、`packages/errors` に足す投げない `convertThrownValueToError` で Error にしてから logger に渡し、ログを出すところを try、終える処理を finally に置く（1 回だけ動くようにするフラグを立てた後で `String()` やログの書き込みが投げると、その例外は 2 回目として捨てられ、ログも exit もせずに動き続けるため。PR #214 の 2 回目のセルフレビューで足した）
 - **Google の code（要件 4）:** `invalid_grant` を値に変えるのは、投げた場所に一番近い client（`GoogleOAuthClient`）にする。client は `invalid_grant` のときだけ `null` を返し、ほかの失敗は今までどおり投げる。service は `null` を 401 の業務エラー（D1）にして返し、Controller はほかの業務エラーと同じく `sendError` で返す（warn のログ）。Service と Controller は catch しないという api の決まりのままにする
 
 例外にしてよい条件: Google の失敗のうち、利用者の操作で起きるもの（`invalid_grant`）だけを 4xx にする。設定の誤り（`redirect_uri_mismatch`・`invalid_client`）と、userinfo の取得の失敗は 500 のままにする。
 
 ### api の unhandledRejection（要件 1）
 
-`apps/api/src/index.ts` の `unhandledRejection` のハンドラで、`reason as Error` をやめ、Error でない値を Error に包んでから `exitOnFatalError` に渡す。`String(undefined)` は `"undefined"` なので、値を渡さずに reject されたことも message に残る。
+`apps/api/src/index.ts` の `unhandledRejection` のハンドラで、`reason as Error` をやめ、`exitOnFatalError` の中で `convertThrownValueToError` で Error にする。`String(undefined)` は `"undefined"` なので、値を渡さずに reject されたことも message に残る。
 
 ### worker（要件 2）
 
@@ -129,7 +129,7 @@ sequenceDiagram
 
 | やらないこと | 理由 | 着手するきっかけ |
 |---|---|---|
-| `value instanceof Error ? value : new Error(String(value))` を `packages/errors` の関数にまとめ、既存の箇所を置き換える | 今回の 3 つと関係ない箇所（api の middleware・queue・events・cron など）の差分が増える | errors を直す PR、またはこの式をまた足すとき |
+| 既存の `value instanceof Error ? value : new Error(String(value))` の 12 か所（api の middleware・worker の graceful shutdown・cron の task の失敗・queue・data-warehouse・events）を `convertThrownValueToError` に置き換える | どこもフラグの後ではないので、`String()` が投げても例外は呼び出し元か Express のエラーハンドラ・致命的なエラーの処理に届き、捨てられない。今回と関係ない差分が増える | errors を直す PR |
 | `redirect_uri_mismatch`・`invalid_client` を 4xx にする | 利用者の操作ではなく設定の誤りで起きるので、500 と error のログでアラートに載せたい | — |
 | userinfo の取得の失敗を 4xx にする | token を受け取った直後の失敗で、利用者の入力が原因ではない | — |
 | web・admin の Route Handler を直す | api が 500 から 401 に変わっても、同じサインイン失敗の画面に戻る | 無効な code のときに別の文言を出したくなったとき |
