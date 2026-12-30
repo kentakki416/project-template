@@ -27,7 +27,7 @@ export const ADMIN_USER_ID_MAX = 2_147_483_647
  */
 const isStorableDateTime = (value: string): boolean => {
   const time = Date.parse(value)
-  // 0001 年は UTC にすると 0 年に、10000 年は `+010000-` の形になり、どちらも Postgres が受け付けない
+  // UTC にすると 0 年や `+010000-` の形（10000 年）になる日時で DB のエラーにならないよう、1970 年から 9999 年までにする
   return time >= Date.UTC(1970, 0, 1) && time < Date.UTC(10000, 0, 1)
 }
 
