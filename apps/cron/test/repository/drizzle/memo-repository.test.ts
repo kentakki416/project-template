@@ -5,7 +5,7 @@ import { DrizzleMemoRepository } from "../../../src/repository/drizzle"
 type DeleteResult = { rowCount: number | null }
 
 /**
- * delete から where を呼べる偽の DB client を作る。where は渡した関数で、呼ばれ方を確かめるため delete の mock も返す
+ * delete の後に渡した where を呼べる偽の DB client と、その delete の mock を返す
  */
 const createFakeDb = (where: (_condition: unknown) => Promise<DeleteResult>) => {
   const deleteFrom = vi.fn(() => ({ where }))

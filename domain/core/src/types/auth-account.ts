@@ -1,10 +1,7 @@
 import { AuthProvider } from "./auth-provider"
 
 /**
- * (provider, providerAccountId) で一意。
- *
- * OAuth プロバイダの access_token / refresh_token は持たない
- * （プロバイダから取得した user info を保存した後は、内部の JWT だけで完結する）。
+ * ユーザーのログイン方法 1 件（どの provider のどのアカウントでログインするか）
  */
 export type AuthAccount = {
   createdAt: Date

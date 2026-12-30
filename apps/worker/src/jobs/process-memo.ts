@@ -4,8 +4,7 @@ import type { JobProcessor, ProcessMemoJobData } from "@repo/queue"
 import type { MemoRepository } from "../repository"
 
 /**
- * memo を ID で読み、ログに出すだけのサンプルのジョブの処理を作る。memo が無ければ warn を出して終える。
- * 読み取りしかしないので、再実行されても結果は変わらない
+ * memo を ID で読み、ログに出すだけのサンプルのジョブの処理を作る。memo が無ければ warn を出して終える
  */
 export const processMemo = (
   repo: { memoRepository: MemoRepository },

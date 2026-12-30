@@ -2,9 +2,6 @@ import { z } from "zod"
 
 import { AUTH_PROVIDERS } from "@repo/domain"
 
-/**
- * ログイン方法のスキーマ
- */
 export const authProviderSchema = z.enum(AUTH_PROVIDERS)
 
 export type AuthProvider = z.infer<typeof authProviderSchema>
@@ -13,7 +10,8 @@ export const ADMIN_USER_LIST_DEFAULT_PER_PAGE = 20
 export const ADMIN_USER_LIST_MAX_PER_PAGE = 100
 
 /**
- * ユーザー一覧で指定できるページ番号の上限。offset（(page - 1) × per_page）が DB の int4 の範囲をあふれないように抑える
+ * ユーザー一覧で指定できるページ番号の上限。offset（(page - 1) × per_page）が bigint に入らないほど大きい page で
+ * DB のエラーにならないよう、offset が int4 の最大値に収まるところまでにする
  */
 export const ADMIN_USER_LIST_MAX_PAGE = Math.floor(2_147_483_647 / ADMIN_USER_LIST_MAX_PER_PAGE)
 
@@ -25,11 +23,11 @@ export const ADMIN_USER_LIST_MAX_QUERY_LENGTH = 100
 export const ADMIN_USER_ID_MAX = 2_147_483_647
 
 /**
- * DB の timestamp に入れられる日時か（1970 年 1 月 1 日から 9999 年 12 月 31 日まで）。
- * 0001 年などは UTC にすると 0 年になり、Postgres が受け付けない
+ * 日時の文字列が、1970 年 1 月 1 日から 9999 年 12 月 31 日までの日時かを返す
  */
 const isStorableDateTime = (value: string): boolean => {
   const time = Date.parse(value)
+  // UTC にすると 0 年や `+010000-` の形（10000 年）になる日時で DB のエラーにならないよう、1970 年から 9999 年までにする
   return time >= Date.UTC(1970, 0, 1) && time < Date.UTC(10000, 0, 1)
 }
 
@@ -38,15 +36,11 @@ const storableDateTimeSchema = z
   .datetime({ offset: true })
   .refine(isStorableDateTime, { message: "1970-01-01 から 9999-12-31 の日時にする" })
 
-// ========================================================
 // GET /api/admin/users - ユーザー一覧（検索・絞り込み・ページング）
-// ========================================================
 
 /**
- * ユーザー一覧のクエリ文字列スキーマ
- *
- * created_from は以上、created_before は未満。日の区切り（タイムゾーン）は呼び出し側で決め、
- * オフセット付きの ISO 8601 で渡す
+ * created_from はその日時を含み、created_before は含まない。
+ * 日の区切り（タイムゾーン）は呼び出し側で決め、オフセット付きの ISO 8601 で渡す
  */
 export const getAdminUserListQueryStringSchema = z.object({
   created_before: storableDateTimeSchema.optional(),
@@ -59,9 +53,6 @@ export const getAdminUserListQueryStringSchema = z.object({
 
 export type GetAdminUserListQueryString = z.infer<typeof getAdminUserListQueryStringSchema>
 
-/**
- * ユーザー一覧のレスポンススキーマ
- */
 export const getAdminUserListResponseSchema = z.object({
   page: z.number(),
   per_page: z.number(),
@@ -78,13 +69,8 @@ export const getAdminUserListResponseSchema = z.object({
 
 export type GetAdminUserListResponse = z.infer<typeof getAdminUserListResponseSchema>
 
-// ========================================================
 // GET /api/admin/users/:id - ユーザー詳細
-// ========================================================
 
-/**
- * ユーザー詳細のパスパラメータ `:id` を検証するスキーマ
- */
 export const getAdminUserPathParamSchema = z.object({
   id: z.coerce.number().int().positive().max(ADMIN_USER_ID_MAX),
 })
@@ -92,8 +78,7 @@ export const getAdminUserPathParamSchema = z.object({
 export type GetAdminUserPathParam = z.infer<typeof getAdminUserPathParamSchema>
 
 /**
- * ユーザー詳細のレスポンススキーマ。ログイン方法（auth_accounts）を紐付けた順に含む。
- * provider_account_id（Google の ID）は画面で使わないので返さない
+ * auth_accounts は紐付けた順に並べる
  */
 export const getAdminUserResponseSchema = z.object({
   id: z.number(),

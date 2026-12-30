@@ -5,6 +5,7 @@ import type { Request, Response, NextFunction } from "express"
 import { logger, logContext } from "@repo/logger"
 
 import { LOG_EXCLUDE_PATHS } from "../const"
+import { extractOriginalRequestPath } from "../lib/extract-original-request-path"
 
 import type { AdminAuthRequest } from "./admin-auth"
 import type { AuthRequest } from "./auth"
@@ -15,7 +16,8 @@ import type { AuthRequest } from "./auth"
  * ステータスコードで level を分けず、エラーの内容も出さない（status / duration / path だけ）
  */
 export const requestLogger = (req: Request, res: Response, next: NextFunction) => {
-  if (LOG_EXCLUDE_PATHS.some(path => path === req.path)) {
+  const requestPath = extractOriginalRequestPath(req)
+  if (LOG_EXCLUDE_PATHS.some(path => path === requestPath)) {
     return next()
   }
 
@@ -29,7 +31,7 @@ export const requestLogger = (req: Request, res: Response, next: NextFunction) =
       duration: 0,
       ip: req.ip,
       method: req.method,
-      path: req.path,
+      path: requestPath,
       userAgent: req.get("user-agent") || "unknown",
     })
 
@@ -45,7 +47,7 @@ export const requestLogger = (req: Request, res: Response, next: NextFunction) =
         adminId: (req as AdminAuthRequest).adminId,
         duration,
         method: req.method,
-        path: req.path,
+        path: requestPath,
         statusCode: res.statusCode,
       })
     })
@@ -57,7 +59,7 @@ export const requestLogger = (req: Request, res: Response, next: NextFunction) =
         logger.warn("API Request Closed Unexpectedly", {
           duration,
           method: req.method,
-          path: req.path,
+          path: requestPath,
         })
       }
     })

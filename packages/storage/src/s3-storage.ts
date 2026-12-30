@@ -15,15 +15,11 @@ const CONTENT_TYPE_BY_EXT: Record<string, string> = {
  */
 const inferContentType = (key: string): string | undefined => {
   const extension = key.split(".").pop()?.toLowerCase() ?? ""
-  /**
-   * Content-Type を付けなければ、S3 の既定（binary/octet-stream）になる
-   */
   return CONTENT_TYPE_BY_EXT[extension]
 }
 
 /**
- * S3 実装。公開読み取りバケットに PutObject し公開 URL を返す。
- * 書き込み側と配信側が filesystem を共有できない本番（別コンテナ）向け。
+ * S3 の bucket に保存し、publicUrlBase の URL で配信させる Storage。オブジェクトを公開する設定はしないので、publicUrlBase で bucket のオブジェクトを読めるときだけ使える
  */
 export class S3Storage implements Storage {
   private readonly _client: S3Client
@@ -33,9 +29,7 @@ export class S3Storage implements Storage {
   constructor(bucket: string, publicUrlBase: string, region?: string) {
     this._client = new S3Client(region ? { region } : {})
     this._bucket = bucket
-    /**
-     * 末尾スラッシュを除いて key と二重スラッシュにならないようにする
-     */
+    // 末尾のスラッシュを除き、key とつないだ URL でスラッシュが重ならないようにする
     this._publicUrlBase = publicUrlBase.replace(/\/+$/, "")
   }
 
@@ -48,6 +42,7 @@ export class S3Storage implements Storage {
         Body: body,
         Bucket: this._bucket,
         CacheControl: "public, max-age=86400",
+        // 未知の拡張子で undefined を渡すと、SDK が application/octet-stream を付けて送る
         ContentType: inferContentType(key),
         Key: key,
       }),
@@ -55,9 +50,6 @@ export class S3Storage implements Storage {
     return `${this._publicUrlBase}/${key}`
   }
 
-  /**
-   * bucket の key のオブジェクトを DeleteObject で消す
-   */
   public async delete(key: string): Promise<void> {
     await this._client.send(new DeleteObjectCommand({ Bucket: this._bucket, Key: key }))
   }
