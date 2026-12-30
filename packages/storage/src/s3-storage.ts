@@ -19,7 +19,7 @@ const inferContentType = (key: string): string | undefined => {
 }
 
 /**
- * S3 の bucket に保存し、publicUrlBase の URL で配信させる Storage
+ * S3 の bucket に保存し、publicUrlBase の URL で配信させる Storage。オブジェクトを公開する設定はしないので、publicUrlBase で bucket のオブジェクトを読めるときだけ使える
  */
 export class S3Storage implements Storage {
   private readonly _client: S3Client
