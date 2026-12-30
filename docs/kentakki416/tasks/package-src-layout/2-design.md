@@ -9,9 +9,9 @@
 ルートの `CLAUDE.md` の「packages/ の決まり」に 7 として足す。理由と採らなかった案は `packages/README.md` に書く（「ドキュメント」の節）。
 
 - `types/` に置く型：interface と、package の外に export する型。package の中の 2 つ以上のファイルで使う型。`const/` の定数から作る型。interface の名前に `I` を付けない（D3）
-- `const/` に置く定数：package の外に export する定数。package の中の 2 つ以上のファイルで使う定数。enum 的な定数（取りうる値を並べ、そこから型を作るもの。型を作らない値の並び〈logger の伏せるキーの一覧など〉は含めない）
-- 上の 2 つに当たっても `types/`・`const/` に置かないもの：factory の config の型（`StorageConfig` など）は factory のファイルに、config に含める実装ごとの config（`ClickHouseConfig`）はその実装のファイルに置く（D1）。package が正本を持つ定義（queue のジョブの定義・db のテーブルの定義）は、定数・型・関数をまとめて専用のディレクトリに置く。redis・db がライブラリの client から作る型（`DrizzleClient` など）は、client のファイルに置く
-- どれにも当たらないもの（1 つのファイルでしか使わず、export もしない型・定数）は、使うファイルに書く
+- `const/` に置く定数（値だけを持つもの。リテラル・`as const` のオブジェクトと配列）：package の外に export する定数。package の中の 2 つ以上のファイルで使う定数。enum 的な定数（取りうる値を並べ、そこから型を作るもの。型を作らない値の並び〈logger の伏せるキーの一覧など〉は含めない）
+- 上の 2 つに当たっても `types/`・`const/` に置かないもの：factory の config の型（`StorageConfig` など）は factory のファイルに、config に含める実装ごとの config（`ClickHouseConfig`）はその実装のファイルに置く（D1）。package が正本を持つ定義（queue のジョブの定義・db のテーブルの定義）は、定数・型・関数をまとめて専用のディレクトリに置く。redis・db がライブラリの client から作る型（`DrizzleClient` など）は、client のファイルに置く。package の中で作るインスタンス（`logger`・`logContext` など）は、作るファイルに置く
+- どれにも当たらないもの（1 つのファイルでしか使わず、package の外に export しない型・定数）は、使うファイルに書く
 - `types/`・`const/` は 1 トピック 1 ファイルにし、ファイル名は interface かトピックの名前を kebab-case にする（`EventTracker` なら `types/event-tracker.ts`、logger の定数なら `const/logger.ts`）。`index.ts` は置かない（D2）。置くものが無い package には作らない
 
 ### package ごとの変更
