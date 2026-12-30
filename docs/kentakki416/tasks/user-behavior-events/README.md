@@ -58,7 +58,7 @@
 | `event_id` | UUID | 送出側で採番。再送時の重複排除に使う |
 | `event_name` | string | `memo_viewed` などのイベント種別 |
 | `occurred_at` | datetime(ms) | **イベントが起きた時刻**。送出側の時計 |
-| `received_at` | datetime(ms) | サーバーが受け取った時刻。遅延や時計ずれの調査に使う |
+| `received_at` | datetime(ms) | worker が ClickHouse に書き込んだ時刻（server 側の時計）。送出から書き込みまでの遅れ（queue での遅れを含む）と、送出側の時計のずれの調査に使う |
 | `user_id` | number | 実行したユーザー。**ログイン済みであることが前提** |
 | `source` | enum | `api` / `web` / `admin` / `mobile` |
 | `properties` | JSON | イベント固有の値（`memo_id` など） |
@@ -206,7 +206,8 @@ worker は queue から取り出したイベントを **まとめて 1 回の IN
 
 - リクエストボディは **イベントの配列**（画面遷移で複数たまることがあるため）
 - `user_id` は **リクエストボディから受け取らない**。認証済みユーザーから server 側で解決する（クライアントが他人の ID を詐称できないようにするため）
-- `received_at` も server 側で付与する
+- `received_at` は worker が書き込むときに server 側で付与する
+- `occurred_at` はクライアントが申告した時刻を使う。ただし api が受け取った時刻の 1 時間前〜5 分後を外れたら、時計が狂った端末か作った値とみなし、受け取った時刻に替える（替えた件数は warn のログに出す）
 - レスポンスは受理件数のみ。**イベントの内容が不正でも 4xx にせず、壊れたものだけ捨てて 200 を返す**（分析のためにユーザー体験を壊さない）
 
 ## 必要な DB 設計

@@ -78,6 +78,7 @@ Controller の要点:
 - **壊れたイベントがあっても 4xx にしない。** 捨てて残りを受理し、`accepted` に実際の件数を返す。分析のためにユーザー体験を壊さないため
 - 受け取った配列は **1 回の `trackAll()` でまとめて enqueue する**（1 リクエスト = 1 ジョブ）
 - `occurredAt` は **クライアントの時計** なので信用しすぎない。ClickHouse 側の `received_at` と突き合わせて異常値を検出できるようにしておく
+  - 後から（PR #213）、受け取った時刻の 1 時間前〜5 分後を外れる `occurredAt` は受け取った時刻に替えるようにした（comment-review の judge-yourself.md の Q17）
 
 Router は `src/routes/event-router.ts` を新設して `/api/events` にマッピングする。
 
