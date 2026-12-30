@@ -7,9 +7,6 @@ export type ApiError = {
    */
   statusCode: number
   type: ApiErrorType
-  /**
-   * API のレスポンスの error に入れるメッセージ
-   */
   message: string
 }
 
