@@ -1,7 +1,7 @@
 import type { EventTracker } from "./tracker"
 
 /**
- * イベントを送らずに捨てる EventTracker。worker を動かさない環境で、処理されないジョブを queue に溜めないために使う
+ * イベントを送らずに捨てる EventTracker
  */
 export class NoopEventTracker implements EventTracker {
   public async flush(): Promise<void> {

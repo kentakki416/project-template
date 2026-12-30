@@ -47,8 +47,6 @@ export class QueueEventTracker implements EventTracker {
         })),
       })
       .catch((err: unknown) => {
-        // 呼び出し元には伝えないが、ここで落ちたイベントは失われるので、
-        // queue の障害に気づけるよう error で残す
         logger.error(
           "failed to enqueue events",
           err instanceof Error ? err : new Error(String(err)),
