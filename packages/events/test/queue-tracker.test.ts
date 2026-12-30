@@ -60,6 +60,24 @@ describe("QueueEventTracker", () => {
       expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/)
     })
 
+    it("occurredAt を渡したイベントにはその時刻を、渡さないイベントには送出の時刻を入れる", () => {
+      const enqueue = vi.fn(async () => undefined)
+      const tracker = new QueueEventTracker(buildQueue(enqueue))
+
+      const trackStartedAtMs = Date.now()
+      tracker.trackAll([
+        { name: "memo_viewed", occurredAt: new Date("2026-01-01T09:00:00.123Z"), source: "web", userId: 1 },
+        { name: "memo_created", source: "api", userId: 1 },
+      ])
+      const trackEndedAtMs = Date.now()
+
+      const events = enqueue.mock.calls[0]?.[0].events ?? []
+      expect(events[0]?.occurredAt).toBe("2026-01-01T09:00:00.123Z")
+      const defaultedOccurredAtMs = new Date(events[1]?.occurredAt ?? "").getTime()
+      expect(defaultedOccurredAtMs).toBeGreaterThanOrEqual(trackStartedAtMs)
+      expect(defaultedOccurredAtMs).toBeLessThanOrEqual(trackEndedAtMs)
+    })
+
     it("properties 未指定のとき空オブジェクトを入れる", () => {
       const enqueue = vi.fn(async () => undefined)
       const tracker = new QueueEventTracker(buildQueue(enqueue))
