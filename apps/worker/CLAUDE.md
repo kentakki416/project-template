@@ -43,6 +43,8 @@ Repository の interface は api / cron と共有しない（理由はルート�
 
 `src/runtime/graceful-shutdown.ts` は SIGTERM/SIGINT で全 `JobConsumer.close()`（in-flight ジョブの完了を待つ）→ queue のジョブの数の記録を止める → DB/Redis 切断 → トレース・ログ・メトリクスを送り切る（5 秒まで）→ exit 0。1 ジョブの最大処理時間が、ECS のタスク定義の `stopTimeout`（`infra/terraform` で指定していないので、Fargate の既定の 30 秒）から送り切るのを待つ 5 秒を引いた時間を超えないよう設計する。
 
+`src/runtime/exit-on-fatal-error.ts` は、どこでも catch されなかった throw・reject（`uncaughtException`・`unhandledRejection`）で error のログを出し、全 `JobConsumer.close()` を始める（新しいジョブを取らない）→ トレース・ログ・メトリクスを送り切る → exit 1。in-flight ジョブの完了と DB/Redis の切断は待たないので、処理中だったジョブは lock が切れた後に BullMQ が待ちに戻して処理し直す（ここでも冪等であることに頼る）。graceful shutdown の途中で来ても exit 1 で終える。
+
 ## 環境変数
 
 | 変数 | 必須 | デフォルト | 説明 |

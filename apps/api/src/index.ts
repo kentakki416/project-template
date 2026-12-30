@@ -273,4 +273,6 @@ const exitOnFatalError = (message: string, error: Error): void => {
 process.on("uncaughtException", (error) => exitOnFatalError("Uncaught exception", error))
 
 // await していない Promise など、unhandledExceptionHandler に届かない場所で reject され、どこでも catch されなかったものが来る
-process.on("unhandledRejection", (reason) => exitOnFatalError("Unhandled rejection", reason as Error))
+process.on("unhandledRejection", (reason) =>
+  exitOnFatalError("Unhandled rejection", reason instanceof Error ? reason : new Error(String(reason))),
+)
