@@ -30,11 +30,11 @@ afterAll(async () => {
 })
 
 /**
- * POST /api/events に送る行動イベント（memo_viewed）を作る。overrides で項目を上書きする
+ * POST /api/events に送る、今の時刻に起きた行動イベント（memo_viewed）を作る。overrides で項目を上書きする
  */
 const buildEvent = (overrides: Record<string, unknown> = {}) => ({
   name: "memo_viewed",
-  occurredAt: "2026-01-01T00:00:00.000Z",
+  occurredAt: new Date().toISOString(),
   properties: { memo_id: 1 },
   ...overrides,
 })
