@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest"
 
+import { logContext } from "../src/context"
 import { PinoLogger } from "../src/pino-logger"
 
 const JWT = "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOjF9.c2lnbmF0dXJl"
@@ -38,6 +39,23 @@ describe("PinoLogger", () => {
     const output = readStdout()
     expect(output).not.toContain("taro@example.com")
     expect(JSON.parse(output).err.message).toBe("Failed query: select 1\nparams: [REDACTED]")
+  })
+
+  it("ログのコンテキストを付けて出し、前に書いたログの metadata を後のログに持ち越さない", () => {
+    const pinoLogger = new PinoLogger()
+    const context = { requestId: "request-1" }
+
+    logContext.run(context, () => {
+      pinoLogger.info("API Request Received", { ip: "::1", path: "/api/memo" })
+      pinoLogger.info("MemoService: Memos fetched")
+    })
+
+    const [receivedLog, fetchedLog] = readStdout().trim().split("\n").map((line) => JSON.parse(line))
+    expect(receivedLog).toMatchObject({ ip: "::1", path: "/api/memo", requestId: "request-1" })
+    expect(fetchedLog.requestId).toBe("request-1")
+    expect(fetchedLog).not.toHaveProperty("ip")
+    expect(fetchedLog).not.toHaveProperty("path")
+    expect(context).toEqual({ requestId: "request-1" })
   })
 
   it("機密キーの値は、今までどおり伏せる", () => {
