@@ -80,9 +80,6 @@ describe("QueueEventTracker", () => {
       expect(enqueue).not.toHaveBeenCalled()
     })
 
-    /**
-     * service 層のテストは送出を貯めるだけの fake を使うため、ここでしか検証できない。
-     */
     it("enqueue が reject しても呼び出し元に例外を伝播させない", async () => {
       const enqueue = vi.fn(async () => {
         throw new Error("redis down")
@@ -93,9 +90,7 @@ describe("QueueEventTracker", () => {
         tracker.track({ name: "memo_viewed", source: "web", userId: 1 })
       }).not.toThrow()
 
-      /**
-       * unhandled rejection にもなっていないことを確認する
-       */
+      // unhandled rejection にもなっていないことを確かめるため、catch のコールバックが走り終わるまで待つ
       await waitForPendingCallbacks()
       expect(enqueue).toHaveBeenCalledTimes(1)
     })
