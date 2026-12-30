@@ -20,16 +20,10 @@ const QUEUE_NAME = "test-bullmq-telemetry"
  * テストから好きなときにメトリクスを読むための MetricReader。送り先を持たない
  */
 class TestMetricReader extends MetricReader {
-  /**
-   * 送り先が無いので何もしない
-   */
   protected async onForceFlush(): Promise<void> {
     return Promise.resolve()
   }
 
-  /**
-   * 送り先が無いので何もしない
-   */
   protected async onShutdown(): Promise<void> {
     return Promise.resolve()
   }

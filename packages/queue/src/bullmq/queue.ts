@@ -13,8 +13,7 @@ export class BullMQJobQueue<T> implements JobQueue<T> {
   private _queue: Queue<T>
 
   /**
-   * queueName の BullMQ の Queue を作る（3 回まで間隔を指数的に空けてリトライし、完了・失敗したジョブは期限で消す）。
-   * 積むジョブには、積んだときのトレースの文脈を入れる。Queue の error をログに出すリスナも登録する
+   * queueName の BullMQ の Queue を作る。積むジョブには、積んだときのトレースの文脈を入れる
    */
   constructor(redis: Redis, queueName: string) {
     this._queue = new Queue<T>(queueName, {
@@ -27,7 +26,6 @@ export class BullMQJobQueue<T> implements JobQueue<T> {
       },
       telemetry: createBullMQTelemetry(),
     })
-    // Redis の障害で出る error を受けるリスナが無いと、EventEmitter が throw してプロセスが落ちる
     this._queue.on("error", (error) => {
       logger.error(
         "[queue] producer error",
@@ -85,7 +83,7 @@ export const startBullMQWorker = <T>(
           id: job.id ?? "",
         })
       } catch (err) {
-        // BullMQ は span に例外を記録するだけで状態を ERROR にしない。ERROR でないと、エラーのトレースとして数えられず、エラーを残す間引きでも捨てられる。
+        // BullMQ は span に例外を記録するだけで状態を ERROR にしないので、エラーのトレースとして数えられ、エラーを残す間引きで捨てられないよう ERROR にする。
         // メッセージは BullMQ が記録する例外に入っているので、状態には付けない
         trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR })
         throw err
