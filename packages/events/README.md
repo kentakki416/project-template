@@ -72,7 +72,7 @@ const trackIfSignedIn = (
   deps: { eventTracker: EventTracker },
   event: { memoId: number; name: EventName; userId: number | undefined },
 ): void => {
-  // 匿名ユーザーは追跡しない方針なので、未ログインなら記録しない
+  // 匿名のユーザーは追跡しない方針
   if (event.userId === undefined) return
   deps.eventTracker.track({
     name: event.name,

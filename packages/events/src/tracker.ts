@@ -1,7 +1,7 @@
 import type { TrackEventInput } from "./event"
 
 /**
- * ユーザーの行動イベントを送る。分析のための送出の失敗でリクエストを失敗させないよう、track・trackAll は成否を返さず、失敗は実装が catch してログに出す
+ * ユーザーの行動イベントを送る。送出の失敗は実装が catch してログに出す
  */
 export interface EventTracker {
   /**

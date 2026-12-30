@@ -1,7 +1,7 @@
 import type { EventName } from "@repo/domain"
 
 /**
- * イベントを送った app。クライアントの自己申告ではなく、server 側で決めた値を入れる
+ * イベントが起きた app。クライアントの自己申告ではなく、server 側で決めた値を入れる
  */
 export type EventSource = "admin" | "api" | "mobile" | "web"
 
