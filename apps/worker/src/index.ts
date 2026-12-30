@@ -34,10 +34,6 @@ const startWorkers = (): void => {
   })
   const queueConnection: QueueConnection = { redis, type: "bullmq" }
 
-  /**
-   * どのデータウェアハウスを使うかを決めるのはここだけ。
-   * Repository 以降は DataWarehouse 抽象にしか依存しない。
-   */
   const dataWarehouse = env.DATA_WAREHOUSE_TYPE === "none"
     ? createDataWarehouse({ type: "none" })
     : createDataWarehouse({
@@ -56,9 +52,7 @@ const startWorkers = (): void => {
     startTrackEventWorker({ eventRepository }, { queueConnection }, { concurrency: env.WORKER_CONCURRENCY }),
   ]
 
-  /**
-   * SDK を起動していないと、記録しても捨てられ、Redis に問い合わせるだけになる
-   */
+  // SDK を起動していないと、記録しても捨てられ、Redis に問い合わせるだけになる
   const jobCountsRecorder = isTelemetryStarted()
     ? createJobCountsRecorder({
       ...queueConnection,

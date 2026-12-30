@@ -20,18 +20,15 @@ export const setupGracefulShutdown = (
 ): void => {
   let shuttingDown = false
   /**
-   * consumer を閉じ、ジョブの数の記録を止めて接続を切り、溜めたトレース・ログ・メトリクスを送り切って exit する。シグナルを何度受けても 1 回しか動かない
+   * deps を閉じ、溜めたトレース・ログ・メトリクスを送り切って exit する。シグナルを何度受けても 1 回しか動かない
    */
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
     if (shuttingDown) return
     shuttingDown = true
     logger.warn("worker shutdown initiated", { signal })
     try {
-      /**
-       * ECS は SIGTERM から `stop_timeout_seconds` 以内に終了しないと SIGKILL を送るので、
-       * 1 ジョブの最大処理時間が、この値から後で送り切るのを待つ 5 秒を引いた時間を超えないようにする。超えて止められたジョブは
-       * BullMQ の stalled 検出で別の worker がもう一度実行する（ジョブが冪等なら問題ない）。
-       */
+      // 処理中のジョブが ECS の `stop_timeout_seconds` までに終わらず SIGKILL で止められたときは、
+      // BullMQ の stalled 検出で別の worker がもう一度実行する
       await Promise.all(deps.consumers.map(async (consumer) => consumer.close()))
       await deps.jobCountsRecorder?.close()
       await Promise.all([
