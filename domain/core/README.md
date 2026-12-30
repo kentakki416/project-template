@@ -34,17 +34,17 @@ Repository 実装が「DB row → domain」を変換し、Controller が「domai
 会員種別のサンプル（値・型・ルールを `const/` / `types/` / `rules/` に分ける。詳細は[ディレクトリ構成](#ディレクトリ構成)）:
 
 ```typescript
-/** src/const/membership-tier.ts ── 値だけを持つ */
+// src/const/membership-tier.ts ── 値だけを持つ
 export const MEMBERSHIP_TIERS = ["bronze", "silver", "gold"] as const
 
-/** src/types/membership-tier.ts ── 型は定数から導出する（値を書き写さない） */
+// src/types/membership-tier.ts ── 型は定数から導出する（値を書き写さない）
 export type MembershipTier = (typeof MEMBERSHIP_TIERS)[number]
 
-/** src/rules/membership-tier.ts ── 検証用の type guard */
+// src/rules/membership-tier.ts ── 検証用の type guard
 export const isMembershipTier = (value: string): value is MembershipTier =>
   (MEMBERSHIP_TIERS as readonly string[]).includes(value)
 
-/** src/rules/memo.ts ── 業務ルール */
+// src/rules/memo.ts ── 業務ルール
 export const canShareMemo = (tier: MembershipTier): boolean => tier === "silver" || tier === "gold"
 ```
 
@@ -91,7 +91,9 @@ domain の純粋関数や定数がフロントで必要になった場合も、d
 ```typescript
 import type { Memo } from "@repo/domain"
 
-/** 一覧表示では id と title しか使わない */
+/**
+ * 一覧表示では id と title しか使わない
+ */
 export type MemoSummary = Pick<Memo, "id" | "title">
 ```
 
@@ -139,11 +141,11 @@ graph LR
 例: 「ブロンズは月 10 件までメモを作成できる」
 
 ```typescript
-/** domain/core/src/rules/memo.ts ── 判定だけ。件数は引数で受け取る */
+// domain/core/src/rules/memo.ts ── 判定だけ。件数は引数で受け取る
 export const canCreateMemo = (tier: MembershipTier, monthlyMemoCount: number): boolean =>
   tier !== "bronze" || monthlyMemoCount < BRONZE_MONTHLY_MEMO_LIMIT
 
-/** apps/api/src/service/memo-service.ts ── 取得して rules を呼ぶ */
+// apps/api/src/service/memo-service.ts ── 取得して rules を呼ぶ
 const monthlyMemoCount = await repo.memoRepository.countCreatedSince(userId, startOfMonth)
 if (!canCreateMemo(user.membershipTier, monthlyMemoCount)) {
   return err(forbiddenError("Monthly memo limit exceeded"))
