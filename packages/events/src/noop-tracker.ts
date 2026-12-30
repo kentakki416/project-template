@@ -1,4 +1,4 @@
-import type { EventTracker } from "./tracker"
+import type { EventTracker } from "./types/event-tracker"
 
 /**
  * イベントを送らずに捨てる EventTracker
