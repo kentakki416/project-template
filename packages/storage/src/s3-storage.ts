@@ -19,7 +19,7 @@ const inferContentType = (key: string): string | undefined => {
 }
 
 /**
- * S3 の bucket に保存し、publicUrlBase の URL で配信させる Storage。書き込む側と配信する側が filesystem を共有できない本番向け
+ * S3 の bucket に保存し、publicUrlBase の URL で配信させる Storage
  */
 export class S3Storage implements Storage {
   private readonly _client: S3Client
@@ -42,6 +42,7 @@ export class S3Storage implements Storage {
         Body: body,
         Bucket: this._bucket,
         CacheControl: "public, max-age=86400",
+        // 未知の拡張子で undefined を渡すと、SDK が application/octet-stream を付けて送る
         ContentType: inferContentType(key),
         Key: key,
       }),
@@ -49,9 +50,6 @@ export class S3Storage implements Storage {
     return `${this._publicUrlBase}/${key}`
   }
 
-  /**
-   * bucket の key のオブジェクトを DeleteObject で消す
-   */
   public async delete(key: string): Promise<void> {
     await this._client.send(new DeleteObjectCommand({ Bucket: this._bucket, Key: key }))
   }
