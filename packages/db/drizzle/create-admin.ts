@@ -26,7 +26,7 @@ const main = async () => {
       .values({ email })
       .onConflictDoNothing({ target: admins.email })
       .returning({ id: admins.id })
-    // email は個人情報なので、出力には email を出さず、作った admin の id だけを出す
+    // email はコマンドの引数としてログに残るので、ここでは重ねて出さず、作った admin の id だけを出す
     console.log(created ? `Created admin (id=${created.id})` : "Admin already exists")
   } finally {
     await db.$disconnect()

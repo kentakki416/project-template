@@ -39,8 +39,8 @@ export const splitSqlStatements = (sql: string): string[] => {
   const statements: string[] = []
   let currentStatement = ""
   let position = 0
-  // 部分 index の WHERE に書いた文字列リテラル（引用符・dollar quote）の中の `;` や `--` を、
-  // 文の区切りやコメントと取り違えないよう、文字列の中かどうかを追いながら読む
+  // 文字列リテラル（引用符・dollar quote）の中の `;` や `--` を、文の区切りやコメントと取り違えないよう、
+  // 文字列の中かどうかを追いながら読む
   while (position < sql.length) {
     const char = sql[position]
     const dollarQuoteEnd = char === "$" ? findDollarQuoteEnd(sql, position) : undefined

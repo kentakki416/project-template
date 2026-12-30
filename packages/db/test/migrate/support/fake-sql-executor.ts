@@ -31,7 +31,7 @@ export const createFakeSqlExecutor = (state: FakeState = {}) => {
   const queries: string[] = []
 
   const executor: SqlExecutor = {
-    // index の作成中・有効か・適用済みのフォルダを state から答え、履歴の INSERT と index の作成・削除を state に反映する
+    // 適用済みのフォルダと index の有無・有効かを appliedFolderNames・indexes から答え、履歴の INSERT と index の作成・削除をそこに反映する
     query: async (sql, params = []) => {
       queries.push(sql)
       if (sql.includes("pg_stat_progress_create_index")) {
