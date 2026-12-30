@@ -32,8 +32,7 @@ type PropsType = {
 }
 
 /**
- * 日付の入力欄。id の input に flatpickr を付け（mode・defaultDate・onChange を渡す）、外すときに片付ける。
- * value を渡すと選んだ日付をその値に合わせ（空文字なら空にする）、label があれば上に出す
+ * 日付の入力欄。id の input に flatpickr のカレンダーを付け、label があれば上に出す
  */
 export default function DatePicker({
   ariaLabel,
@@ -47,9 +46,7 @@ export default function DatePicker({
   value,
 }: PropsType) {
   const flatpickrRef = useRef<flatpickr.Instance | null>(null)
-  /**
-   * onChange は ref に入れて、渡す関数が変わるたびに flatpickr を作り直さない
-   */
+  // onChange は ref に入れて、渡す関数が変わるたびに flatpickr を作り直さない
   const onChangeRef = useRef(onChange)
   useEffect(() => {
     onChangeRef.current = onChange
@@ -66,9 +63,7 @@ export default function DatePicker({
         const handlers = Array.isArray(handler) ? handler : handler ? [handler] : []
         handlers.forEach((h) => h(...args))
       },
-      /**
-       * カレンダーは body の直下に出す。親（ポップオーバーや表の枠）の overflow で切れないように
-       */
+      // カレンダーを body の直下に出して、親（ポップオーバーや表の枠）の overflow で切れないようにする
       static: false,
     })
     flatpickrRef.current = Array.isArray(instance) ? null : instance

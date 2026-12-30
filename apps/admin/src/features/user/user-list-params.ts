@@ -51,7 +51,7 @@ const parsePositiveInt = (value: string | undefined): number | undefined => {
 }
 
 /**
- * 10 進の正の整数で、DB の ID の範囲に収まらなければ null
+ * URL のユーザー ID を数値にして返す。10 進の正の整数でないか、DB の ID の範囲に収まらなければ null
  */
 export const convertUserIdParamToNumber = (value: string): number | null => {
   const id = parsePositiveInt(value)
@@ -59,11 +59,8 @@ export const convertUserIdParamToNumber = (value: string): number | null => {
 }
 
 /**
- * 画面の URL の検索パラメータ（q / provider / created_from / created_to / page / per_page）を、api のクエリにする。
- *
- * - 登録日は日付（両端を含む）で受け、設定のタイムゾーンの「開始日の始まり以上・終了日の翌日の始まり未満」にする
- * - 不正な値（page=abc、存在しない provider、日付の形でない文字列）は捨てて既定値にする。
- *   URL を手で書き換えられても api の 400 にしないため
+ * 画面の URL の検索パラメータ（q / provider / created_from / created_to / page / per_page）を api のクエリにし、不正な値は既定値にする。
+ * 登録日は両端を含む日付で受け、設定のタイムゾーンの「開始日の始まり以上・終了日の翌日の始まり未満」にする
  */
 export const convertSearchParamsToUserListQuery = (searchParams: SearchParams): GetAdminUserListQueryString => {
   const query = pickFirstValue(searchParams.q)?.trim()
@@ -72,6 +69,7 @@ export const convertSearchParamsToUserListQuery = (searchParams: SearchParams): 
   const createdTo = pickFirstValue(searchParams.created_to)
   const perPage = parsePositiveInt(pickFirstValue(searchParams.per_page))
 
+  // URL を手で書き換えた値（page=abc、存在しない provider など）で、api の 400 にしない
   return {
     created_before: isValidDate(createdTo) ? convertDateToStartOfDayIso(addOneDayToDate(createdTo)) : undefined,
     created_from: isValidDate(createdFrom) ? convertDateToStartOfDayIso(createdFrom) : undefined,
@@ -86,9 +84,7 @@ export const convertSearchParamsToUserListQuery = (searchParams: SearchParams): 
  * api のユーザー一覧のクエリを、URL の検索パラメータの文字列にする。undefined の項目は入れない
  */
 export const buildAdminUserListSearchParams = (query: GetAdminUserListQueryString): string => {
-  /**
-   * URLSearchParams で組み立てる（文字列をつなぐと `+09:00` の `+` が空白として届き、api が 400 を返す）
-   */
+  // 文字列をつなぐと `+09:00` の `+` が空白として届き、api が 400 を返すので、URLSearchParams で組み立てる
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) params.set(key, String(value))

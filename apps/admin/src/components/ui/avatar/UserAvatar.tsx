@@ -15,14 +15,14 @@ type Props = {
 }
 
 /**
- * admin のアイコン。画像があれば size の丸い画像を、無ければ名前の頭文字（AvatarText）を出す
+ * admin やユーザーのアイコン。画像があれば size の丸い画像を、無ければ名前の頭文字（AvatarText）を出す
  */
 export default function UserAvatar({ avatarUrl, name, size }: Props) {
   const { className, pixels } = AVATAR_SIZES[size]
   if (avatarUrl) {
     return (
       <div className={`shrink-0 overflow-hidden rounded-full ${className}`}>
-        {/**
+        {/*
          * 画像は Google などの外部の URL なので、最適化せずにそのまま読む（next.config の remotePatterns を増やさない）。
          * referrer を送ると Google のアイコンは弾かれることがあるので送らない
          */}

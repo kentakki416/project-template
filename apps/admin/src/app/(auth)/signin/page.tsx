@@ -21,25 +21,20 @@ type Props = {
 }
 
 /**
- * サインイン画面を表示する。「Google でサインイン」で startGoogleOAuth から Google の認可画面に送り、production 以外は「dev admin でログイン」も出す。
- * 使える access token の cookie があれば、画面を出さずに戻り先（`?redirect=`）に移る。`?error=` の理由があれば囲みで出す
+ * サインイン画面。失敗の理由（`?error=` があれば）と Google でサインインするボタン、production でなければ dev admin でログインするリンクを表示し、
+ * 期限の近くない access token の cookie があれば、画面を出さずに戻り先（`?redirect=`）に送る
  */
 export default async function SignIn({ searchParams }: Props) {
   const { error, redirect: redirectParam } = await searchParams
   const redirectPath = resolveSafeRedirectPath(redirectParam)
 
-  /**
-   * 有効な access の cookie があれば元の画面に戻す。proxy の更新が、同時に来た別のリクエストに
-   * 先を越されて 401 になった場合（新しい cookie は先のリクエストで届いている）の受け口
-   */
+  // proxy の更新が同時に来た別のリクエストに先を越されて失敗しても、新しい cookie はそのリクエストで届いているので、使える access token があれば元の画面に戻す
   const accessToken = await getAccessToken()
   if (accessToken && !isAccessTokenExpiringSoon(accessToken)) {
     redirect(redirectPath)
   }
 
-  /**
-   * Object.hasOwn で引く（`?error=__proto__` で Object.prototype を取り出して描画で落ちないように）
-   */
+  // `?error=__proto__` で Object.prototype のプロパティを取り出して描画で落ちないよう、Object.hasOwn で確かめてから引く
   const errorMessage = error
     ? Object.hasOwn(SIGN_IN_ERROR_MESSAGES, error)
       ? SIGN_IN_ERROR_MESSAGES[error as SignInError]
@@ -81,9 +76,7 @@ export default async function SignIn({ searchParams }: Props) {
                 </span>
               </div>
             </div>
-            {/**
-             * Route Handler（cookie を書いて / に送る）なので、先読みされる Link ではなく a にする
-             */}
+            {/* Route Handler（cookie を書いて / に送る）なので、先読みされる Link ではなく a にする */}
             <a
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white px-4 py-3 text-sm font-medium text-gray-700 ring-1 ring-gray-300 transition ring-inset hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700 dark:hover:bg-white/3 dark:hover:text-gray-300"
               href="/api/dev/login"

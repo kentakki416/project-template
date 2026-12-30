@@ -17,9 +17,6 @@ export type NavSection = {
   title: string
 }
 
-/**
- * プロジェクトの画面はここに足す
- */
 export const mainNavSection: NavSection = {
   items: [
     { icon: <GridIcon />, name: "ホーム", path: "/" },

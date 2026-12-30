@@ -16,17 +16,14 @@ type Props = {
 }
 
 /**
- * ユーザー管理の画面。URL の検索・絞り込み・ページングの条件で api からユーザーを取り、表で表示する。
- * 最後のページより後ろを開いたときは、最後のページに移す
+ * URL の検索・絞り込み・ページングの条件で api からユーザーを取り、ユーザー管理の表を表示する。最後のページより後ろを開いたときは、最後のページに移す
  */
 export default async function UserListPage({ searchParams }: Props) {
   const params = await searchParams
   const query = convertSearchParamsToUserListQuery(params)
   const { page, per_page: perPage, total_count: totalCount, users } = await userApi.getList(query)
 
-  /**
-   * 最後のページより後ろ（URL の手書きや、件数が減った後のリロード）は、最後のページに移す
-   */
+  // URL を手で書いたときや、件数が減った後に再読み込みしたときに、最後のページより後ろが開かれる
   const lastPage = Math.max(1, Math.ceil(totalCount / perPage))
   if (page > lastPage) {
     redirect(`/users?${buildUserListPageSearchParams(params, lastPage)}`)

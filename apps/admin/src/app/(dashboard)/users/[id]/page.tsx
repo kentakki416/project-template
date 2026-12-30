@@ -18,12 +18,10 @@ type Props = {
 }
 
 /**
- * ユーザー詳細の画面。URL の ID のユーザーを api から取り、一覧に戻るボタンと詳細のカードを表示する。ID が不正なときとユーザーがいないときは 404 にする
+ * URL の ID のユーザーを api から取り、ユーザー詳細の画面を表示する。ID が不正なときとユーザーがいないときは 404 にする
  */
 export default async function UserDetailPage({ params }: Props) {
-  /**
-   * 1.5 / 0 / -1 / DB の範囲を超える ID を api に渡すと 400 になり、404 の画面にならないので、ここで弾く
-   */
+  // 1.5 / 0 / -1 / DB の範囲を超える ID を api に渡すと 400 になり、404 の画面にならないので、ここで弾く
   const id = convertUserIdParamToNumber((await params).id)
   if (id === null) {
     notFound()
