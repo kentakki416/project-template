@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Expo のひな形を空にするスクリプト。oldDirs のディレクトリを、答えに応じて app-example に移すか消し、新しい app に index.tsx と _layout.tsx を作る
+// Expo のひな形を空にするスクリプト
 
 const fs = require("fs");
 const path = require("path");

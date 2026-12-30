@@ -62,7 +62,7 @@ module.exports = defineConfig([
   },
   ...frontendBoundary,
   ...testOnlyExports,
-  // EXPO_PUBLIC_* は src/env.ts でだけ読む。babel-preset-expo がビルド時に値を埋め込むので、ほかで直に読むと Zod の検証を通らず、未設定のままでも起動してしまう
+  // EXPO_PUBLIC_* は src/env.ts でだけ読む。ほかで直に読むと Zod の検証を通らず、未設定のままでも起動してしまう
   {
     files: ["**/*.ts", "**/*.tsx"],
     ignores: ["src/env.ts"],
