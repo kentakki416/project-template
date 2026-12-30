@@ -18,6 +18,19 @@
 - **package が env を読む。** どの env を読むかが package の中に散り、app の検証を通らない値でも繋がりえます。テストで接続先を替えるのに、env を書き換える必要があります
 - **env を読まない・実装を export しない、を lint で止める。** package を足すたびに、その package の lint の設定も足すことになります
 
+### 型と定数を `types/`・`const/` に置く
+
+「packages/ の決まり」の 7 で、型と定数の置き場所を決めているのは、次の理由からです。
+
+- **型と定数を探す場所が、どの package でも `domain/core` と同じになる。** `src/` の直下には factory と実装だけが並び、型だけ・定数だけのファイルが増えていきません
+- **factory の config は `types/` に置かない。** config は factory の入力で、実装の config を含みます。`types/` に置くと、`types/` が実装を import し、実装を変えたときに `types/` も変わります
+- **1 つのファイルでしか使わないものは、そのファイルに書く。** 分けると、読むときに 2 つのファイルを行き来することになります
+
+採らなかった案:
+
+- **export する型をすべて `types/` に置く（config も）。** 上の理由で、`types/` が実装に依存します
+- **package ごとに `types/` を 1 ファイルにする。** ファイルの数は最も少なくなりますが、`domain/core`・queue と形が違います
+
 ## 例外
 
 決まりに揃えない package と、揃えないところは、ルートの [`CLAUDE.md`](../CLAUDE.md) の「packages/ の決まり」の 6 にあります。
