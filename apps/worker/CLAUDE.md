@@ -29,7 +29,7 @@ pnpm test   # Vitest（DB / Redis を mock するので DB / Redis 不要）
 - **`jobs/<name>.ts`**: 純粋関数（`(repo) => JobProcessor<T>` の factory）。**BullMQ や ioredis を直接 import しない**
 - **`workers/<name>-worker.ts`**: `src/index.ts` から受け取った `QueueConnection` を `@repo/queue` の `createJobConsumer` に渡し、ジョブハンドラを結線するだけ。どの queue の実装かは知らない
 - **`repository/`**: interface は `repository/<name>.ts`、DB の実装は `repository/drizzle/`。interface の引数・戻り値は、`@repo/domain` の型か、それから `Pick` / `Omit` で作った型にする。domain に無い項目だけの入力（更新の入力など）と素の値（id などの数値・文字列）は、その場で書いてよい。書き込み先が形を決めるもの（ClickHouse に入れる行など）は外部が決める形で、domain の型から作らずに書き込み先に合わせて書く（置き場所はルートの `CLAUDE.md` の「型の置き場所」）。Drizzle の型は実装クラスの内側に閉じる（`@repo/eslint-config/db-boundary` が lint で強制。限界は `packages/eslint-config/README.md`）
-- **`src/index.ts`**: 接続生成 → Repository インスタンス化 → Worker 起動 → graceful shutdown 登録。**どのデータウェアハウスと queue の実装を使うかを決めるのはここだけ**（`createDataWarehouse({ type: "clickhouse", ... })`・`QueueConnection` の `type`）
+- **`src/index.ts`**: 接続生成 → Repository インスタンス化 → Worker 起動 → graceful shutdown と致命的なエラーの処理の登録。**どのデータウェアハウスと queue の実装を使うかを決めるのはここだけ**（`createDataWarehouse({ type: "clickhouse", ... })`・`QueueConnection` の `type`）
 
 Repository の interface は api / cron と共有しない（理由はルートの `CLAUDE.md` の「置き場所の決め方」）。業務が決める形の型は `@repo/domain` で共有する。
 
@@ -42,6 +42,8 @@ Repository の interface は api / cron と共有しない（理由はルート�
 - exactly-once が必要なら DB 側で transactional outbox を組む（worker 単体では実現できない）
 
 `src/runtime/graceful-shutdown.ts` は SIGTERM/SIGINT で全 `JobConsumer.close()`（in-flight ジョブの完了を待つ）→ queue のジョブの数の記録を止める → DB/Redis 切断 → トレース・ログ・メトリクスを送り切る（5 秒まで）→ exit 0。1 ジョブの最大処理時間が、ECS のタスク定義の `stopTimeout`（`infra/terraform` で指定していないので、Fargate の既定の 30 秒）から送り切るのを待つ 5 秒を引いた時間を超えないよう設計する。
+
+`src/runtime/exit-on-fatal-error.ts` は、どこでも catch されなかった throw・reject（`uncaughtException`・`unhandledRejection`）で error のログを出し、全 `JobConsumer.close()` を始める（新しいジョブを取らない）→ トレース・ログ・メトリクスを送り切る → exit 1。in-flight ジョブの完了と DB/Redis の切断は待たないので、処理中だったジョブは lock が切れた後に BullMQ が待ちに戻して処理し直す（ここでも冪等であることに頼る）。graceful shutdown の途中で来ても exit 1 で終える。
 
 ## 環境変数
 

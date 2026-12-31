@@ -3,7 +3,7 @@ import { err, notFoundError, ok, Result, unauthorizedError } from "@repo/errors"
 import type { EventTracker } from "@repo/events"
 import { logger } from "@repo/logger"
 
-import { type IGoogleOAuthClient, GoogleUserInfo } from "../client/google-oauth"
+import { type IGoogleOAuthClient } from "../client/google-oauth"
 import {
   AuthAccountRepository,
   RefreshTokenRepository,
@@ -44,7 +44,8 @@ export const issueTokens = async (
 
 /**
  * Google の認可の code でユーザーを認証し、行動イベント `user_logged_in` を送出して、access token・refresh token を返す。
- * Google のアカウントが未登録なら、ユーザーとログイン方法（`auth_accounts` テーブルの行）を作り、isNewUser を true にする
+ * Google のアカウントが未登録なら、ユーザーとログイン方法（`auth_accounts` テーブルの行）を作り、isNewUser を true にする。
+ * Google が code を拒んだとき（期限切れ・使用済み・不正な code）は 401 の業務エラーを返す
  */
 export const authenticateWithGoogle = async (
   input: { code: string; redirectUri: string },
@@ -58,7 +59,11 @@ export const authenticateWithGoogle = async (
 ): Promise<Result<AuthenticateWithGoogleSuccess>> => {
   logger.info("AuthService: Starting Google authentication")
 
-  const googleUser: GoogleUserInfo = await deps.googleOAuthClient.getUserInfo(input.code, input.redirectUri)
+  const googleUser = await deps.googleOAuthClient.getUserInfo(input.code, input.redirectUri)
+  if (!googleUser) {
+    logger.info("AuthService: Google rejected the authorization code")
+    return err(unauthorizedError("Invalid authorization code"))
+  }
   logger.debug("AuthService: Retrieved Google user info", {
     googleId: googleUser.id,
   })

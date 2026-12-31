@@ -17,6 +17,7 @@
     "@repo/data-warehouse": "workspace:^",
     "@repo/db": "workspace:^",
     "@repo/domain": "workspace:^",
+    "@repo/errors": "workspace:^",
     "@repo/logger": "workspace:^",
     "@repo/otel": "workspace:^",
     "@repo/queue": "workspace:^",

@@ -21,6 +21,7 @@ const DEV_ADMIN_EMAIL_DOMAIN = "@dev.local"
 
 /**
  * Google の認可の code で admin を認証し、ログインの日時と Google のプロフィール（名前・画像）を記録して、トークンと admin を返す。
+ * Google が code を拒んだとき（期限切れ・使用済み・不正な code）は 401、
  * Google でメールが確認されていない、または email が `admins` テーブルに無ければ 403 を返す
  */
 export const authenticateAdminWithGoogle = async (
@@ -31,6 +32,10 @@ export const authenticateAdminWithGoogle = async (
   logger.info("AdminAuthService: Starting Google authentication")
 
   const googleUser = await deps.googleOAuthClient.getUserInfo(input.code, input.redirectUri)
+  if (!googleUser) {
+    logger.info("AdminAuthService: Google rejected the authorization code")
+    return err(unauthorizedError("Invalid authorization code"))
+  }
   if (!googleUser.emailVerified) {
     logger.info("AdminAuthService: Google email is not verified", { googleId: googleUser.id })
     return err(forbiddenError("Google email is not verified"))
